@@ -280,13 +280,13 @@ export function TenantDetail() {
     const months = unsettledMonths(lease, rentPayments, lookMonth, lookYear, allTenantLeases, paymentAllocations);
     if (months.length === 0) return null;
     const next = months[0];
-    let dueDateMonth = now.getMonth() + 1;
-    let dueDateYear = now.getFullYear();
-    if (now.getDate() >= dueDay) {
-      dueDateMonth += 1;
-      if (dueDateMonth > 12) { dueDateMonth = 1; dueDateYear += 1; }
-    }
-    const dueDateLabel = new Date(dueDateYear, dueDateMonth - 1, dueDay)
+    // Rent for a month is due on the due day OF THAT month (clamped to the
+    // month's length) — not relative to today. Computing it from today showed
+    // the next calendar occurrence of the due day (e.g. "Nov 30") for a tenant
+    // who is already paid ahead, instead of the owed month's real due date.
+    const daysInDueMonth = new Date(next.year, next.month, 0).getDate();
+    const clampedDueDay = Math.min(dueDay, daysInDueMonth);
+    const dueDateLabel = new Date(next.year, next.month - 1, clampedDueDay)
       .toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
     return { month: next.month, year: next.year, amount: next.amount, dueDateLabel };
   }, [lease, owed, rentPayments, allTenantLeases, paymentAllocations]);
