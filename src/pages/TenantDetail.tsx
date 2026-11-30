@@ -460,39 +460,6 @@ export function TenantDetail() {
   const [terminating, setTerminating] = useState(false);
   const [termForm, setTermForm] = useState({ date: todayLocalDate(), reason: '' });
 
-  // Send balance notice email to the tenant.
-  const [sendingBalanceNotice, setSendingBalanceNotice] = useState(false);
-  const sendBalanceNotice = async () => {
-    if (!tenant || !id || owed.months.length === 0 || sendingBalanceNotice) return;
-    if (!tenant.email) {
-      showToast('This tenant has no email address on file.', 'error');
-      return;
-    }
-    setSendingBalanceNotice(true);
-    try {
-      const lines = owed.months.map(m => `  ${formatMonthYear(m.month, m.year)}: ${formatCurrency(m.amount)}`);
-      const subject = `Balance Notice: ${formatCurrency(owed.total)} Outstanding`;
-      const body = [
-        `This is a courtesy notice that our records show an outstanding balance of ${formatCurrency(owed.total)} on your account.`,
-        '',
-        'Here is the breakdown:',
-        ...lines,
-        '',
-        `Total: ${formatCurrency(owed.total)}`,
-        '',
-        'Please arrange payment at your earliest convenience. If you have already made this payment, please disregard this notice.',
-        '',
-        'If you have any questions or would like to discuss a payment arrangement, please contact our office.',
-      ].join('\n');
-      await tenantsApi.sendEmail(id, subject, body);
-      showToast(`Balance notice sent to ${tenant.email}`, 'success');
-    } catch (err) {
-      showToast((err as Error).message || 'Could not send balance notice', 'error');
-    } finally {
-      setSendingBalanceNotice(false);
-    }
-  };
-
   // Email the tenant an itemized rent statement (this month's rent balance plus
   // any outstanding late fees) with payment options. Amounts are computed
   // server-side so the invoice always matches the ledger.
@@ -1298,17 +1265,6 @@ export function TenantDetail() {
                 >
                   <FileText className="h-3.5 w-3.5" />
                   {sendingStatement ? 'Sending...' : 'Send Statement'}
-                </button>
-              )}
-              {tenant?.email && (
-                <button
-                  type="button"
-                  disabled={sendingBalanceNotice}
-                  onClick={sendBalanceNotice}
-                  className="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-lg bg-surface border border-line text-ink hover:bg-canvas transition-colors disabled:opacity-50 whitespace-nowrap flex-shrink-0"
-                >
-                  <Mail className="h-3.5 w-3.5" />
-                  {sendingBalanceNotice ? 'Sending...' : 'Send Balance Notice'}
                 </button>
               )}
             </div>
