@@ -17,12 +17,14 @@ export interface JobRow extends Record<string, unknown> {
 /** The SELECT column list that feeds serializeJob and buildNotice. */
 export const JOB_COLUMNS = `m.*,
   t.first_name AS first_name, t.last_name AS last_name, t.phone AS tenant_phone, t.email AS tenant_email,
-  p.address AS prop_address, p.name AS prop_name, u.unit_number AS unit_number`;
+  p.address AS prop_address, p.name AS prop_name, u.unit_number AS unit_number,
+  h.name AS handyman_name, h.company_name AS handyman_company`;
 
 export const JOB_JOINS = `FROM maintenance_requests m
   LEFT JOIN tenants t ON t.id = m.tenant_id
   LEFT JOIN properties p ON p.id = m.property_id
-  LEFT JOIN units u ON u.id = m.unit_id`;
+  LEFT JOIN units u ON u.id = m.unit_id
+  LEFT JOIN handymen h ON h.id = m.assigned_handyman_id`;
 
 function locationLabel(row: JobRow): string {
   return [row.prop_address || row.prop_name, row.unit_number ? `Unit ${row.unit_number}` : null]

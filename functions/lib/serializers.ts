@@ -378,6 +378,10 @@ export function serializeMaintenance(r: Row) {
     notes: r.notes ?? undefined,
     // Maintenance portal fields.
     assignedHandymanId: r.assigned_handyman_id ?? undefined,
+    // Assigned handyman's name/company, embedded when the query joins handymen,
+    // so the UI never depends on a separately-loaded roster to show who is assigned.
+    assignedHandymanName: r.handyman_name ?? undefined,
+    assignedHandymanCompany: r.handyman_company ?? undefined,
     scheduledFor: r.scheduled_for ?? undefined,
     availability: parseJsonArray<AvailabilityWindow>(r.availability),
     paidAt: r.paid_at ?? undefined,

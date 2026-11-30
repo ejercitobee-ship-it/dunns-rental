@@ -104,6 +104,11 @@ export function Maintenance() {
 
   const handymanName = (id?: string) => handymen.find(h => h.id === id)?.name;
   const handymanCompany = (id?: string) => handymen.find(h => h.id === id)?.companyName;
+  // Prefer the name/company embedded on the work order by the server; fall back
+  // to the roster lookup. This keeps the assignee visible even before the
+  // handymen roster finishes loading (previously showed "Unknown").
+  const assigneeName = (m: MaintenanceRequest) => m.assignedHandymanName || handymanName(m.assignedHandymanId);
+  const assigneeCompany = (m: MaintenanceRequest) => m.assignedHandymanCompany || handymanCompany(m.assignedHandymanId);
   const tenantName = (id?: string) => {
     const t = tenants.find(t => t.id === id);
     return t ? `${t.firstName} ${t.lastName}` : undefined;
@@ -562,9 +567,9 @@ export function Maintenance() {
                     <td className="py-3 px-4" onClick={e => e.stopPropagation()}>
                       {m.status === 'paid' || m.status === 'cancelled' || isInvoiceStatus(m.status) ? (
                         <div className="min-w-0">
-                          <span className="text-sm text-muted">{handymanName(m.assignedHandymanId) || m.vendor || '—'}</span>
-                          {handymanCompany(m.assignedHandymanId) && (
-                            <span className="block text-[11px] text-faint">{handymanCompany(m.assignedHandymanId)}</span>
+                          <span className="text-sm text-muted">{assigneeName(m) || m.vendor || '—'}</span>
+                          {assigneeCompany(m) && (
+                            <span className="block text-[11px] text-faint">{assigneeCompany(m)}</span>
                           )}
                           {!m.assignedHandymanId && m.vendor && (
                             <span className="block text-[11px] text-faint">Not in roster</span>
@@ -594,7 +599,7 @@ export function Maintenance() {
                           ))}
                           {/* Keep the current assignee selectable even if now ineligible. */}
                           {m.assignedHandymanId && !eligibleHandymen(handymen, m.category).some((h) => h.id === m.assignedHandymanId) && (
-                            <option value={m.assignedHandymanId}>{handymanName(m.assignedHandymanId) || 'Assigned'}</option>
+                            <option value={m.assignedHandymanId}>{assigneeName(m) || 'Assigned'}</option>
                           )}
                           <option value="__other__">{m.vendor ? `Other: ${m.vendor}` : 'Other (type a name)'}</option>
                         </select>
@@ -1096,9 +1101,9 @@ export function Maintenance() {
                     <p className="text-xs font-semibold text-muted uppercase tracking-wider">Handyman / Vendor</p>
                     {m.assignedHandymanId ? (
                       <div className="mt-1">
-                        <p className="text-sm font-medium text-ink">{handymanName(m.assignedHandymanId) || 'Unknown'}</p>
-                        {handymanCompany(m.assignedHandymanId) && (
-                          <p className="text-xs text-muted">{handymanCompany(m.assignedHandymanId)}</p>
+                        <p className="text-sm font-medium text-ink">{assigneeName(m) || 'Unknown'}</p>
+                        {assigneeCompany(m) && (
+                          <p className="text-xs text-muted">{assigneeCompany(m)}</p>
                         )}
                       </div>
                     ) : m.vendor ? (
