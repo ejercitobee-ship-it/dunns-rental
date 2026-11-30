@@ -20,6 +20,7 @@ export interface RequestNotice {
   description?: string | null;
   priority?: string | null;
   tenantName?: string | null;
+  tenantPhone?: string | null;
   locationLabel?: string | null; // "123 Main St, Unit 4B"
   availability?: AvailabilityWindow[];
   scheduledFor?: string | null;

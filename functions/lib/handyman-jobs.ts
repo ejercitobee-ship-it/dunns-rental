@@ -52,6 +52,7 @@ export function buildNotice(row: JobRow): RequestNotice {
     category: (row.category as string) ?? null,
     description: (row.description as string) ?? null,
     tenantName: tenantName(row) || null,
+    tenantPhone: (row.tenant_phone as string) ?? null,
     locationLabel: locationLabel(row) || null,
     availability: (serializeMaintenance(row).availability as AvailabilityWindow[]) || [],
     scheduledFor: (row.scheduled_for as string) ?? null,
