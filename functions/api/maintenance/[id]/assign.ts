@@ -3,9 +3,8 @@ import { type Env, requirePermission, jsonOk, jsonError, serverError } from '../
 import { serializeMaintenance } from '../../../lib/serializers';
 import { logStatusChange } from '../../../lib/maintenance';
 import { JOB_COLUMNS, JOB_JOINS, buildNotice, tenantEmail, type JobRow } from '../../../lib/handyman-jobs';
-import { availabilityText, notifyTenant } from '../../../lib/maintenance-notify';
-import { sendEmail } from '../../../lib/email';
-import { companySettings } from '../../../lib/receipts';
+import { availabilityText, notifyTenant, notifyHandyman } from '../../../lib/maintenance-notify';
+import { SITE_URL } from '../../../lib/site';
 import { sendPushToTenant } from '../../../lib/push';
 import { getManagementUserIds, notifyMultiple } from '../../../lib/notify';
 
@@ -61,26 +60,28 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (handyman) {
       const notice = buildNotice(row);
-      const c = await companySettings(env);
-      const handymanEmail = handyman.email;
+      const hId = handyman.id;
       const hName = handyman.name;
       context.waitUntil(
         Promise.all([
           (async () => {
-            if (handymanEmail) {
-              const rows: [string, string][] = [
-                ['Issue', notice.title],
-                ['Category', notice.category || 'General'],
-                ['Location', notice.locationLabel || 'Not set'],
-                ['Availability', availabilityText(notice.availability)],
-              ];
-              await sendEmail(env, {
-                to: handymanEmail,
-                subject: `You have been assigned a job: ${notice.title}`,
-                html: `<div style="font-family:sans-serif"><b>${c.companyName}</b><p>You have been assigned a maintenance job. Open your portal to confirm a time.</p></div>`,
-                text: `${c.companyName}\nYou have been assigned: ${notice.title}\n${rows.map(([k, v]) => `${k}: ${v}`).join('\n')}`,
-              });
-            }
+            // Full job detail plus a one-tap link to the portal. Uses the shared
+            // branded shell so the handyman sees what the job is, where, and when
+            // the tenant is available, not just "a job was assigned".
+            const jobRows: [string, string][] = [
+              ['Issue', notice.title],
+              ['Category', notice.category || 'General'],
+              ['Location', notice.locationLabel || 'Not set'],
+              ['Availability', availabilityText(notice.availability)],
+            ];
+            if (notice.description) jobRows.push(['Details', notice.description]);
+            await notifyHandyman(
+              env,
+              hId,
+              `You have been assigned a job: ${notice.title}`,
+              jobRows,
+              { url: `${SITE_URL}/portal`, label: 'Open your portal to confirm a time' }
+            );
             await notifyTenant(env, tenantEmail(row), 'Your maintenance request is being handled', [
               ['Issue', notice.title],
               ['Handyman', hName],
