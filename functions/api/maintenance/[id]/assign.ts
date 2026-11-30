@@ -72,8 +72,10 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
               ['Issue', notice.title],
               ['Category', notice.category || 'General'],
               ['Location', notice.locationLabel || 'Not set'],
-              ['Availability', availabilityText(notice.availability)],
             ];
+            if (notice.tenantName) jobRows.push(['Tenant', notice.tenantName]);
+            if (notice.tenantPhone) jobRows.push(['Phone', notice.tenantPhone]);
+            jobRows.push(['Availability', availabilityText(notice.availability)]);
             if (notice.description) jobRows.push(['Details', notice.description]);
             await notifyHandyman(
               env,
