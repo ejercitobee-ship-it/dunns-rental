@@ -476,6 +476,8 @@ export interface MaintenanceRequest {
   notes?: string;
   // Maintenance portal fields.
   assignedHandymanId?: string;
+  assignedHandymanName?: string;
+  assignedHandymanCompany?: string;
   scheduledFor?: string;
   availability?: AvailabilityWindow[];
   paidAt?: string;

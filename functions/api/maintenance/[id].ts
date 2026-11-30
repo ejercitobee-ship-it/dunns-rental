@@ -11,7 +11,10 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   if (auth instanceof Response) return auth;
 
   try {
-    const row = await env.DB.prepare('SELECT * FROM maintenance_requests WHERE id = ?')
+    const row = await env.DB.prepare(`SELECT m.*, h.name AS handyman_name, h.company_name AS handyman_company
+       FROM maintenance_requests m
+       LEFT JOIN handymen h ON h.id = m.assigned_handyman_id
+      WHERE m.id = ?`)
       .bind(params.id as string)
       .first();
     if (!row) return jsonError('Request not found', 404);
@@ -128,7 +131,10 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       );
     }
 
-    const row = await env.DB.prepare('SELECT * FROM maintenance_requests WHERE id = ?').bind(id).first();
+    const row = await env.DB.prepare(`SELECT m.*, h.name AS handyman_name, h.company_name AS handyman_company
+       FROM maintenance_requests m
+       LEFT JOIN handymen h ON h.id = m.assigned_handyman_id
+      WHERE m.id = ?`).bind(id).first();
     if (!row) return jsonError('Request not found', 404);
     return jsonOk({ success: true, data: serializeMaintenance(row as Record<string, unknown>) });
   } catch {

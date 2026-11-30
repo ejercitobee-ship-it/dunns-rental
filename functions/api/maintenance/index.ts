@@ -9,7 +9,10 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
   try {
     const { results } = await env.DB.prepare(
-      'SELECT * FROM maintenance_requests ORDER BY created_at DESC'
+      `SELECT m.*, h.name AS handyman_name, h.company_name AS handyman_company
+         FROM maintenance_requests m
+         LEFT JOIN handymen h ON h.id = m.assigned_handyman_id
+        ORDER BY m.created_at DESC`
     ).all();
     return jsonOk({ success: true, data: (results || []).map(serializeMaintenance) });
   } catch {
