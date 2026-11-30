@@ -4,7 +4,7 @@ export interface Permission {
   id: string;
   name: string;
   description: string;
-  module: 'dashboard' | 'properties' | 'tenants' | 'rents' | 'finances' | 'leases' | 'maintenance' | 'documents' | 'reports' | 'users' | 'settings' | 'announcements' | 'ai_assistant' | 'tasks';
+  module: 'dashboard' | 'properties' | 'tenants' | 'rents' | 'finances' | 'leases' | 'maintenance' | 'documents' | 'reports' | 'users' | 'settings' | 'announcements' | 'ai_assistant' | 'tasks' | 'evictions';
   /** If true, this permission is only available for granular user grants, not
    * included in the basic role builder. Keeps the role editor clean. */
   advanced?: boolean;
@@ -142,6 +142,10 @@ export const SYSTEM_PERMISSIONS: Permission[] = [
   { id: 'tasks_delete', name: 'Delete Tasks', description: 'Can delete tasks permanently', module: 'tasks', advanced: true },
   { id: 'tasks_assign', name: 'Assign Tasks', description: 'Can assign and reassign tasks to team members', module: 'tasks' },
   { id: 'projects_manage', name: 'Manage Projects', description: 'Can create, edit, and manage projects', module: 'tasks' },
+
+  // Evictions
+  { id: 'evictions_view', name: 'View Evictions', description: 'Can view eviction cases and their details', module: 'evictions' },
+  { id: 'evictions_manage', name: 'Manage Evictions', description: 'Can open, update, and record costs on eviction cases', module: 'evictions', advanced: true },
 ];
 
 /** Permission module labels for the UI. */
@@ -160,6 +164,7 @@ export const PERMISSION_MODULES: Record<Permission['module'], string> = {
   announcements: 'Announcements',
   ai_assistant: 'AI Assistant',
   tasks: 'Task Management',
+  evictions: 'Evictions',
 };
 
 // Default System Roles
