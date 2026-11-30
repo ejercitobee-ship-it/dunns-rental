@@ -2,12 +2,16 @@ import type { PagesFunction } from '@cloudflare/workers-types';
 import { type Env, getSessionUser, jsonOk, jsonError, serverError, constantTimeStrEqual } from '../../lib/session';
 import { getSetting, putSetting } from '../../lib/google';
 import { sendPushToUser } from '../../lib/push';
-import { sendEmail, rentReminderEmail } from '../../lib/email';
+import { sendEmail, rentStatementEmail } from '../../lib/email';
 import { SITE_URL } from '../../lib/site';
 import { lateFeeDescription } from '../../lib/late-fee-calc';
+import { buildLeaseStatement } from '../../lib/statement';
 
 const DEFAULT_PAYMENT_INSTRUCTIONS = 'Pay rent via Zelle to 773-991-7112, payable to Marlene Dunn.';
+const PAYMENT_LINK_PHONE = '(773) 234-6422';
 const STATE_KEY = 'rentReminderState';
+
+const money = (n: number) => '$' + Number(n).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 
 interface RentSettings {
   rentDueDay: number;
@@ -35,9 +39,7 @@ async function rentSettings(env: Env): Promise<RentSettings> {
   return { rentDueDay, paymentInstructions };
 }
 
-/** Today's calendar date in the property's timezone (America/Chicago). The
- * worker fires this at 13:00 UTC, when Chicago is already on the same day, so
- * the day-of-month check lands on the intended date regardless of DST. */
+/** Today's calendar date in the property's timezone (America/Chicago). */
 function chicagoToday(): { day: number; monthNum: number; yearNum: number; monthKey: string; monthLabel: string } {
   const now = new Date();
   const parts = new Intl.DateTimeFormat('en-US', {
@@ -58,11 +60,8 @@ function chicagoToday(): { day: number; monthNum: number; yearNum: number; month
   return { day, monthNum: Number(month), yearNum: Number(year), monthKey: `${year}-${month}`, monthLabel };
 }
 
-interface RecipientRow {
-  tenant_id: string;
-  user_id: string | null;
-  first_name: string | null;
-  email: string | null;
+interface DueLeaseRow {
+  lease_id: string;
   lease_due_day: number | null;
   late_fee_enabled: number;
   late_fee_amount: number | null;
@@ -73,19 +72,19 @@ interface RecipientRow {
 }
 
 /**
- * POST /api/cron/rent-due — send the monthly "your rent is due" reminder to
- * every tenant on an active lease. Triggered on the rent due day by the
- * scheduled worker (which presents the CRON_SECRET); an admin may also call it.
+ * POST /api/cron/rent-due — on the rent due day, email each tenant their
+ * itemized rent statement (this month's rent, any past-due months, and any
+ * outstanding late fees) with payment options, and send a matching push.
+ * Triggered by the scheduled worker (bearer CRON_SECRET) or an admin.
  *
- * Guards against sending twice: it records the month it last sent and skips a
- * repeat call in the same month. `?dryRun=1` reports who would be notified
- * without sending or recording anything.
+ * Who is sent to: every active lease whose current month is not yet paid and
+ * whose rent due day is today (per-lease due day, else the global default) —
+ * the same trigger as the old plain reminder, now carrying the full invoice.
+ * Guards against sending twice in a day. `?dryRun=1` reports counts only.
  */
 export const onRequestPost: PagesFunction<Env> = async (context) => {
   const { env, request } = context;
 
-  // Authorize either the scheduled worker (bearer CRON_SECRET) or a signed-in
-  // admin (so it can be triggered by hand and to keep the surface small).
   const auth = request.headers.get('Authorization') || '';
   const presented = auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
   const cronOk = !!env.CRON_SECRET && constantTimeStrEqual(presented, env.CRON_SECRET);
@@ -102,34 +101,24 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const dryRun = url.searchParams.get('dryRun') === '1';
 
     const { rentDueDay: globalDueDay, paymentInstructions } = await rentSettings(env);
-    const { day, monthNum, yearNum, monthKey, monthLabel } = chicagoToday();
+    const today = chicagoToday();
+    const { day, monthNum, yearNum, monthKey, monthLabel } = today;
 
-    // Every distinct tenant on an active lease whose rent for this month is not
-    // already paid. The NOT EXISTS subquery checks whether a paid rent_payment
-    // already exists for this lease/month/year, so tenants who have paid are
-    // not reminded.
+    // Active leases whose current month is not fully covered by a paid payment.
     const { results: allRows } = await env.DB.prepare(
-      `SELECT DISTINCT t.id AS tenant_id, t.user_id, t.first_name, t.email,
-              l.rent_due_day AS lease_due_day, l.late_fee_enabled, l.monthly_rent,
+      `SELECT l.id AS lease_id, l.rent_due_day AS lease_due_day,
+              l.late_fee_enabled, l.monthly_rent,
               p.late_fee_amount, p.late_fee_type, p.late_fee_grace_days, p.late_fee_jurisdiction
          FROM leases l
-         JOIN lease_tenants lt ON lt.lease_id = l.id
-         JOIN tenants t ON t.id = lt.tenant_id
          LEFT JOIN properties p ON p.id = l.property_id
         WHERE l.status = 'active'
           AND NOT EXISTS (
             SELECT 1 FROM rent_payments rp
-             WHERE rp.lease_id = l.id
-               AND rp.month = ?1
-               AND rp.year = ?2
-               AND rp.status = 'paid'
+             WHERE rp.lease_id = l.id AND rp.month = ?1 AND rp.year = ?2 AND rp.status = 'paid'
           )`
-    ).bind(monthNum, yearNum).all<RecipientRow>();
+    ).bind(monthNum, yearNum).all<DueLeaseRow>();
 
-    const recipients = (allRows || []).filter(r => {
-      const effectiveDay = r.lease_due_day ?? globalDueDay;
-      return effectiveDay === day;
-    });
+    const dueLeases = (allRows || []).filter(r => (r.lease_due_day ?? globalDueDay) === day);
 
     if (dryRun) {
       return jsonOk({
@@ -138,14 +127,12 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         globalDueDay,
         today: day,
         month: monthKey,
-        totalActive: (allRows || []).length,
-        dueToday: recipients.length,
-        withLogin: recipients.filter((r) => r.user_id).length,
-        withEmail: recipients.filter((r) => r.email).length,
+        totalActiveUnpaid: (allRows || []).length,
+        leasesDueToday: dueLeases.length,
       });
     }
 
-    if (recipients.length === 0) {
+    if (dueLeases.length === 0) {
       return jsonOk({ success: true, skipped: 'no leases due today', globalDueDay, today: day });
     }
 
@@ -163,57 +150,70 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       return jsonOk({ success: true, skipped: 'already sent today', day: dayKey });
     }
 
-    const portalUrl = `${SITE_URL}/portal/payments`;
+    const portalUrl = `${SITE_URL}/portal`;
     let pushed = 0;
     let emailed = 0;
+    let skippedPaidUp = 0;
 
-    for (const r of recipients) {
-      // Build late fee warning if enabled on this lease.
+    for (const r of dueLeases) {
+      // Forward-looking late-fee warning for this lease (shown on the invoice).
       let lateFeeWarning: string | undefined;
       if (r.late_fee_enabled) {
-        const feeInput = {
+        const feeStr = lateFeeDescription({
           monthlyRent: r.monthly_rent,
           jurisdiction: r.late_fee_jurisdiction,
           configuredAmount: r.late_fee_amount,
           feeType: r.late_fee_type || 'flat',
-        };
-        const feeStr = lateFeeDescription(feeInput);
+        });
         if (feeStr) {
           const grace = r.late_fee_grace_days ?? 5;
           lateFeeWarning = `A late fee of ${feeStr} will be applied if payment is not received within ${grace} days of the due date.`;
         }
       }
 
-      // Best-effort per tenant: one failure must not stop the rest.
+      let stmt;
       try {
-        if (r.user_id) {
-          const pushBody = lateFeeWarning
-            ? `Your rent for ${monthLabel} is due today. ${lateFeeWarning}`
-            : `Your rent for ${monthLabel} is due today.`;
-          await sendPushToUser(env, r.user_id, {
-            title: 'Rent is due',
-            body: pushBody,
-            url: '/portal/payments',
-          });
-          pushed++;
-        }
+        stmt = await buildLeaseStatement(env, r.lease_id, { day, monthNum, yearNum });
       } catch (err) {
-        console.error(`rent-due: push failed for tenant ${r.tenant_id}: ${(err as Error).message}`);
+        console.error(`rent-due: statement build failed for lease ${r.lease_id}: ${(err as Error).message}`);
+        continue;
       }
-      try {
-        if (r.email) {
-          const mail = rentReminderEmail({
-            monthLabel,
-            portalUrl,
-            paymentInstructions,
-            name: r.first_name || undefined,
-            lateFeeWarning,
-          });
-          const ok = await sendEmail(env, { to: r.email, ...mail });
-          if (ok) emailed++;
+      // Nothing to bill (e.g. carry-forward credit covers the month): skip.
+      if (!stmt || stmt.total <= 0) { skippedPaidUp++; continue; }
+
+      const name = (stmt.tenants.find(t => t.firstName)?.firstName) || undefined;
+      const mail = rentStatementEmail({
+        name,
+        propertyLabel: stmt.propertyLabel,
+        monthLabel: stmt.monthLabel,
+        dueDateLabel: stmt.dueDateLabel,
+        lineItems: stmt.lineItems,
+        total: stmt.total,
+        paymentInstructions,
+        portalUrl,
+        phone: PAYMENT_LINK_PHONE,
+        note: lateFeeWarning,
+      });
+
+      // Best-effort per tenant: one failure must not stop the rest.
+      for (const t of stmt.tenants) {
+        if (t.userId) {
+          try {
+            const pushBody = `Your rent for ${monthLabel} is due. Total due: ${money(stmt.total)}.`;
+            await sendPushToUser(env, t.userId, { title: 'Rent is due', body: pushBody, url: '/portal/payments' });
+            pushed++;
+          } catch (err) {
+            console.error(`rent-due: push failed for tenant ${t.id}: ${(err as Error).message}`);
+          }
         }
-      } catch (err) {
-        console.error(`rent-due: email failed for tenant ${r.tenant_id}: ${(err as Error).message}`);
+        if (t.email) {
+          try {
+            const ok = await sendEmail(env, { to: t.email, ...mail });
+            if (ok) emailed++;
+          } catch (err) {
+            console.error(`rent-due: email failed for tenant ${t.id}: ${(err as Error).message}`);
+          }
+        }
       }
     }
 
@@ -222,9 +222,10 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     return jsonOk({
       success: true,
       month: monthKey,
-      recipients: recipients.length,
+      leasesDue: dueLeases.length,
       pushed,
       emailed,
+      skippedPaidUp,
     });
   } catch {
     return serverError();
