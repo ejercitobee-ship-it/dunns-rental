@@ -465,6 +465,11 @@ export const leasesApi = {
     apiRequest(`/leases/${id}/notifications`, { method: 'POST' }),
   toggleLateFee: (id: string, enabled: boolean): Promise<{ lateFeeEnabled: boolean }> =>
     apiRequest(`/leases/${id}/late-fee-toggle`, { method: 'PUT', body: JSON.stringify({ enabled }) }),
+  // Email the tenant an itemized rent statement (this month's rent balance plus
+  // any outstanding late fees) with payment instructions. Amounts are computed
+  // server-side from live records.
+  sendStatement: (id: string): Promise<{ sent: boolean; total: number; to: string }> =>
+    apiRequest(`/leases/${id}/statement`, { method: 'POST' }),
 };
 
 // Payments API
