@@ -108,18 +108,33 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       const dueDay = row.lease_due_day ?? globalDueDay;
       const graceDays = row.late_fee_grace_days ?? 5;
 
-      // Grace period: fee is eligible the day AFTER dueDay + graceDays.
-      // e.g. due day 1, grace 5 → eligible on day 7 (day > 6).
-      if (day <= dueDay + graceDays) {
-        skipped.push(`${row.lease_id}: still in grace period`);
-        continue;
+      // Grace period crosses month boundaries. Rent for a month is due on the
+      // due day OF THAT month; the fee becomes eligible graceDays after that
+      // date — which for a late due day (e.g. the 30th) lands in the NEXT month.
+      // So check the current month, and if its rent is not late yet, the
+      // previous month, and assess whichever has just passed its grace deadline.
+      const todayOrd = Date.UTC(yearNum, monthNum - 1, day);
+      const graceLapsed = (m: number, y: number): boolean => {
+        const dim = new Date(Date.UTC(y, m, 0)).getUTCDate(); // days in month m
+        const dueOrd = Date.UTC(y, m - 1, Math.min(dueDay, dim));
+        return todayOrd > dueOrd + graceDays * 86_400_000;
+      };
+      let targetMonth = monthNum;
+      let targetYear = yearNum;
+      if (!graceLapsed(targetMonth, targetYear)) {
+        targetMonth = monthNum === 1 ? 12 : monthNum - 1;
+        targetYear = monthNum === 1 ? yearNum - 1 : yearNum;
+        if (!graceLapsed(targetMonth, targetYear)) {
+          skipped.push(`${row.lease_id}: still in grace period`);
+          continue;
+        }
       }
 
-      // Effective date gate: skip if the property has an effective date
-      // and the current month is before it (lets Belle enable now for Dec).
+      // Effective date gate: skip if the property has an effective date and the
+      // month being assessed is before it (lets Belle enable now for Dec).
       if (row.late_fee_effective_date) {
         const [effYear, effMonth] = row.late_fee_effective_date.split('-').map(Number);
-        if (yearNum < effYear || (yearNum === effYear && monthNum < effMonth)) {
+        if (targetYear < effYear || (targetYear === effYear && targetMonth < effMonth)) {
           skipped.push(`${row.lease_id}: before effective date ${row.late_fee_effective_date}`);
           continue;
         }
@@ -161,8 +176,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
            ), 0)
            AS total`
       ).bind(
-        row.lease_id, monthNum, yearNum,
-        row.lease_id, monthNum, yearNum
+        row.lease_id, targetMonth, targetYear,
+        row.lease_id, targetMonth, targetYear
       ).first<{ total: number }>() ?? { total: 0 };
 
       if (totalPaid >= row.monthly_rent) {
@@ -173,7 +188,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       // Check no late fee already exists for this period.
       const existing = await env.DB.prepare(
         'SELECT id FROM late_fees WHERE lease_id = ? AND month = ? AND year = ?'
-      ).bind(row.lease_id, monthNum, yearNum).first();
+      ).bind(row.lease_id, targetMonth, targetYear).first();
       if (existing) {
         skipped.push(`${row.lease_id}: late fee already exists`);
         continue;
@@ -195,8 +210,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           tenantRow?.tenant_id ?? null,
           row.property_id,
           row.unit_id,
-          monthNum,
-          yearNum,
+          targetMonth,
+          targetYear,
           feeAmount,
           dateStr,
           'Auto-assessed: grace period expired',
@@ -206,8 +221,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           action: 'Auto-assessed a late fee',
           targetType: 'late_fee',
           targetId: id,
-          description: `$${feeAmount} late fee for ${MONTHS[monthNum - 1]} ${yearNum}`,
-          newValues: { amount: feeAmount, month: monthNum, year: yearNum, leaseId: row.lease_id },
+          description: `$${feeAmount} late fee for ${MONTHS[targetMonth - 1]} ${targetYear}`,
+          newValues: { amount: feeAmount, month: targetMonth, year: targetYear, leaseId: row.lease_id },
         }),
       ]);
 
