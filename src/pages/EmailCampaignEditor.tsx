@@ -9,7 +9,7 @@ import { TextInput, SelectInput, TextareaInput } from '../components/ui/FormFiel
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { useToast } from '../context/ToastContext';
 import {
-  emailCampaignsApi, emailTemplatesApi, propertiesApi,
+  emailCampaignsApi, emailTemplatesApi, emailImagesApi, propertiesApi,
   type EmailTemplate, type RecipientFilter, type ResolvedRecipient,
 } from '../lib/api';
 import type { Property } from '../types';
@@ -23,10 +23,10 @@ const quillModules = {
     [{ color: [] }, { background: [] }],
     [{ align: [] }],
     [{ list: 'ordered' }, { list: 'bullet' }],
-    ['blockquote'], ['link'], ['clean'],
+    ['blockquote'], ['link', 'image'], ['clean'],
   ],
 };
-const quillFormats = ['header', 'bold', 'italic', 'underline', 'strike', 'color', 'background', 'align', 'list', 'blockquote', 'link'];
+const quillFormats = ['header', 'bold', 'italic', 'underline', 'strike', 'color', 'background', 'align', 'list', 'blockquote', 'link', 'image'];
 
 const LEASE_OPTIONS: { value: NonNullable<RecipientFilter['lease']>; label: string }[] = [
   { value: 'any', label: 'Any lease' },
@@ -66,6 +66,37 @@ export function EmailCampaignEditor() {
   const [sending, setSending] = useState(false);
   const [confirmSendOpen, setConfirmSendOpen] = useState(false);
   const quillRef = useRef<ReactQuill>(null);
+
+  // Image button: Quill's default inserts a base64 data URI, which the email
+  // pipeline strips (and clients block). Instead upload the file and insert its
+  // public URL so it renders in tenants' inboxes.
+  const insertImage = useCallback(() => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'image/png,image/jpeg,image/gif,image/webp';
+    input.onchange = async () => {
+      const file = input.files?.[0];
+      if (!file) return;
+      try {
+        const { url } = await emailImagesApi.upload(file);
+        const editor = quillRef.current?.getEditor();
+        if (!editor) return;
+        const at = editor.getSelection(true)?.index ?? editor.getLength();
+        editor.insertEmbed(at, 'image', url, 'user');
+        editor.setSelection(at + 1, 0);
+      } catch (err) {
+        showToast((err as Error).message || 'Image upload failed', 'error');
+      }
+    };
+    input.click();
+  }, [showToast]);
+
+  useEffect(() => {
+    const toolbar = quillRef.current?.getEditor()?.getModule('toolbar') as
+      | { addHandler: (format: string, handler: () => void) => void }
+      | undefined;
+    toolbar?.addHandler('image', insertImage);
+  }, [insertImage]);
 
   const buildFilter = useCallback((): RecipientFilter => ({
     scope,

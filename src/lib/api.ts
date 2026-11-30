@@ -2028,6 +2028,15 @@ export const emailCampaignsApi = {
     apiRequest(`/email/campaigns/${id}/send`, { method: 'POST' }),
 };
 
+export const emailImagesApi = {
+  /** Upload an image for a campaign; returns its public URL to embed in the HTML. */
+  upload: (file: File): Promise<{ url: string }> => {
+    const fd = new FormData();
+    fd.append('file', file);
+    return apiRequest('/email/images', { method: 'POST', body: fd });
+  },
+};
+
 export const paymentPlansApi = {
   list: (filters?: { tenantId?: string; leaseId?: string; status?: string }): Promise<PaymentPlan[]> => {
     const params = new URLSearchParams();
