@@ -68,6 +68,7 @@ interface DueLeaseRow {
   late_fee_type: string | null;
   late_fee_grace_days: number | null;
   late_fee_jurisdiction: string | null;
+  late_fee_effective_date: string | null;
   monthly_rent: number;
 }
 
@@ -108,7 +109,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const { results: allRows } = await env.DB.prepare(
       `SELECT l.id AS lease_id, l.rent_due_day AS lease_due_day,
               l.late_fee_enabled, l.monthly_rent,
-              p.late_fee_amount, p.late_fee_type, p.late_fee_grace_days, p.late_fee_jurisdiction
+              p.late_fee_amount, p.late_fee_type, p.late_fee_grace_days,
+              p.late_fee_jurisdiction, p.late_fee_effective_date
          FROM leases l
          LEFT JOIN properties p ON p.id = l.property_id
         WHERE l.status = 'active'
@@ -157,8 +159,16 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     for (const r of dueLeases) {
       // Forward-looking late-fee warning for this lease (shown on the invoice).
+      // Only once late fees actually apply: a property's late_fee_effective_date
+      // gates auto-assessment (fees begin Dec 2026), so a statement for a month
+      // before that date must not threaten a fee that will not be charged.
+      let effectiveOk = true;
+      if (r.late_fee_effective_date) {
+        const [ey, em] = r.late_fee_effective_date.split('-').map(Number);
+        effectiveOk = yearNum > ey || (yearNum === ey && monthNum >= em);
+      }
       let lateFeeWarning: string | undefined;
-      if (r.late_fee_enabled) {
+      if (r.late_fee_enabled && effectiveOk) {
         const feeStr = lateFeeDescription({
           monthlyRent: r.monthly_rent,
           jurisdiction: r.late_fee_jurisdiction,
