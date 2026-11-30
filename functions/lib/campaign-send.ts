@@ -15,7 +15,9 @@ function escapeHtmlText(s: string): string {
 }
 
 /** Wrap rendered campaign content in the branded MH Dunn email shell. */
-function wrapCampaignHtml(innerHtml: string, companyName: string): string {
+function wrapCampaignHtml(rawInnerHtml: string, companyName: string): string {
+  // Keep embedded images from overflowing the email column on any client.
+  const innerHtml = rawInnerHtml.replace(/<img\s/gi, '<img style="max-width:100%;height:auto;border:0;" ');
   return `
 <div style="background:#f6f5f1;padding:32px 16px;font-family:'Hanken Grotesk',Helvetica,Arial,sans-serif;color:#1b1a17;">
   <div style="max-width:560px;margin:0 auto;background:#ffffff;border:1px solid #e7e4dd;border-radius:12px;">
