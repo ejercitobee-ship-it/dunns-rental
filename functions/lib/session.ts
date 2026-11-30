@@ -214,6 +214,19 @@ export async function requireSuperAdmin(env: Env, request: Request): Promise<Ses
   return user;
 }
 
+/**
+ * Pure permission check for an already-loaded session user, mirroring
+ * requirePermission. Super admin always passes (so the owner can never be
+ * locked out); otherwise the role's live permissions from the DB, falling back
+ * to the built-in map for roles that predate the roles table.
+ */
+export function userCan(user: SessionUser, permission: string): boolean {
+  return (
+    user.role === 'super_admin' ||
+    (user.permissions ? user.permissions.includes(permission) : roleCan(user.role, permission))
+  );
+}
+
 export async function requirePermission(
   env: Env,
   request: Request,
@@ -221,14 +234,7 @@ export async function requirePermission(
 ): Promise<SessionUser | Response> {
   const user = await getSessionUser(env, request);
   if (!user) return unauthorized();
-  // Super admin always passes, even if the super_admin role's stored
-  // permissions were edited down, so the owner can never be locked out.
-  // Otherwise prefer the role's live permissions from the DB; fall back to the
-  // built-in map if the role predates the roles table (e.g. before migration 0004).
-  const allowed =
-    user.role === 'super_admin' ||
-    (user.permissions ? user.permissions.includes(permission) : roleCan(user.role, permission));
-  if (!allowed) return forbidden();
+  if (!userCan(user, permission)) return forbidden();
   return user;
 }
 

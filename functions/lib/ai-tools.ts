@@ -238,11 +238,39 @@ export const AI_TOOLS: ToolDefinition[] = [
 
 type ToolInput = Record<string, unknown>;
 
+/**
+ * The permission each data tool requires. A tool not listed (getAppHelp)
+ * exposes no protected data and needs none. This keeps the AI assistant inside
+ * the signed-in user's own module permissions, rather than letting the single
+ * ai_assistant_use grant read everything.
+ */
+const TOOL_PERMISSIONS: Record<string, string> = {
+  searchTenants: 'tenants_view',
+  getTenantProfile: 'tenants_view',
+  searchProperties: 'properties_view',
+  getPropertySummary: 'properties_view',
+  getRentStatus: 'rents_view',
+  getFinancialSummary: 'finances_view',
+  getMaintenanceRequests: 'properties_view',
+  getRecentActivity: 'activity_view',
+  getLeaseDetails: 'rents_view',
+};
+
+/** The permission a tool needs, or null if it exposes no protected data. */
+export function toolPermission(toolName: string): string | null {
+  return TOOL_PERMISSIONS[toolName] ?? null;
+}
+
 export async function executeTool(
   db: D1Database,
   toolName: string,
-  input: ToolInput
+  input: ToolInput,
+  can: (permission: string) => boolean
 ): Promise<string> {
+  const required = TOOL_PERMISSIONS[toolName];
+  if (required && !can(required)) {
+    return JSON.stringify({ error: `Permission denied: this requires the "${required}" permission, which your account does not have.` });
+  }
   try {
     switch (toolName) {
       case 'searchTenants':

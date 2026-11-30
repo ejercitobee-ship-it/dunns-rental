@@ -1,6 +1,6 @@
 import type { PagesFunction } from '@cloudflare/workers-types';
-import { type Env, requirePermission, jsonOk, jsonError } from '../../lib/session';
-import { AI_TOOLS, executeTool, type ToolDefinition } from '../../lib/ai-tools';
+import { type Env, requirePermission, userCan, jsonOk, jsonError } from '../../lib/session';
+import { AI_TOOLS, executeTool, toolPermission, type ToolDefinition } from '../../lib/ai-tools';
 import { checkRateLimit } from '../../lib/rate-limit';
 
 // Cloudflare Workers AI model (free tier: 10,000 neurons/day).
@@ -19,7 +19,7 @@ Choosing the right tool:
 - If you are unsure which kind it is, you may call getAppHelp to orient yourself. You can combine both in one answer when it helps (explain the steps AND look up the relevant data).
 
 Rules you must always follow:
-1. For DATA questions, always use the data tools to look up real records before answering. Never make up tenant names, amounts, dates, or any factual information. If data is incomplete or unavailable, say so plainly.
+1. For DATA questions, always use the data tools to look up real records before answering. Never make up tenant names, amounts, dates, or any factual information. If data is incomplete or unavailable, say so plainly. If you have no tool for a data question, or a tool returns a permission error, tell the user that information is not available to their account rather than guessing.
 2. For HOW-TO / training questions, base your answer on getAppHelp. If getAppHelp has no article for it, say you are not certain of the exact steps rather than inventing a click path.
 3. Cite naturally where it helps (e.g., "Based on the lease record for Unit 2..." for data, or "In Rent Management..." for how-to).
 4. Keep responses concise, friendly, and professional. Use short steps or bullet points, not walls of text. You are often onboarding someone, so be clear and encouraging.
@@ -152,7 +152,16 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     let finalText = '';
     const toolsUsed: string[] = [];
     let rounds = 0;
-    const workersTools = toWorkersAITools(AI_TOOLS);
+    // Keep the assistant inside this user's own module permissions: only offer
+    // the model the data tools they are allowed to run (the per-tool check in
+    // executeTool enforces the same, as defense in depth). getAppHelp has no
+    // permission and is always available.
+    const can = (permission: string) => userCan(auth, permission);
+    const allowedTools = AI_TOOLS.filter((t) => {
+      const perm = toolPermission(t.name);
+      return !perm || can(perm);
+    });
+    const workersTools = toWorkersAITools(allowedTools);
 
     // Phase 1: tool-calling rounds.
     while (rounds < MAX_TOOL_ROUNDS) {
@@ -193,7 +202,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         }
         if (!toolsUsed.includes(toolName)) toolsUsed.push(toolName);
 
-        const toolOutput = await executeTool(env.DB, toolName, toolInput);
+        const toolOutput = await executeTool(env.DB, toolName, toolInput, can);
         messages.push({
           role: 'tool',
           content: toolOutput,
