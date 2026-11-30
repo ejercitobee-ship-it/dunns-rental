@@ -493,6 +493,27 @@ export function TenantDetail() {
     }
   };
 
+  // Email the tenant an itemized rent statement (this month's rent balance plus
+  // any outstanding late fees) with payment options. Amounts are computed
+  // server-side so the invoice always matches the ledger.
+  const [sendingStatement, setSendingStatement] = useState(false);
+  const sendStatement = async () => {
+    if (!tenant || !lease || sendingStatement) return;
+    if (!tenant.email) {
+      showToast('This tenant has no email address on file.', 'error');
+      return;
+    }
+    setSendingStatement(true);
+    try {
+      const res = await leasesApi.sendStatement(lease.id);
+      showToast(`Statement for ${formatCurrency(res.total)} sent to ${res.to}`, 'success');
+    } catch (err) {
+      showToast((err as Error).message || 'Could not send the statement', 'error');
+    } finally {
+      setSendingStatement(false);
+    }
+  };
+
   const [leaseGenOpen, setLeaseGenOpen] = useState(false);
   const [generatingLease, setGeneratingLease] = useState(false);
   const openRenewalModal = () => {
@@ -1268,6 +1289,17 @@ export function TenantDetail() {
             </div>
             <div className="flex items-center gap-3 mt-3">
               <p className="text-sm text-muted">The full record is in Payment History below.</p>
+              {tenant?.email && lease && (
+                <button
+                  type="button"
+                  disabled={sendingStatement}
+                  onClick={sendStatement}
+                  className="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-lg bg-primary text-white hover:bg-primary-hover transition-colors disabled:opacity-50 whitespace-nowrap flex-shrink-0"
+                >
+                  <FileText className="h-3.5 w-3.5" />
+                  {sendingStatement ? 'Sending...' : 'Send Statement'}
+                </button>
+              )}
               {tenant?.email && (
                 <button
                   type="button"

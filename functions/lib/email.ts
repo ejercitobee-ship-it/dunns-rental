@@ -296,6 +296,87 @@ export function rentReminderEmail(opts: {
   return { subject: `Your rent for ${opts.monthLabel} is due`, html, text };
 }
 
+/** An itemized rent statement / invoice: rent owed plus any outstanding late
+ *  fees, the total due, the due date, and how to pay. Sent on demand. */
+export function rentStatementEmail(opts: {
+  name?: string;
+  propertyLabel: string;
+  monthLabel: string;
+  dueDateLabel: string;
+  lineItems: { label: string; amount: number }[];
+  total: number;
+  paymentInstructions?: string;
+  portalUrl: string;
+  phone: string;
+  /** Optional forward-looking note, e.g. a late-fee warning for the due-day send. */
+  note?: string;
+}) {
+  const greeting = opts.name ? `Hi ${opts.name},` : 'Hi,';
+  const money = (n: number) => '$' + Number(n).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  const zelle = (opts.paymentInstructions || '').trim();
+  const note = (opts.note || '').trim();
+
+  const textLines = opts.lineItems.map((li) => `  ${li.label}: ${money(li.amount)}`);
+  const text = [
+    greeting,
+    '',
+    `Here is your rent statement for ${opts.propertyLabel}.`,
+    '',
+    ...textLines,
+    `  TOTAL DUE: ${money(opts.total)}  (due ${opts.dueDateLabel})`,
+    ...(note ? ['', note] : []),
+    '',
+    'How to pay:',
+    '  Online: log in to your tenant portal and pay by bank transfer or credit/debit card.',
+    ...(zelle ? [`  Zelle: ${zelle}`] : []),
+    `  Payment link: prefer a link? Call us at ${opts.phone} and we will send one.`,
+    '',
+    `Your portal: ${opts.portalUrl}`,
+    '',
+    'Thank you,',
+    'MH Dunn Property',
+  ].join('\n');
+
+  const rowsHtml = opts.lineItems.map((li) =>
+    `<tr><td style="padding:9px 0;border-top:1px solid #eeece6;font-size:14px;color:#1b1a17;">${escapeHtml(li.label)}</td><td style="padding:9px 0;border-top:1px solid #eeece6;font-size:14px;color:#1b1a17;text-align:right;white-space:nowrap;">${money(li.amount)}</td></tr>`
+  ).join('');
+
+  const html = `
+  <div style="background:#f6f5f1;padding:32px 16px;font-family:'Hanken Grotesk',Helvetica,Arial,sans-serif;color:#1b1a17;">
+    <div style="max-width:520px;margin:0 auto;background:#ffffff;border:1px solid #e7e4dd;border-radius:12px;padding:32px;">
+      <div style="font-family:Georgia,serif;font-size:20px;color:#1b1a17;margin-bottom:4px;">MH Dunn Property</div>
+      <p style="margin:0 0 20px;font-size:12px;letter-spacing:0.08em;text-transform:uppercase;color:#8a887f;">Rent Statement: ${escapeHtml(opts.propertyLabel)}</p>
+      <p style="margin:0 0 16px;font-size:15px;">${greeting}</p>
+      <table style="width:100%;border-collapse:collapse;margin:0 0 6px;">
+        ${rowsHtml}
+        <tr>
+          <td style="padding:12px 0;border-top:2px solid #24503f;font-size:15px;font-weight:700;color:#24503f;">Total due</td>
+          <td style="padding:12px 0;border-top:2px solid #24503f;font-size:15px;font-weight:700;color:#24503f;text-align:right;white-space:nowrap;">${money(opts.total)}</td>
+        </tr>
+      </table>
+      <p style="margin:0 0 ${note ? '14px' : '22px'};font-size:13px;color:#75726a;">Due by <strong style="color:#1b1a17;">${escapeHtml(opts.dueDateLabel)}</strong>.</p>
+      ${note ? `<p style="margin:0 0 22px;font-size:13px;color:#8a5a1b;background:#fdf6ec;border:1px solid #f0e2cb;border-radius:8px;padding:10px 12px;">${escapeHtml(note)}</p>` : ''}
+
+      <p style="margin:0 0 8px;font-size:13px;font-weight:700;letter-spacing:0.04em;text-transform:uppercase;color:#24503f;">How to pay</p>
+      <ul style="margin:0 0 20px;padding-left:18px;font-size:14px;line-height:1.6;color:#3a382f;">
+        <li><strong>Online.</strong> Log in to your tenant portal and pay by bank transfer or credit/debit card.</li>
+        ${zelle ? `<li><strong>Zelle.</strong> ${escapeHtml(zelle)}</li>` : ''}
+        <li><strong>Payment link.</strong> Prefer a link? Call us at <strong>${escapeHtml(opts.phone)}</strong> and we will send one.</li>
+      </ul>
+
+      <p style="margin:0 0 24px;">
+        <a href="${opts.portalUrl}"
+           style="display:inline-block;background:#24503f;color:#ffffff;text-decoration:none;padding:11px 22px;border-radius:8px;font-size:15px;font-weight:500;">
+          Pay in your portal
+        </a>
+      </p>
+      <p style="margin:0;font-size:13px;color:#75726a;line-height:1.55;">Thank you,<br>MH Dunn Property</p>
+    </div>
+  </div>`;
+
+  return { subject: `Rent statement for ${opts.monthLabel}: ${money(opts.total)} due`, html, text };
+}
+
 /** Lease status change notification to a tenant. */
 export function leaseStatusEmail(opts: {
   name: string;
