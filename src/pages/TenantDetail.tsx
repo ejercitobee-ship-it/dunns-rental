@@ -64,6 +64,18 @@ const taskStatusMeta: Record<TaskStatus, { label: string; variant: 'default' | '
 };
 const OPEN_TASK_STATUSES = new Set<TaskStatus>(['todo', 'in_progress', 'waiting']);
 
+// Tabs that group the profile's sections so the page is a set of focused views
+// instead of one long scroll. Nothing is removed — every section lives under one
+// tab (the identity header stays pinned above the tabs).
+const PROFILE_TABS = [
+  { key: 'overview', label: 'Overview' },
+  { key: 'rent', label: 'Rent & Payments' },
+  { key: 'work', label: 'Maintenance & Tasks' },
+  { key: 'legal', label: 'Documents & Legal' },
+  { key: 'history', label: 'History' },
+] as const;
+type ProfileTab = typeof PROFILE_TABS[number]['key'];
+
 function formatMethod(method?: PaymentMethod): string {
   if (!method) return '—';
   return method
@@ -180,6 +192,7 @@ export function TenantDetail() {
   const [statusUpdating, setStatusUpdating] = useState<string | null>(null);
   // The lease-month the shared Record Payment modal is open against (null = closed).
   const [recordRow, setRecordRow] = useState<LeaseMonthRow | null>(null);
+  const [profileTab, setProfileTab] = useState<ProfileTab>('overview');
   const [selectedRealtorId, setSelectedRealtorId] = useState('');
   const [linking, setLinking] = useState(false);
   const [removingRealtorId, setRemovingRealtorId] = useState<string | null>(null);
@@ -1510,6 +1523,21 @@ export function TenantDetail() {
         </div>
       </div>
 
+      {/* Section tabs — group the profile into focused views (nothing removed). */}
+      <div className="flex gap-1 overflow-x-auto border-b border-line">
+        {PROFILE_TABS.map(t => (
+          <button
+            key={t.key}
+            type="button"
+            onClick={() => setProfileTab(t.key)}
+            className={`px-3.5 py-2 text-sm font-medium whitespace-nowrap border-b-2 -mb-px transition-colors ${profileTab === t.key ? 'border-primary text-primary' : 'border-transparent text-muted hover:text-ink'}`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {profileTab === 'overview' && (<>
       <div className="grid gap-6 lg:grid-cols-3">
         {/* Contact & emergency contact */}
         <Card>
@@ -1880,6 +1908,9 @@ export function TenantDetail() {
         />
       </Card>
 
+      </>)}
+
+      {profileTab === 'rent' && (<>
       {/* Credits */}
       <Card>
         <CardContent className="p-5 space-y-3">
@@ -1957,6 +1988,8 @@ export function TenantDetail() {
           )}
         </CardContent>
       </Card>
+
+      </>)}
 
       {/* Add Credit Modal */}
       <Modal isOpen={showAddCredit} onClose={creditBusy ? () => {} : () => setShowAddCredit(false)} title="Add Credit" size="md">
@@ -2096,6 +2129,7 @@ export function TenantDetail() {
         variant="warning"
       />
 
+      {profileTab === 'legal' && (<>
       {/* Documents */}
       <Card id="docs-section">
         <CardContent className="p-5 space-y-3">
@@ -2146,6 +2180,9 @@ export function TenantDetail() {
         </CardContent>
       </Card>
 
+      </>)}
+
+      {profileTab === 'overview' && (<>
       {/* Portal access */}
       {canManagePortal && (
         <Card>
@@ -2283,12 +2320,18 @@ export function TenantDetail() {
       {/* Agent notes: timestamped staff notes with audit trail */}
       {id && <AgentNotesCard tenantId={id} />}
 
+      </>)}
+
+      {profileTab === 'history' && (<>
       {/* Conversation history with this tenant, from the portal messaging. */}
       {id && <MessagesCard tenantId={id} />}
 
       {/* Email correspondence (outbound, logged here, backend only). */}
       {id && <EmailCard tenantId={id} tenantEmail={tenant.email} tenantName={`${tenant.firstName} ${tenant.lastName}`.trim()} canSend={canManagePortal} />}
 
+      </>)}
+
+      {profileTab === 'rent' && (<>
       {/* Security deposit return (shown for ended leases or existing returns) */}
       {id && (lease || endedLease) && (
         <DepositReturnSection
@@ -2301,6 +2344,9 @@ export function TenantDetail() {
         />
       )}
 
+      </>)}
+
+      {profileTab === 'legal' && (<>
       {/* Inspection reports (move-in / move-out checklists) */}
       {id && (lease || endedLease) && (
         <InspectionSection
@@ -2336,6 +2382,9 @@ export function TenantDetail() {
         />
       )}
 
+      </>)}
+
+      {profileTab === 'work' && (<>
       {/* Maintenance requests for this tenant (read-only list; full management
           stays on the Maintenance page). */}
       {id && (
@@ -2408,6 +2457,9 @@ export function TenantDetail() {
         </Card>
       )}
 
+      </>)}
+
+      {profileTab === 'rent' && (<>
       {/* Payment Plans */}
       {id && <PaymentPlansSection tenantId={id} />}
 
@@ -2650,6 +2702,9 @@ export function TenantDetail() {
         </CardContent>
       </Card>
 
+      </>)}
+
+      {profileTab === 'history' && (<>
       {/* Renewal History */}
       {(() => {
         if (!id) return null;
@@ -2872,6 +2927,8 @@ export function TenantDetail() {
           </CardContent>
         </Card>
       )}
+
+      </>)}
 
       {/* Record move-in fee modal */}
       <Modal isOpen={moveInFeeModalOpen} onClose={() => (recordingMoveInFee ? undefined : setMoveInFeeModalOpen(false))} title="Record move-in fee payment" size="sm">
