@@ -216,7 +216,11 @@ export interface RentPayment {
   dueDate?: string;
   paidDate?: string;
   receivedDate?: string;
-  status: 'paid' | 'pending' | 'overdue' | 'partial';
+  // Settlement status. 'paid' is the ONLY value the rent math counts as
+  // collected (see rent.ts). The rest are not-yet-collected states written by
+  // manual records (a Pending check) and the Stripe webhook (processing/failed/
+  // disputed/refunded). See src/lib/paymentStatus.ts for the friendly labels.
+  status: 'paid' | 'pending' | 'overdue' | 'partial' | 'processing' | 'failed' | 'disputed' | 'refunded';
   month: number;
   year: number;
   notes?: string;
@@ -623,7 +627,7 @@ export interface PortalPayment {
   amount: number;
   dueDate?: string;
   paidDate?: string;
-  status: 'paid' | 'pending' | 'overdue' | 'partial';
+  status: 'paid' | 'pending' | 'overdue' | 'partial' | 'processing' | 'failed' | 'disputed' | 'refunded';
   month: number;
   year: number;
   // How the payment was recorded (cash, check, zelle, ...). The method only:

@@ -247,6 +247,7 @@ interface AppContextType extends AppState {
   deleteIncome: (id: string) => Promise<void>;
   addRentPayment: (payment: PaymentCreateData, opts?: { deferSheetSync?: boolean }) => Promise<void>;
   updatePaymentStatus: (id: string, status: RentPayment['status'], paymentDetails?: { receivedDate?: string; paymentMethod?: RentPayment['paymentMethod']; uploadedBy?: string }) => Promise<void>;
+  setPaymentSettlement: (id: string, status: 'pending' | 'paid' | 'failed') => Promise<void>;
   updateRentPayment: (payment: PaymentUpdateData) => Promise<void>;
   deleteRentPayment: (id: string) => Promise<void>;
   addLateFee: (data: { leaseId: string; month: number; year: number; amount: number; assessedDate: string; tenantId?: string; notes?: string }) => Promise<void>;
@@ -477,6 +478,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   };
 
+  // Move a check / money order between Pending / Succeeded / Declined via the
+  // thin status endpoint (which also fires the receipt + notification when it
+  // clears). Separate from updatePaymentStatus, which rewrites the whole row.
+  const setPaymentSettlement = async (id: string, status: 'pending' | 'paid' | 'failed') => {
+    const updated = await paymentsApi.setStatus(id, status);
+    const { allocations: _allocs, ...paymentData } = updated as RentPayment & { allocations?: PaymentAllocation[] };
+    dispatch({ type: 'UPDATE_PAYMENT_STATUS', payload: paymentData });
+  };
+
   const deleteRentPayment = async (id: string) => {
     await paymentsApi.delete(id);
     dispatch({ type: 'DELETE_RENT_PAYMENT', payload: id });
@@ -554,6 +564,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         deleteIncome,
         addRentPayment,
         updatePaymentStatus,
+        setPaymentSettlement,
         updateRentPayment,
         deleteRentPayment,
         addLateFee,

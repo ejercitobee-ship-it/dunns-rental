@@ -495,6 +495,11 @@ export const paymentsApi = {
     apiRequest(`/payments/${id}/receipt`, { method: 'POST' }),
   update: (id: string, data: PaymentUpdateData): Promise<RentPayment & { allocations?: PaymentAllocation[] }> =>
     apiRequest(`/payments/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+  // Move a check / money order between Pending / Succeeded / Declined. A thin,
+  // safe path that only touches status (and stamps a paid date when it clears),
+  // never the amount, received date or method.
+  setStatus: (id: string, status: 'pending' | 'paid' | 'failed'): Promise<RentPayment & { allocations?: PaymentAllocation[] }> =>
+    apiRequest(`/payments/${id}/status`, { method: 'POST', body: JSON.stringify({ status }) }),
   delete: (id: string) =>
     apiRequest(`/payments/${id}`, { method: 'DELETE' }),
   sendPaymentLink: (data: { tenantId: string; leaseId: string; amount: number; month: number; year: number; note?: string; email?: string }): Promise<{ sent: boolean; url: string; email: string; amount: number; fee: number; total: number }> =>
