@@ -4,7 +4,7 @@ import {
   ArrowLeft, Mail, Phone, User, Edit2, Home, DoorOpen, Calendar, DollarSign,
   FileText, Upload, Trash2, Users, ShieldAlert, KeyRound, Briefcase, Check, CheckCircle,
   Pause, Play, LogOut, MessageSquare, Send, Clock, RotateCcw, Plus, Download, UserPlus, MapPin,
-  ChevronDown, AlertCircle,
+  ChevronDown, AlertCircle, Wrench,
 } from 'lucide-react';
 import { Card, CardContent } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
@@ -32,6 +32,7 @@ import { InspectionSection } from '../components/InspectionSection';
 import { NoticeSection } from '../components/NoticeSection';
 import { EvictionSection, EvictionBadge } from '../components/EvictionSection';
 import { PaymentPlansSection } from '../components/PaymentPlansSection';
+import { STATUS_LABEL as MAINT_STATUS_LABEL, STATUS_BADGE as MAINT_STATUS_BADGE, tradeLabel, isActiveStatus } from '../lib/maintenance';
 import { SendPaymentLinkModal } from '../components/SendPaymentLinkModal';
 import { TextInput, SelectInput, TextareaInput } from '../components/ui/FormField';
 
@@ -67,13 +68,27 @@ export function TenantDetail() {
   const {
     tenants, properties, units, leases, rentPayments, paymentAllocations,
     updateTenant, deleteTenant, addTenant, updateLease, getLeaseTenants, getTenantLeases,
-    refreshData, setPaymentSettlement,
+    refreshData, setPaymentSettlement, maintenance,
   } = useApp();
   const { user, hasPermission, isSuperAdmin } = useAuth();
   const { showToast } = useToast();
 
   const tenant = tenants.find(t => t.id === id);
   const canManagePortal = hasPermission('tenants_edit');
+
+  // This tenant's maintenance requests, open work first then newest-resolved, so
+  // the office sees their repair history on the profile without leaving for the
+  // Maintenance page.
+  const tenantMaintenance = useMemo(() => {
+    if (!id) return [];
+    return maintenance
+      .filter(m => m.tenantId === id)
+      .sort((a, b) => {
+        const aOpen = isActiveStatus(a.status) ? 0 : 1;
+        const bOpen = isActiveStatus(b.status) ? 0 : 1;
+        return aOpen - bOpen || (b.reportedDate || '').localeCompare(a.reportedDate || '');
+      });
+  }, [maintenance, id]);
 
   // The tenant's photo as loaded from context (tenant.photoUrl) can go stale
   // right after an upload/remove until the next context refresh, so a local
@@ -2243,6 +2258,45 @@ export function TenantDetail() {
           propertyId={(lease || endedLease)?.propertyId}
           unitId={(lease || endedLease)?.unitId}
         />
+      )}
+
+      {/* Maintenance requests for this tenant (read-only list; full management
+          stays on the Maintenance page). */}
+      {id && (
+        <Card>
+          <CardContent className="p-5 space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="font-semibold text-ink flex items-center gap-2">
+                <Wrench className="h-4 w-4 text-faint" /> Maintenance
+              </h3>
+              <Link to="/maintenance" className="text-xs font-medium text-primary hover:text-primary-hover">
+                Open Maintenance
+              </Link>
+            </div>
+            {tenantMaintenance.length === 0 ? (
+              <p className="text-sm text-muted">No maintenance requests for this tenant.</p>
+            ) : (
+              <div className="divide-y divide-line rounded-lg border border-line overflow-hidden">
+                {tenantMaintenance.map(m => (
+                  <div key={m.id} className="flex items-center justify-between gap-3 px-4 py-3">
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-ink truncate">{m.title}</p>
+                      <p className="text-xs text-muted truncate">
+                        {tradeLabel(m.category)}
+                        {m.reportedDate ? ` · ${formatDate(m.reportedDate)}` : ''}
+                        {m.assignedHandymanName ? ` · ${m.assignedHandymanName}` : ''}
+                        {m.cost > 0 ? ` · ${formatCurrency(m.cost)}` : ''}
+                      </p>
+                    </div>
+                    <Badge variant={MAINT_STATUS_BADGE[m.status]} className="flex-shrink-0">
+                      {MAINT_STATUS_LABEL[m.status]}
+                    </Badge>
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
       )}
 
       {/* Payment Plans */}
