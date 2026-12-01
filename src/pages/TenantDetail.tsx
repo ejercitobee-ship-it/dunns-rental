@@ -24,6 +24,7 @@ import {
 } from '../lib/api';
 import { resizeImage } from '../lib/image';
 import { leasesOwingMonth, settleMonthWithCredit, unsettledMonths } from '../lib/rent';
+import { settlementDisplay, isManuallySettled, MANUAL_STATUS_OPTIONS } from '../lib/paymentStatus';
 import type { LeaseStatus, PaymentMethod, LeaseAuditEntry, LeaseNotification } from '../types';
 import { ActivityTimeline } from '../components/ActivityTimeline';
 import { DepositReturnSection } from '../components/DepositReturnSection';
@@ -66,7 +67,7 @@ export function TenantDetail() {
   const {
     tenants, properties, units, leases, rentPayments, paymentAllocations,
     updateTenant, deleteTenant, addTenant, updateLease, getLeaseTenants, getTenantLeases,
-    refreshData,
+    refreshData, setPaymentSettlement,
   } = useApp();
   const { user, hasPermission, isSuperAdmin } = useAuth();
   const { showToast } = useToast();
@@ -131,6 +132,7 @@ export function TenantDetail() {
   // immediately without a full payments refetch (they overlay p.receiptDocumentId).
   const [receiptIds, setReceiptIds] = useState<Record<string, string>>({});
   const [generatingReceipt, setGeneratingReceipt] = useState<string | null>(null);
+  const [statusUpdating, setStatusUpdating] = useState<string | null>(null);
   const [selectedRealtorId, setSelectedRealtorId] = useState('');
   const [linking, setLinking] = useState(false);
   const [removingRealtorId, setRemovingRealtorId] = useState<string | null>(null);
@@ -321,7 +323,7 @@ export function TenantDetail() {
         '',
         (l.securityDeposit || 0).toFixed(2),
         formatMethod(l.moveInFeeMethod as PaymentMethod | undefined),
-        'Paid',
+        'Succeeded',
       ]);
     }
     for (const p of payments) {
@@ -334,7 +336,7 @@ export function TenantDetail() {
         isCredit
           ? (p.creditReason === 'maintenance' ? 'Repair/Maintenance' : p.creditReason === 'proration' ? 'Proration' : 'Credit')
           : formatMethod(p.paymentMethod),
-        p.status === 'paid' ? 'Paid' : p.status === 'partial' ? 'Partial' : 'Unpaid',
+        isCredit ? 'Credit' : settlementDisplay(p.status).label,
       ]);
     }
     const csv = rows.map(r => r.map(c => `"${c.replace(/"/g, '""')}"`).join(',')).join('\n');
@@ -1135,6 +1137,22 @@ export function TenantDetail() {
       showToast((err as Error).message || 'Could not create the receipt', 'error');
     } finally {
       setGeneratingReceipt(null);
+    }
+  };
+
+  // Move a check / money order between Pending / Succeeded / Declined. Succeeded
+  // counts it as collected (and triggers its receipt); Declined re-flags the
+  // month as owed.
+  const handleSettlementChange = async (paymentId: string, status: 'pending' | 'paid' | 'failed') => {
+    if (statusUpdating) return;
+    setStatusUpdating(paymentId);
+    try {
+      await setPaymentSettlement(paymentId, status);
+      showToast(status === 'paid' ? 'Marked as Succeeded.' : status === 'failed' ? 'Marked as Declined.' : 'Marked as Pending.', 'success');
+    } catch (err) {
+      showToast((err as Error).message || 'Could not update the status', 'error');
+    } finally {
+      setStatusUpdating(null);
     }
   };
 
@@ -2259,12 +2277,13 @@ export function TenantDetail() {
             </div>
           </div>
           <div className="overflow-x-auto mt-3">
-            <table className="w-full min-w-[600px]">
+            <table className="w-full min-w-[700px]">
               <thead>
                 <tr className="border-b border-line bg-canvas/60">
                   <th className="text-left py-2 px-3 text-xs font-semibold text-muted uppercase tracking-wider">Month</th>
                   <th className="text-right py-2 px-3 text-xs font-semibold text-muted uppercase tracking-wider">Amount</th>
                   <th className="text-left py-2 px-3 text-xs font-semibold text-muted uppercase tracking-wider">Method</th>
+                  <th className="text-left py-2 px-3 text-xs font-semibold text-muted uppercase tracking-wider">Status</th>
                   <th className="text-left py-2 px-3 text-xs font-semibold text-muted uppercase tracking-wider">Date</th>
                   <th className="text-left py-2 px-3 text-xs font-semibold text-muted uppercase tracking-wider">Receipt</th>
                 </tr>
@@ -2288,6 +2307,7 @@ export function TenantDetail() {
                     </td>
                     <td className="py-3 px-5 text-sm text-ink text-right tnum">{formatCurrency(l.securityDeposit || 0)}</td>
                     <td className="py-3 px-5 text-sm text-muted">{formatMethod(l.moveInFeeMethod as PaymentMethod | undefined)}</td>
+                    <td className="py-3 px-5 text-sm"><Badge variant="success">Succeeded</Badge></td>
                     <td className="py-3 px-5 text-sm text-muted">{l.moveInFeePaidDate ? formatDate(l.moveInFeePaidDate) : '—'}</td>
                     <td className="py-3 px-5 text-sm">
                       {l.moveInFeeReceiptDocumentId ? (
@@ -2307,6 +2327,25 @@ export function TenantDetail() {
                     </td>
                     <td className={`py-3 px-5 text-sm text-right tnum ${isCredit ? 'text-amber-600 dark:text-amber-400' : 'text-ink'}`}>{formatCurrency(p.amount)}</td>
                     <td className="py-3 px-5 text-sm text-muted">{isCredit ? (p.creditReason === 'maintenance' ? 'Repair/Maintenance' : p.creditReason === 'proration' ? 'Proration' : 'Credit') : formatMethod(p.paymentMethod)}</td>
+                    <td className="py-3 px-5 text-sm">
+                      {isCredit ? (
+                        <span className="text-faint">—</span>
+                      ) : isManuallySettled(p.paymentMethod) && hasPermission('rents_edit') ? (
+                        <select
+                          value={p.status === 'paid' ? 'paid' : p.status === 'failed' ? 'failed' : 'pending'}
+                          onChange={(e) => handleSettlementChange(p.id, e.target.value as 'pending' | 'paid' | 'failed')}
+                          disabled={statusUpdating === p.id}
+                          className="rounded-lg border border-line bg-canvas px-2 py-1 text-xs font-medium text-ink focus:border-primary focus:outline-none disabled:opacity-50"
+                          title="Set the status according to the bank"
+                        >
+                          {MANUAL_STATUS_OPTIONS.map(o => (
+                            <option key={o.value} value={o.value}>{o.label}</option>
+                          ))}
+                        </select>
+                      ) : (
+                        <Badge variant={settlementDisplay(p.status).variant}>{settlementDisplay(p.status).label}</Badge>
+                      )}
+                    </td>
                     <td className="py-3 px-5 text-sm text-muted">
                       {p.paidDate ? formatDate(p.paidDate) : p.dueDate ? formatDate(p.dueDate) : '—'}
                     </td>

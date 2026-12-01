@@ -22,6 +22,7 @@ import { useApp } from '../context/AppContext';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { activeLeases, settleMonthWithCredit, leasesOwingMonth, rentIncomeForMonthsAccrual, groupLeaseMonthRows, unsettledMonths, vacancyLossForYear, type MonthSettlement, type TenantRentGroup } from '../lib/rent';
+import { defaultStatusForMethod, isManuallySettled } from '../lib/paymentStatus';
 import { usePastDueMonths } from '../lib/usePastDueMonths';
 import type { Lease, RentPayment, LateFee, PaymentMethod, Property, Unit, Tenant } from '../types';
 import { SendPaymentLinkModal } from '../components/SendPaymentLinkModal';
@@ -906,15 +907,21 @@ export function Rents() {
         // For single-month payments, skip allocations (backward compat: the
         // payment's own month/year is the implicit allocation).
 
+        // A paper check or money order starts Pending (it has not cleared the
+        // bank), so it is not counted as collected until the office marks it
+        // Succeeded. Zelle/cash/bank transfer are confirmed on record.
+        const recordStatus = defaultStatusForMethod(recordForm.paymentMethod);
         await addRentPayment({
           leaseId: recordRow.lease.id,
           paidByTenantId: recordForm.paidByTenantId || undefined,
           amount: cashAmount,
           month: recordRow.month,
           year: recordRow.year,
-          status: 'paid',
+          status: recordStatus,
           receivedDate: recordForm.receivedDate,
-          paidDate: recordForm.receivedDate,
+          // No paid date while it's still Pending — the status endpoint stamps
+          // one when the check clears.
+          paidDate: recordStatus === 'paid' ? recordForm.receivedDate : undefined,
           paymentMethod: recordForm.paymentMethod,
           dueDate,
           notes: recordForm.notes.trim() || undefined,
@@ -964,7 +971,12 @@ export function Rents() {
         }
       }
       const lfNote = includeLateFee && Number(lateFeeAmount) > 0 ? ` Late fee of ${formatCurrency(Number(lateFeeAmount))} added.` : '';
-      showToast(`Payment recorded.${lfNote}${proofNote}`, proofNote.includes('failed') ? 'error' : 'success');
+      // A check / money order is recorded as Pending until it clears the bank;
+      // tell Belle so the still-owed month isn't a surprise.
+      const pendingNote = Number(recordForm.amount) > 0 && isManuallySettled(recordForm.paymentMethod)
+        ? ' Marked Pending until the bank clears it — set it to Succeeded from Payment History once it does.'
+        : '';
+      showToast(`Payment recorded.${pendingNote}${lfNote}${proofNote}`, proofNote.includes('failed') ? 'error' : 'success');
       closeRecordModal();
     } catch (err) {
       showToast((err as Error).message, 'error');

@@ -18,8 +18,11 @@ const statusConfig = {
   partial: { label: 'Partial', variant: 'warning', icon: Clock },
   unpaid: { label: 'Unpaid', variant: 'destructive', icon: AlertCircle },
   credit: { label: 'Credit', variant: 'secondary', icon: ArrowDownCircle },
-  processing: { label: 'Processing', variant: 'warning', icon: Clock },
-  failed: { label: 'Failed', variant: 'destructive', icon: AlertCircle },
+  // A payment in flight: a Stripe card/bank payment settling, or a check/money
+  // order the office has not yet confirmed cleared the bank.
+  pending: { label: 'Pending', variant: 'warning', icon: Clock },
+  // A payment that did not go through: a card declined, or a check that bounced.
+  declined: { label: 'Declined', variant: 'destructive', icon: AlertCircle },
 } as const;
 
 // The rent-math functions expect a full Lease. The portal serializer carries
@@ -122,7 +125,7 @@ export function TenantPayments() {
     amount: number;
     method: string;
     paidOn?: string;
-    status: 'paid' | 'partial' | 'unpaid' | 'credit';
+    status: 'paid' | 'partial' | 'unpaid' | 'credit' | 'pending' | 'declined';
     receiptDocId?: string;
     generatePaymentId?: string;
   }
@@ -156,11 +159,34 @@ export function TenantPayments() {
         });
       }
 
+      // A payment that isn't 'paid' yet: a check/money order awaiting the bank
+      // (pending), a Stripe payment settling (processing), or one that failed /
+      // was reversed (failed/disputed/refunded). Show these so the tenant sees
+      // their payment is in flight or didn't go through, not just a silent owed.
+      const inFlightPayments = rawPayments.filter(
+        p => p.status !== 'paid' && p.type !== 'credit' && p.month === month && p.year === year
+      );
+      let monthHasPending = false;
+      for (const p of inFlightPayments) {
+        const isPending = p.status === 'pending' || p.status === 'processing';
+        if (isPending) monthHasPending = true;
+        out.push({
+          key: `${year}-${month}-np-${p.id ?? out.length}`,
+          label,
+          amount: p.amount,
+          method: p.paymentMethod ? prettyMethod(p.paymentMethod) : '',
+          paidOn: p.paidDate,
+          status: isPending ? 'pending' : 'declined',
+        });
+      }
+
       const settlement = settleMonthWithCredit(fullLease, payments, month, year, allLeases.length ? allLeases : undefined, allocations);
       if (settlement.creditApplied > 0) {
         out.push({ key: `${year}-${month}-credit`, label, amount: settlement.creditApplied, method: 'From overpayment', status: 'credit' });
       }
-      if (settlement.balance > 0) {
+      // Don't also show an "Unpaid" line for a month whose balance is covered by
+      // a payment that's still Pending — the pending line already accounts for it.
+      if (settlement.balance > 0 && !monthHasPending) {
         out.push({ key: `${year}-${month}-due`, label, amount: settlement.balance, method: '', status: 'unpaid' });
       }
     }
@@ -315,4 +341,6 @@ const statusChip: Record<string, string> = {
   partial: 'bg-warning-soft text-warning',
   unpaid: 'bg-danger-soft text-danger',
   credit: 'bg-[#e8f5e9] text-[#2e7d32]',
+  pending: 'bg-warning-soft text-warning',
+  declined: 'bg-danger-soft text-danger',
 };
