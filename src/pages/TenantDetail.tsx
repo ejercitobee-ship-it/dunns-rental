@@ -4,7 +4,7 @@ import {
   ArrowLeft, Mail, Phone, User, Edit2, Home, DoorOpen, Calendar, DollarSign,
   FileText, Upload, Trash2, Users, ShieldAlert, KeyRound, Briefcase, Check, CheckCircle,
   Pause, Play, LogOut, MessageSquare, Send, Clock, RotateCcw, Plus, Download, UserPlus, MapPin,
-  ChevronDown, AlertCircle, Wrench,
+  ChevronDown, AlertCircle, Wrench, ClipboardList,
 } from 'lucide-react';
 import { Card, CardContent } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
@@ -18,7 +18,7 @@ import { useApp } from '../context/AppContext';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import {
-  documentsApi, tenantsApi, householdApi, photoApi, paymentsApi, messagesApi, leasesApi, tenantNotesApi,
+  documentsApi, tenantsApi, householdApi, photoApi, paymentsApi, messagesApi, leasesApi, tenantNotesApi, tasksApi,
   type AppDocument, type TenantRealtorLink, type RealtorUserOption, type HouseholdMember, type Message, type TenantEmail,
   type TenantCreditEntry, type TenantNote,
 } from '../lib/api';
@@ -26,7 +26,7 @@ import { resizeImage } from '../lib/image';
 import { leasesOwingMonth, settleMonthWithCredit, unsettledMonths } from '../lib/rent';
 import { settlementDisplay, isManuallySettled, MANUAL_STATUS_OPTIONS } from '../lib/paymentStatus';
 import { RecordPaymentModal, type LeaseMonthRow } from '../components/RecordPaymentModal';
-import type { LeaseStatus, PaymentMethod, LeaseAuditEntry, LeaseNotification } from '../types';
+import type { LeaseStatus, PaymentMethod, LeaseAuditEntry, LeaseNotification, Task, TaskStatus } from '../types';
 import { ActivityTimeline } from '../components/ActivityTimeline';
 import { DepositReturnSection } from '../components/DepositReturnSection';
 import { InspectionSection } from '../components/InspectionSection';
@@ -54,6 +54,15 @@ const settlementBadge = {
   partial: 'warning',
   unpaid: 'destructive',
 } as const;
+
+const taskStatusMeta: Record<TaskStatus, { label: string; variant: 'default' | 'warning' | 'secondary' | 'success' }> = {
+  todo: { label: 'To do', variant: 'default' },
+  in_progress: { label: 'In progress', variant: 'warning' },
+  waiting: { label: 'Waiting', variant: 'secondary' },
+  completed: { label: 'Completed', variant: 'success' },
+  cancelled: { label: 'Cancelled', variant: 'secondary' },
+};
+const OPEN_TASK_STATUSES = new Set<TaskStatus>(['todo', 'in_progress', 'waiting']);
 
 function formatMethod(method?: PaymentMethod): string {
   if (!method) return '—';
@@ -90,6 +99,26 @@ export function TenantDetail() {
         return aOpen - bOpen || (b.reportedDate || '').localeCompare(a.reportedDate || '');
       });
   }, [maintenance, id]);
+
+  // Tasks linked to this tenant. Tasks aren't in global app state, so fetch all
+  // and keep the ones tagged to this tenant (the volume is small for a solo
+  // landlord). Open work first, then by soonest due date.
+  const [tenantTasks, setTenantTasks] = useState<Task[]>([]);
+  useEffect(() => {
+    if (!id) { setTenantTasks([]); return; }
+    let cancelled = false;
+    tasksApi.list()
+      .then(all => { if (!cancelled) setTenantTasks(all.filter(t => t.tenantId === id)); })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [id]);
+  const sortedTenantTasks = useMemo(() => {
+    return [...tenantTasks].sort((a, b) => {
+      const aOpen = OPEN_TASK_STATUSES.has(a.status) ? 0 : 1;
+      const bOpen = OPEN_TASK_STATUSES.has(b.status) ? 0 : 1;
+      return aOpen - bOpen || (a.dueDate || '9999-99-99').localeCompare(b.dueDate || '9999-99-99');
+    });
+  }, [tenantTasks]);
 
   // The tenant's photo as loaded from context (tenant.photoUrl) can go stale
   // right after an upload/remove until the next context refresh, so a local
@@ -2342,6 +2371,39 @@ export function TenantDetail() {
                 ))}
               </div>
             )}
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Tasks linked to this tenant (read-only; manage on the Tasks page). */}
+      {id && sortedTenantTasks.length > 0 && (
+        <Card>
+          <CardContent className="p-5 space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="font-semibold text-ink flex items-center gap-2">
+                <ClipboardList className="h-4 w-4 text-faint" /> Tasks
+              </h3>
+              <Link to="/tasks" className="text-xs font-medium text-primary hover:text-primary-hover">
+                Open Tasks
+              </Link>
+            </div>
+            <div className="divide-y divide-line rounded-lg border border-line overflow-hidden">
+              {sortedTenantTasks.map(t => {
+                const meta = taskStatusMeta[t.status];
+                return (
+                  <div key={t.id} className="flex items-center justify-between gap-3 px-4 py-3">
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-ink truncate">{t.title}</p>
+                      <p className="text-xs text-muted truncate">
+                        {t.dueDate ? `Due ${formatDate(t.dueDate)}` : 'No due date'}
+                        {t.assignedToName ? ` · ${t.assignedToName}` : ''}
+                      </p>
+                    </div>
+                    <Badge variant={meta.variant} className="flex-shrink-0">{meta.label}</Badge>
+                  </div>
+                );
+              })}
+            </div>
           </CardContent>
         </Card>
       )}
