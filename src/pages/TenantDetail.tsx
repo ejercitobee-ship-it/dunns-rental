@@ -25,6 +25,7 @@ import {
 import { resizeImage } from '../lib/image';
 import { leasesOwingMonth, settleMonthWithCredit, unsettledMonths } from '../lib/rent';
 import { settlementDisplay, isManuallySettled, MANUAL_STATUS_OPTIONS } from '../lib/paymentStatus';
+import { RecordPaymentModal, type LeaseMonthRow } from '../components/RecordPaymentModal';
 import type { LeaseStatus, PaymentMethod, LeaseAuditEntry, LeaseNotification } from '../types';
 import { ActivityTimeline } from '../components/ActivityTimeline';
 import { DepositReturnSection } from '../components/DepositReturnSection';
@@ -68,7 +69,7 @@ export function TenantDetail() {
   const {
     tenants, properties, units, leases, rentPayments, paymentAllocations,
     updateTenant, deleteTenant, addTenant, updateLease, getLeaseTenants, getTenantLeases,
-    refreshData, setPaymentSettlement, maintenance,
+    refreshData, setPaymentSettlement, maintenance, lateFees, waiveLateFee,
   } = useApp();
   const { user, hasPermission, isSuperAdmin } = useAuth();
   const { showToast } = useToast();
@@ -148,6 +149,8 @@ export function TenantDetail() {
   const [receiptIds, setReceiptIds] = useState<Record<string, string>>({});
   const [generatingReceipt, setGeneratingReceipt] = useState<string | null>(null);
   const [statusUpdating, setStatusUpdating] = useState<string | null>(null);
+  // The lease-month the shared Record Payment modal is open against (null = closed).
+  const [recordRow, setRecordRow] = useState<LeaseMonthRow | null>(null);
   const [selectedRealtorId, setSelectedRealtorId] = useState('');
   const [linking, setLinking] = useState(false);
   const [removingRealtorId, setRemovingRealtorId] = useState<string | null>(null);
@@ -307,6 +310,50 @@ export function TenantDetail() {
       .toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
     return { month: next.month, year: next.year, amount: next.amount, dueDateLabel };
   }, [lease, owed, rentPayments, allTenantLeases, paymentAllocations]);
+
+  // Rent management on the profile: build a recordable LeaseMonthRow per owed
+  // month so the office can record (or catch up) rent here, with the same flow
+  // as the Rent Management page, instead of hopping to it.
+  const occupantsForLease = useMemo(
+    () => (lease ? getLeaseTenants(lease.id) : []),
+    [lease, getLeaseTenants]
+  );
+  const makeRentRow = useCallback((month: number, year: number): LeaseMonthRow | null => {
+    if (!lease) return null;
+    return {
+      lease, unit, property, occupants: occupantsForLease, month, year,
+      settlement: settleMonthWithCredit(lease, rentPayments, month, year, allTenantLeases, paymentAllocations),
+    };
+  }, [lease, unit, property, occupantsForLease, rentPayments, allTenantLeases, paymentAllocations]);
+
+  const owedRentRows = useMemo(
+    () => owed.months.map(m => makeRentRow(m.month, m.year)).filter((r): r is LeaseMonthRow => !!r),
+    [owed.months, makeRentRow]
+  );
+
+  // Open the modal on the oldest owed month (its auto-allocation then catches up
+  // the rest); if nothing is owed, open on the current month for a prepayment.
+  const openRecordRent = () => {
+    const now = new Date();
+    const target = owedRentRows[0] || makeRentRow(now.getMonth() + 1, now.getFullYear());
+    if (target) setRecordRow(target);
+  };
+
+  // This tenancy's late fees (newest first), shown in the Rent section with a
+  // Waive action for the ones still outstanding.
+  const leaseLateFees = useMemo(
+    () => (lease ? lateFees.filter(lf => lf.leaseId === lease.id).sort((a, b) => (b.year - a.year) || (b.month - a.month)) : []),
+    [lease, lateFees]
+  );
+
+  const handleWaiveLateFee = async (feeId: string) => {
+    try {
+      await waiveLateFee(feeId);
+      showToast('Late fee waived.', 'success');
+    } catch (err) {
+      showToast((err as Error).message || 'Could not waive the late fee.', 'error');
+    }
+  };
 
   const payments = useMemo(() => {
     if (!id) return [];
@@ -2301,6 +2348,106 @@ export function TenantDetail() {
 
       {/* Payment Plans */}
       {id && <PaymentPlansSection tenantId={id} />}
+
+      {/* Rent management: record (or catch up) rent and manage late fees here,
+          the same flow as the Rent Management page, without leaving the profile. */}
+      {lease && lease.status !== 'ended' && (
+        <Card>
+          <CardContent className="p-5 space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="font-semibold text-ink flex items-center gap-2">
+                <DollarSign className="h-4 w-4 text-faint" /> Rent
+              </h3>
+              {hasPermission('rents_record') && (
+                <button
+                  type="button"
+                  onClick={openRecordRent}
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:text-primary-hover"
+                >
+                  <Plus className="h-3.5 w-3.5" /> Record Payment
+                </button>
+              )}
+            </div>
+
+            {owed.total > 0 ? (
+              <div className="flex items-start gap-2 p-3 rounded-lg bg-danger-soft border border-danger/20">
+                <AlertCircle className="h-4 w-4 text-danger flex-shrink-0 mt-0.5" />
+                <p className="text-sm text-danger">
+                  <span className="font-semibold tnum">{formatCurrency(owed.total)}</span> owed across {owed.months.length} {owed.months.length === 1 ? 'month' : 'months'}.
+                </p>
+              </div>
+            ) : (
+              <p className="text-sm text-muted">
+                All caught up.{nextDue ? ` Next rent of ${formatCurrency(nextDue.amount)} is due ${nextDue.dueDateLabel}.` : ''}
+              </p>
+            )}
+
+            {owedRentRows.length > 0 && (
+              <div className="divide-y divide-line rounded-lg border border-line overflow-hidden">
+                {owedRentRows.map(row => {
+                  const partial = row.settlement.paid > 0;
+                  return (
+                    <div key={`${row.year}-${row.month}`} className="flex items-center justify-between gap-3 px-4 py-3">
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium text-ink">{formatMonthYear(row.month, row.year)}</p>
+                        <p className="text-xs text-muted tnum">
+                          {formatCurrency(row.settlement.balance)} owed{partial ? ` · ${formatCurrency(row.settlement.paid)} paid` : ''}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2 flex-shrink-0">
+                        <Badge variant={partial ? 'warning' : 'destructive'}>{partial ? 'Partial' : 'Unpaid'}</Badge>
+                        {hasPermission('rents_record') && (
+                          <button
+                            type="button"
+                            onClick={() => setRecordRow(row)}
+                            className="text-xs font-medium text-primary hover:text-primary-hover"
+                          >
+                            Record
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {leaseLateFees.length > 0 && (
+              <div className="space-y-2">
+                <h4 className="text-xs font-semibold text-muted uppercase tracking-wider">Late Fees</h4>
+                <div className="divide-y divide-line rounded-lg border border-line overflow-hidden">
+                  {leaseLateFees.map(fee => (
+                    <div key={fee.id} className="flex items-center justify-between gap-3 px-4 py-2.5">
+                      <div className="min-w-0">
+                        <p className="text-sm text-ink tnum">{formatCurrency(fee.amount)} · {formatMonthYear(fee.month, fee.year)}</p>
+                        <p className="text-xs text-muted">
+                          Assessed {formatDate(fee.assessedDate)}{fee.waiveReason ? ` · ${fee.waiveReason}` : ''}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2 flex-shrink-0">
+                        <Badge variant={fee.status === 'paid' ? 'success' : fee.status === 'waived' ? 'secondary' : fee.status === 'partial' ? 'warning' : 'destructive'}>
+                          {fee.status === 'paid' ? 'Paid' : fee.status === 'waived' ? 'Waived' : fee.status === 'partial' ? 'Partial' : 'Outstanding'}
+                        </Badge>
+                        {(fee.status === 'outstanding' || fee.status === 'partial') && hasPermission('rents_edit') && (
+                          <button
+                            type="button"
+                            onClick={() => handleWaiveLateFee(fee.id)}
+                            className="text-xs font-medium text-muted hover:text-ink"
+                          >
+                            Waive
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
+      <RecordPaymentModal row={recordRow} onClose={() => setRecordRow(null)} />
 
       {/* Payment history */}
       <Card>
