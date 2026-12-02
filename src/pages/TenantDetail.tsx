@@ -103,14 +103,28 @@ export function TenantDetail() {
   // Maintenance page.
   const tenantMaintenance = useMemo(() => {
     if (!id) return [];
+    // A request belongs on this profile if it's tagged to the tenant, OR it's on
+    // a unit they lease(d) and was reported during their tenancy there. The admin
+    // maintenance form files a request against the UNIT with no tenant_id, so
+    // unit-matching is what surfaces those; the tenancy window keeps a prior
+    // tenant's pre-move-in work off this profile.
+    const windows = getTenantLeases(id)
+      .filter(l => l.unitId)
+      .map(l => ({ unitId: l.unitId as string, start: l.startDate || '0000-00-00', end: l.endDate || '9999-12-31' }));
+    const belongs = (m: typeof maintenance[number]) => {
+      if (m.tenantId === id) return true;
+      if (!m.unitId) return false;
+      const d = m.reportedDate;
+      return windows.some(w => w.unitId === m.unitId && (!d || (d >= w.start && d <= w.end)));
+    };
     return maintenance
-      .filter(m => m.tenantId === id)
+      .filter(belongs)
       .sort((a, b) => {
         const aOpen = isActiveStatus(a.status) ? 0 : 1;
         const bOpen = isActiveStatus(b.status) ? 0 : 1;
         return aOpen - bOpen || (b.reportedDate || '').localeCompare(a.reportedDate || '');
       });
-  }, [maintenance, id]);
+  }, [maintenance, id, getTenantLeases]);
 
   // Tasks linked to this tenant. Tasks aren't in global app state, so fetch all
   // and keep the ones tagged to this tenant (the volume is small for a solo
