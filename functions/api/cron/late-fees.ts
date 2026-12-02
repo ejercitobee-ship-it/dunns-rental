@@ -185,6 +185,24 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         continue;
       }
 
+      // Don't late-fee a tenant who has a payment in flight: a card/bank
+      // (ACH) payment sits in 'processing' for seconds to several days before
+      // it settles to 'paid', and a recorded check/money order sits in
+      // 'pending' until it clears. Hold off this run — if the payment settles
+      // it counts next time; if it fails, the webhook flips it to 'failed' and
+      // the next run assesses the fee. ACH is the default online method, so
+      // without this an on-time bank payment could be wrongly charged a fee.
+      const inFlight = await env.DB.prepare(
+        `SELECT 1 FROM rent_payments
+          WHERE lease_id = ? AND month = ? AND year = ?
+            AND status IN ('processing', 'pending')
+          LIMIT 1`
+      ).bind(row.lease_id, targetMonth, targetYear).first();
+      if (inFlight) {
+        skipped.push(`${row.lease_id}: payment in flight (processing/pending)`);
+        continue;
+      }
+
       // Check no late fee already exists for this period.
       const existing = await env.DB.prepare(
         'SELECT id FROM late_fees WHERE lease_id = ? AND month = ? AND year = ?'
