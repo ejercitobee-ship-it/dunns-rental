@@ -3,7 +3,7 @@ import { type Env, requirePermission, jsonOk, jsonError, serverError } from '../
 import { serializePayment } from '../../../lib/serializers';
 import { syncRentSheet } from '../../../lib/sheets';
 import { generateReceipt } from '../../../lib/receipts';
-import { logActivityStmt } from '../../../lib/activity';
+import { logActivityStmt, ACTIVITY_LOGGED_HEADER } from '../../../lib/activity';
 import { getManagementUserIds, notifyMultiple } from '../../../lib/notify';
 import { linkPaymentToInstallment } from '../../../lib/payment-plan-link';
 
@@ -49,7 +49,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     const prevStatus = payment.status;
     if (prevStatus === status) {
-      return jsonOk({ success: true, data: serializePayment(payment as Record<string, unknown>) });
+      return jsonOk({ success: true, data: serializePayment(payment as Record<string, unknown>) }, 200, { [ACTIVITY_LOGGED_HEADER]: '1' });
     }
 
     // When a check clears, stamp a paid date if it has none yet (fall back to the
@@ -104,7 +104,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
 
     const row = await env.DB.prepare('SELECT * FROM rent_payments WHERE id = ?').bind(id).first();
-    return jsonOk({ success: true, data: serializePayment(row as Record<string, unknown>) });
+    return jsonOk({ success: true, data: serializePayment(row as Record<string, unknown>) }, 200, { [ACTIVITY_LOGGED_HEADER]: '1' });
   } catch {
     return serverError();
   }

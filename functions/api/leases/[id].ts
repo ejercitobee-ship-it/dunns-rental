@@ -4,7 +4,7 @@ import { withLeaseDetails, findMissingTenantIds, readLeaseStatus, isValidDateStr
 import { syncLeaseTenantsNumber } from '../../lib/serializers';
 import { syncRentSheet } from '../../lib/sheets';
 import { logLeaseChange, notifyLeaseStatusChange } from '../../lib/lease-audit';
-import { logActivityStmt } from '../../lib/activity';
+import { logActivityStmt, ACTIVITY_LOGGED_HEADER } from '../../lib/activity';
 import { getManagementUserIds, notifyMultiple } from '../../lib/notify';
 
 export const onRequestGet: PagesFunction<Env> = async (context) => {
@@ -287,7 +287,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     if (!row) return jsonError('Lease not found', 404);
     const [data] = await withLeaseDetails(env, [row as Record<string, unknown>]);
     syncRentSheet(context);
-    return jsonOk({ success: true, data });
+    return jsonOk({ success: true, data }, 200, { [ACTIVITY_LOGGED_HEADER]: '1' });
   } catch {
     return serverError();
   }
@@ -324,7 +324,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
     try { await env.DB.prepare('DELETE FROM lease_audit_log WHERE lease_id = ?').bind(id).run(); } catch { /* table may not exist */ }
     try { await env.DB.prepare('DELETE FROM lease_notifications WHERE lease_id = ?').bind(id).run(); } catch { /* table may not exist */ }
     syncRentSheet(context);
-    return jsonOk({ success: true });
+    return jsonOk({ success: true }, 200, { [ACTIVITY_LOGGED_HEADER]: '1' });
   } catch {
     return serverError();
   }

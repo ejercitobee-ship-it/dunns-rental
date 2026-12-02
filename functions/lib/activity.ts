@@ -188,6 +188,11 @@ export function describeAction(method: string, pathname: string): ParsedAction |
   return { action, targetType: resource, targetId, module };
 }
 
+// A response that carries this header has already written its own rich activity
+// log row, so the catch-all middleware skips its generic row to avoid a
+// duplicate. Endpoints set it via jsonOk(..., { [ACTIVITY_LOGGED_HEADER]: '1' }).
+export const ACTIVITY_LOGGED_HEADER = 'x-activity-logged';
+
 // ─── Rich activity logging ─────────────────────────────────────────────
 
 export interface ActivityContext {

@@ -2,6 +2,7 @@ import type { PagesFunction } from '@cloudflare/workers-types';
 import { type Env, requirePermission, jsonOk, jsonError, serverError } from '../../../lib/session';
 import { serializeMaintenance } from '../../../lib/serializers';
 import { logStatusChange } from '../../../lib/maintenance';
+import { logActivityStmt, ACTIVITY_LOGGED_HEADER } from '../../../lib/activity';
 import { JOB_COLUMNS, JOB_JOINS, buildNotice, tenantEmail, type JobRow } from '../../../lib/handyman-jobs';
 import { availabilityText, notifyTenant, notifyHandyman } from '../../../lib/maintenance-notify';
 import { SITE_URL } from '../../../lib/site';
@@ -23,9 +24,9 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const body = (await request.json()) as Record<string, unknown>;
     const handymanId = typeof body.handymanId === 'string' && body.handymanId ? body.handymanId : null;
 
-    const existing = await env.DB.prepare('SELECT status FROM maintenance_requests WHERE id = ?')
+    const existing = await env.DB.prepare('SELECT status, unit_id, tenant_id, property_id, title FROM maintenance_requests WHERE id = ?')
       .bind(id)
-      .first<{ status: string }>();
+      .first<{ status: string; unit_id: string | null; tenant_id: string | null; property_id: string | null; title: string }>();
     if (!existing) return jsonError('Request not found', 404);
 
     let handyman: { id: string; name: string; email: string | null; is_active: number } | null = null;
@@ -53,6 +54,22 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       const note = handyman ? `Assigned to ${handyman.name}` : 'Unassigned';
       stmts.push(logStatusChange(env.DB, id, existing.status, newStatus, auth.id, auth.name, note));
     }
+    // Rich activity row (tagged to the unit/tenant) so the assignment shows with
+    // detail on the tenant/property timelines; replaces the generic middleware
+    // row (suppressed via the ACTIVITY_LOGGED_HEADER on the response).
+    stmts.push(logActivityStmt(env.DB, auth, {
+      module: 'maintenance',
+      action: handyman ? 'Assigned a maintenance request' : 'Unassigned a maintenance request',
+      targetType: 'maintenance',
+      targetId: id,
+      targetName: existing.title,
+      propertyId: existing.property_id,
+      unitId: existing.unit_id,
+      tenantId: existing.tenant_id,
+      description: handyman ? `Assigned to ${handyman.name}` : 'Unassigned',
+      previousValues: { status: existing.status },
+      newValues: { status: newStatus, assignedTo: handyman?.name ?? null },
+    }));
     await env.DB.batch(stmts);
 
     const row = await env.DB.prepare(`SELECT ${JOB_COLUMNS} ${JOB_JOINS} WHERE m.id = ?`).bind(id).first<JobRow>();
@@ -111,7 +128,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    return jsonOk({ success: true, data: serializeMaintenance(row) });
+    return jsonOk({ success: true, data: serializeMaintenance(row) }, 200, { [ACTIVITY_LOGGED_HEADER]: '1' });
   } catch {
     return serverError();
   }
