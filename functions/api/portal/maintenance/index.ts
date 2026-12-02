@@ -46,15 +46,34 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const tenantId = await tenantIdForUser(env, auth.id);
     if (!tenantId) return jsonError('No tenant record is linked to this login', 404);
 
-    // Scoped to this tenant's own rows only. The handyman join exposes just the
-    // name and phone of whoever is coming, never anything else about them.
+    // The tenant sees requests tagged to them, plus requests the office filed
+    // against the unit(s) they actively lease (those carry no tenant_id). Unit
+    // matches are bounded to their move-in date onward, so a prior tenant's
+    // pre-move-in work never leaks to them.
+    const leaseUnits = await env.DB.prepare(
+      `SELECT l.unit_id, l.start_date FROM leases l
+         JOIN lease_tenants lt ON lt.lease_id = l.id
+        WHERE lt.tenant_id = ? AND l.status != 'ended'
+          AND (l.needs_review IS NULL OR l.needs_review = 0)
+          AND l.unit_id IS NOT NULL`
+    ).bind(tenantId).all<{ unit_id: string; start_date: string | null }>();
+
+    const conditions = ['m.tenant_id = ?'];
+    const binds: unknown[] = [tenantId];
+    for (const lu of (leaseUnits.results || [])) {
+      conditions.push('(m.unit_id = ? AND (m.reported_date IS NULL OR m.reported_date >= ?))');
+      binds.push(lu.unit_id, lu.start_date || '0000-00-00');
+    }
+
+    // The handyman join exposes just the name and phone of whoever is coming,
+    // never anything else about them.
     const { results } = await env.DB.prepare(
       `SELECT m.*, h.name AS handyman_name, h.phone AS handyman_phone, h.company_name AS handyman_company
          FROM maintenance_requests m
          LEFT JOIN handymen h ON h.id = m.assigned_handyman_id
-        WHERE m.tenant_id = ?
+        WHERE ${conditions.join(' OR ')}
         ORDER BY m.created_at DESC`
-    ).bind(tenantId).all();
+    ).bind(...binds).all();
 
     return jsonOk({ success: true, data: (results || []).map((r) => serializePortalRequest(r as Record<string, unknown>)) });
   } catch {
