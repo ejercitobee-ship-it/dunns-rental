@@ -3,7 +3,7 @@ import { type Env, requirePermission, jsonOk, jsonError, serverError } from '../
 import { serializePayment, serializeAllocation } from '../../lib/serializers';
 import { syncRentSheet } from '../../lib/sheets';
 import { deleteDriveFile } from '../../lib/google';
-import { logActivityStmt } from '../../lib/activity';
+import { logActivityStmt, ACTIVITY_LOGGED_HEADER } from '../../lib/activity';
 
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { env, request, params } = context;
@@ -142,7 +142,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     if (!row) return jsonError('Payment not found', 404);
     syncRentSheet(context);
     const serializedAllocations = (allocRows?.results || []).map(serializeAllocation);
-    return jsonOk({ success: true, data: { ...serializePayment(row as Record<string, unknown>), allocations: serializedAllocations } });
+    return jsonOk({ success: true, data: { ...serializePayment(row as Record<string, unknown>), allocations: serializedAllocations } }, 200, { [ACTIVITY_LOGGED_HEADER]: '1' });
   } catch {
     return serverError();
   }
@@ -185,7 +185,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
       }),
     ]);
     syncRentSheet(context);
-    return jsonOk({ success: true });
+    return jsonOk({ success: true }, 200, { [ACTIVITY_LOGGED_HEADER]: '1' });
   } catch {
     return serverError();
   }

@@ -3,7 +3,7 @@ import { type Env, requirePermission, jsonOk, jsonError, serverError } from '../
 import { serializePayment, serializeAllocation } from '../../lib/serializers';
 import { syncRentSheet } from '../../lib/sheets';
 import { generateReceipt } from '../../lib/receipts';
-import { logActivityStmt } from '../../lib/activity';
+import { logActivityStmt, ACTIVITY_LOGGED_HEADER } from '../../lib/activity';
 import { getManagementUserIds, notifyMultiple } from '../../lib/notify';
 import { linkPaymentToInstallment } from '../../lib/payment-plan-link';
 
@@ -231,7 +231,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
 
     const serializedAllocations = (allocRows?.results || []).map(serializeAllocation);
-    return jsonOk({ success: true, data: { ...serializePayment(row as Record<string, unknown>), allocations: serializedAllocations } }, 201);
+    return jsonOk({ success: true, data: { ...serializePayment(row as Record<string, unknown>), allocations: serializedAllocations } }, 201, { [ACTIVITY_LOGGED_HEADER]: '1' });
   } catch {
     return serverError();
   }

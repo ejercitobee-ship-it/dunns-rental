@@ -66,7 +66,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
   // Footprint: log every successful create/update/delete, by whoever did it.
   // Best-effort and out of band (waitUntil), so it never slows or fails the
   // request. Reads and failed attempts are not recorded.
-  if (MUTATING.has(request.method) && response.ok) {
+  if (MUTATING.has(request.method) && response.ok && !response.headers.get('x-activity-logged')) {
     const parsed = describeAction(request.method, pathname);
     if (parsed) {
       context.waitUntil(

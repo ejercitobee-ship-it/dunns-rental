@@ -3,6 +3,7 @@ import { type Env, requirePermission, jsonOk, jsonError, serverError } from '../
 import { serializeMaintenance } from '../../lib/serializers';
 import { deleteDriveFile } from '../../lib/google';
 import { maintenanceExpenseId, logStatusChange } from '../../lib/maintenance';
+import { logActivityStmt, ACTIVITY_LOGGED_HEADER } from '../../lib/activity';
 import { getManagementUserIds, notifyMultiple } from '../../lib/notify';
 
 export const onRequestGet: PagesFunction<Env> = async (context) => {
@@ -110,6 +111,23 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       stmts.push(logStatusChange(env.DB, id, prev.status, newStatus, auth.id, auth.name));
     }
 
+    // Rich activity row so this shows (with detail) on the tenant/property
+    // timelines, tagged to the unit/tenant. Replaces the generic middleware row
+    // (suppressed via the ACTIVITY_LOGGED_HEADER on the response below).
+    stmts.push(logActivityStmt(env.DB, auth, {
+      module: 'maintenance',
+      action: newStatus !== prev.status ? 'Updated a maintenance status' : 'Updated a maintenance request',
+      targetType: 'maintenance',
+      targetId: id,
+      targetName: title,
+      propertyId,
+      unitId,
+      tenantId: (body.tenantId as string) ?? null,
+      description: title,
+      previousValues: { status: prev.status },
+      newValues: { status: newStatus },
+    }));
+
     await env.DB.batch(stmts);
 
     if (newStatus !== prev.status && (newStatus === 'completed' || newStatus === 'paid')) {
@@ -136,7 +154,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
        LEFT JOIN handymen h ON h.id = m.assigned_handyman_id
       WHERE m.id = ?`).bind(id).first();
     if (!row) return jsonError('Request not found', 404);
-    return jsonOk({ success: true, data: serializeMaintenance(row as Record<string, unknown>) });
+    return jsonOk({ success: true, data: serializeMaintenance(row as Record<string, unknown>) }, 200, { [ACTIVITY_LOGGED_HEADER]: '1' });
   } catch {
     return serverError();
   }
