@@ -20,8 +20,19 @@ export const JOB_COLUMNS = `m.*,
   p.address AS prop_address, p.name AS prop_name, u.unit_number AS unit_number,
   h.name AS handyman_name, h.company_name AS handyman_company`;
 
+// The tenant is resolved from the request's tenant_id when set, else from the
+// current (active, non-review) lease on the request's unit. Office-filed
+// requests carry only a unit, so without the fallback the assigned handyman's
+// email/portal would show no tenant name or phone to coordinate with.
 export const JOB_JOINS = `FROM maintenance_requests m
-  LEFT JOIN tenants t ON t.id = m.tenant_id
+  LEFT JOIN tenants t ON t.id = COALESCE(
+    m.tenant_id,
+    (SELECT lt.tenant_id FROM lease_tenants lt
+       JOIN leases l ON l.id = lt.lease_id
+      WHERE l.unit_id = m.unit_id AND l.status != 'ended'
+        AND (l.needs_review IS NULL OR l.needs_review = 0)
+      ORDER BY l.start_date DESC LIMIT 1)
+  )
   LEFT JOIN properties p ON p.id = m.property_id
   LEFT JOIN units u ON u.id = m.unit_id
   LEFT JOIN handymen h ON h.id = m.assigned_handyman_id`;
