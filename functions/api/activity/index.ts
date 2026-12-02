@@ -36,8 +36,33 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const propertyId = url.searchParams.get('propertyId');
     if (propertyId) { clauses.push('property_id = ?'); binds.push(propertyId); }
 
+    // Filtering by tenant can't rely on tenant_id alone: most writes are logged
+    // by the catch-all middleware, which records the target (e.g. a payment or a
+    // maintenance request) but no tenant_id. So a tenant's feed also resolves
+    // activity THROUGH their records — the tenant row itself, their leases, the
+    // payments on those leases, maintenance on their unit, and their documents —
+    // in addition to anything explicitly tagged to them.
     const tenantId = url.searchParams.get('tenantId');
-    if (tenantId) { clauses.push('tenant_id = ?'); binds.push(tenantId); }
+    if (tenantId) {
+      clauses.push(`(
+        tenant_id = ?
+        OR (target_type = 'tenants' AND target_id = ?)
+        OR (target_type = 'leases' AND target_id IN (SELECT lease_id FROM lease_tenants WHERE tenant_id = ?))
+        OR (target_type = 'payments' AND target_id IN (
+              SELECT rp.id FROM rent_payments rp
+                JOIN lease_tenants lt ON lt.lease_id = rp.lease_id
+               WHERE lt.tenant_id = ?))
+        OR (target_type = 'maintenance' AND target_id IN (
+              SELECT m.id FROM maintenance_requests m
+               WHERE m.tenant_id = ?
+                  OR (m.unit_id IS NOT NULL AND m.unit_id IN (
+                        SELECT l.unit_id FROM leases l
+                          JOIN lease_tenants lt ON lt.lease_id = l.id
+                         WHERE lt.tenant_id = ?))))
+        OR (target_type = 'documents' AND target_id IN (SELECT id FROM documents WHERE tenant_id = ?))
+      )`);
+      binds.push(tenantId, tenantId, tenantId, tenantId, tenantId, tenantId, tenantId);
+    }
 
     const targetType = url.searchParams.get('targetType');
     const targetId = url.searchParams.get('targetId');
