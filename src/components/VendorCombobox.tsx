@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Trash2 } from 'lucide-react';
 import type { Vendor } from '../types';
 
 /**
@@ -17,6 +18,13 @@ interface VendorComboboxProps {
   placeholder?: string;
   /** Form field name, so the value is picked up by FormData on submit. */
   name?: string;
+  /**
+   * When provided, each roster suggestion shows a delete control that calls
+   * this with the vendor. Used to remove a name added by mistake. The caller
+   * handles confirmation and the actual removal; passing it is how the owner-
+   * only gate is applied (undefined for everyone else, so no delete shows).
+   */
+  onDelete?: (vendor: Vendor) => void;
 }
 
 /**
@@ -26,7 +34,7 @@ interface VendorComboboxProps {
  * caller). Unlike a native <datalist>, this reliably searches the contact name
  * while still recording the business name, in every browser.
  */
-export function VendorCombobox({ value, onChange, vendors, placeholder, name = 'vendor' }: VendorComboboxProps) {
+export function VendorCombobox({ value, onChange, vendors, placeholder, name = 'vendor', onDelete }: VendorComboboxProps) {
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
 
@@ -74,18 +82,29 @@ export function VendorCombobox({ value, onChange, vendors, placeholder, name = '
             const display = vendorDisplayName(v);
             const showContact = !!v.companyName?.trim() && !!v.name && v.name.toLowerCase() !== display.toLowerCase();
             return (
-              <li key={v.id}>
+              <li key={v.id} className="flex items-center hover:bg-canvas transition-colors">
                 <button
                   type="button"
                   // mousedown (not click) so selection fires before the input
                   // blurs; preventDefault keeps focus and stops the outside-click
                   // handler from closing first.
                   onMouseDown={(e) => { e.preventDefault(); select(v); }}
-                  className="w-full text-left px-3 py-2 hover:bg-canvas transition-colors"
+                  className="flex-1 min-w-0 text-left px-3 py-2"
                 >
-                  <span className="block text-sm text-ink">{display}</span>
-                  {showContact && <span className="block text-xs text-muted">{v.name}</span>}
+                  <span className="block text-sm text-ink truncate">{display}</span>
+                  {showContact && <span className="block text-xs text-muted truncate">{v.name}</span>}
                 </button>
+                {onDelete && (
+                  <button
+                    type="button"
+                    onMouseDown={(e) => { e.preventDefault(); onDelete(v); setOpen(false); }}
+                    className="flex-shrink-0 px-2.5 py-2 text-faint hover:text-danger transition-colors"
+                    title={`Remove ${display} from the vendor list`}
+                    aria-label={`Remove ${display} from the vendor list`}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                )}
               </li>
             );
           })}

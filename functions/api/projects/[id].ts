@@ -1,5 +1,5 @@
 import type { PagesFunction } from '@cloudflare/workers-types';
-import { type Env, requirePermission, jsonOk, jsonError, serverError } from '../../lib/session';
+import { type Env, requirePermission, requireSuperAdmin, jsonOk, jsonError, serverError } from '../../lib/session';
 import { serializeProject, serializeTask } from '../../lib/serializers';
 import { logActivityStmt } from '../../lib/activity';
 
@@ -135,9 +135,11 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
   }
 };
 
+// Deleting a project removes data (and detaches its tasks), so it is reserved
+// to the workspace owner (super admin), not delegated via projects_manage.
 export const onRequestDelete: PagesFunction<Env> = async (context) => {
   const { env, request, params } = context;
-  const auth = await requirePermission(env, request, 'projects_manage');
+  const auth = await requireSuperAdmin(env, request);
   if (auth instanceof Response) return auth;
 
   try {
