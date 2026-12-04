@@ -479,9 +479,10 @@ export function Expenses() {
         const vendor = ((formData.get('vendor') as string) || '').trim() || undefined;
         // A vendor name that isn't on the roster yet joins it, so it's suggested
         // next time. Match on the business (display) name or the contact name so
-        // picking an existing vendor never re-adds it. Fire-and-forget: it never
-        // blocks saving the expense.
-        if (vendor && !vendorRoster.some(v =>
+        // picking an existing vendor never re-adds it. A numbers-only value is an
+        // account number, not a vendor, so it's never added. Fire-and-forget: it
+        // never blocks saving the expense.
+        if (vendor && /[A-Za-z]/.test(vendor) && !vendorRoster.some(v =>
           vendorDisplayName(v).toLowerCase() === vendor.toLowerCase() ||
           v.name.toLowerCase() === vendor.toLowerCase()
         )) {
