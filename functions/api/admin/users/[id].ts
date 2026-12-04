@@ -53,6 +53,24 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     const lastName = body.lastName?.trim() ?? '';
     const name = `${firstName} ${lastName}`.trim() || existing.name || '';
     const isActive = body.isActive === undefined ? existing.is_active ?? 1 : body.isActive ? 1 : 0;
+
+    // Guard: never let the Team Users screen deactivate the portal login of a
+    // tenant who is on an active lease — that locks a current tenant out of
+    // their portal. Tenant logins appear in this list, so a stray toggle here
+    // is exactly how an active tenant gets stranded. Ended tenancies and team
+    // members are unaffected.
+    if (isActive === 0) {
+      const activeTenant = await env.DB.prepare(
+        `SELECT 1 FROM tenants t
+           JOIN lease_tenants lt ON lt.tenant_id = t.id
+           JOIN leases l ON l.id = lt.lease_id
+          WHERE t.user_id = ? AND l.status = 'active' LIMIT 1`
+      ).bind(id).first();
+      if (activeTenant) {
+        return jsonError("This is an active tenant's portal login, so it can't be deactivated here. Manage their tenancy from the tenant's profile instead.", 400);
+      }
+    }
+
     const now = Math.floor(Date.now() / 1000);
 
     await env.DB.prepare(

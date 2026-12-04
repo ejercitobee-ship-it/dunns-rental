@@ -31,6 +31,11 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     // when the first invite expired (7 days) — the old flow just 400'd here,
     // leaving no way to re-invite without hand-delivering a temp password.
     if (tenant.user_id) {
+      // Re-inviting should also heal a login that was deactivated (e.g. toggled
+      // off by accident on the Team Users screen): a re-invited tenant is meant
+      // to have access, so reactivate it before sending the fresh link.
+      await env.DB.prepare('UPDATE user SET is_active = 1, updated_at = unixepoch() WHERE id = ?')
+        .bind(tenant.user_id).run();
       const { sent, inviteUrl } = await sendInviteLink(env, tenant.user_id, tenant.first_name, tenant.email, true);
       return jsonOk({ success: true, data: { emailSent: sent, inviteUrl: sent ? undefined : inviteUrl, resent: true } });
     }
