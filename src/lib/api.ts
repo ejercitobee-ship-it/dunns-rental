@@ -550,6 +550,13 @@ export const expensesApi = {
   },
 };
 
+// Vendors API — distinct vendor names on expenses, and merging look-alikes.
+export const vendorsApi = {
+  list: (): Promise<{ name: string; count: number; total: number }[]> => apiRequest('/vendors'),
+  merge: (from: string[], to: string): Promise<{ canonical: string; expensesUpdated: number; maintenanceUpdated: number }> =>
+    apiRequest('/vendors/merge', { method: 'POST', body: JSON.stringify({ from, to }) }),
+};
+
 // Incomes API
 export const incomesApi = {
   getAll: (): Promise<Income[]> => apiRequest('/incomes'),
