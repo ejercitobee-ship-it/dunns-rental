@@ -330,12 +330,20 @@ export function rentCollected(
     .reduce((sum, p) => sum + p.amount, 0);
 }
 
-/** Total other (non-rent) income, optionally within a date range. */
+/**
+ * Total other (non-rent) income, optionally within a date range.
+ *
+ * Security deposits RECEIVED (`source === 'deposit'`) are excluded: a deposit is
+ * the tenant's money held as a liability, not income, and it is not taxable
+ * until kept. When part of a deposit is retained it is recorded separately as
+ * `deposit_retained`, which IS income and stays counted here.
+ */
 export function otherIncome(
   incomes: Income[],
   range?: DateRange,
 ): number {
   return incomes
+    .filter(i => i.source !== 'deposit')
     .filter(i => !range || inDateRange(i.date, range))
     .reduce((sum, i) => sum + i.amount, 0);
 }
@@ -520,7 +528,8 @@ export function monthlyBreakdown(
       .filter(p => p.status === 'paid' && p.month === month && p.year === year)
       .reduce((sum, p) => sum + p.amount, 0);
     const other = incomes
-      .filter(i => monthOf(i.date) === month && yearOf(i.date) === year)
+      // Deposits received are a liability, not income (see otherIncome).
+      .filter(i => i.source !== 'deposit' && monthOf(i.date) === month && yearOf(i.date) === year)
       .reduce((sum, i) => sum + i.amount, 0);
     const monthIncome = rent + other;
     const monthExpenses = expenses
