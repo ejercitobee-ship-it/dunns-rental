@@ -1,4 +1,4 @@
-import type { Property, Unit, Tenant, Lease, LeaseStatus, LeaseType, RentPayment, PaymentAllocation, LateFee, Expense, Income, MaintenanceRequest, PortalPayment, Handyman, UtilityAccount, Appliance, CalendarEvent, LeaseAuditEntry, LeaseNotification, PropertyProfile, PropertyNote, NoteAttachment, ExpenseImport, ExpenseImportDetail, CapitalProject, CapitalProjectDetail, DepositReturn, Inspection, Notice, Task, TaskComment, TaskActivityEntry, Project, Eviction, EvictionCost } from '../types';
+import type { Property, Unit, Tenant, Lease, LeaseStatus, LeaseType, RentPayment, PaymentAllocation, LateFee, Expense, Income, MaintenanceRequest, PortalPayment, Handyman, Vendor, UtilityAccount, Appliance, CalendarEvent, LeaseAuditEntry, LeaseNotification, PropertyProfile, PropertyNote, NoteAttachment, ExpenseImport, ExpenseImportDetail, CapitalProject, CapitalProjectDetail, DepositReturn, Inspection, Notice, Task, TaskComment, TaskActivityEntry, Project, Eviction, EvictionCost } from '../types';
 
 const API_BASE = '/api';
 
@@ -555,6 +555,12 @@ export const vendorsApi = {
   list: (): Promise<{ name: string; count: number; total: number }[]> => apiRequest('/vendors'),
   merge: (from: string[], to: string): Promise<{ canonical: string; expensesUpdated: number; maintenanceUpdated: number }> =>
     apiRequest('/vendors/merge', { method: 'POST', body: JSON.stringify({ from, to }) }),
+  // The managed vendor roster that backs the expense "Vendor" dropdown.
+  listRoster: (): Promise<Vendor[]> => apiRequest('/vendors/roster'),
+  addToRoster: (name: string, companyName?: string): Promise<Vendor> =>
+    apiRequest('/vendors/roster', { method: 'POST', body: JSON.stringify({ name, companyName }) }),
+  removeFromRoster: (id: string): Promise<{ success: boolean }> =>
+    apiRequest(`/vendors/roster/${id}`, { method: 'DELETE' }),
 };
 
 // Incomes API

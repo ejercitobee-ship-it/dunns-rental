@@ -434,6 +434,16 @@ export function serializeHandyman(r: Row) {
   };
 }
 
+export function serializeVendor(r: Row) {
+  return {
+    id: r.id,
+    name: r.name,
+    companyName: r.company_name ?? undefined,
+    handymanId: r.handyman_id ?? undefined,
+    isActive: !!r.is_active,
+  };
+}
+
 export function serializeDocument(r: Row) {
   return {
     id: r.id,
