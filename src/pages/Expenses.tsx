@@ -2,7 +2,7 @@ import { useState, useMemo, useRef, useEffect } from 'react';
 import {
   DollarSign, TrendingDown, TrendingUp, Search,
   Plus, Download, Home, Calendar, DoorOpen, Trash2, Upload, Pencil, Copy,
-  Zap, Receipt, Split,
+  Zap, Receipt, Split, Users,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
@@ -11,6 +11,7 @@ import { StatCard } from '../components/ui/StatCard';
 import { PageHeader } from '../components/ui/PageHeader';
 import { CHART_TOOLTIP, CHART_AXIS, CHART_GRID, INCOME_COLOR, EXPENSE_COLOR } from '../components/ui/chartConstants';
 import { Modal } from '../components/ui/Modal';
+import { VendorCleanupModal } from '../components/VendorCleanupModal';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { formatCurrency, formatDate, formatMonthYear, yearOf, monthOf, todayLocalDate } from '../lib/utils';
 import { rentIncomeForMonths } from '../lib/rent';
@@ -53,7 +54,7 @@ function isInMonth(dateStr: string, month: number, year: number): boolean {
 }
 
 export function Expenses() {
-  const { expenses, incomes, properties, units, rentPayments, leases, tenants, getLeaseTenants, maintenance, utilityAccounts, addExpense, updateExpense, addIncome, updateIncome, deleteExpense, deleteIncome, dispatch } = useApp();
+  const { expenses, incomes, properties, units, rentPayments, leases, tenants, getLeaseTenants, maintenance, utilityAccounts, addExpense, updateExpense, addIncome, updateIncome, deleteExpense, deleteIncome, dispatch, refreshData } = useApp();
   const { hasPermission, isSuperAdmin } = useAuth();
   const { showToast } = useToast();
   const canAddExpense = hasPermission('finances_expenses');
@@ -63,6 +64,7 @@ export function Expenses() {
   const [propertyFilter, setPropertyFilter] = useState('all');
   const [sourceFilter, setSourceFilter] = useState<string>('all');
   const [view, setView] = useState<'expenses' | 'income'>('expenses');
+  const [vendorCleanupOpen, setVendorCleanupOpen] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
   // Tracked so the mortgage "interest portion" field can appear only for a
   // mortgage expense. The rest of the form stays uncontrolled (FormData).
@@ -571,6 +573,12 @@ export function Expenses() {
         title="Finances"
         actions={
           <div className="flex flex-col sm:flex-row gap-2">
+            {view === 'expenses' && canAddExpense && (
+              <Button variant="outline" onClick={() => setVendorCleanupOpen(true)} className="w-full sm:w-auto">
+                <Users className="h-4 w-4 mr-2" />
+                Clean up vendors
+              </Button>
+            )}
             <Button variant="outline" className="w-full sm:w-auto">
               <Download className="h-4 w-4 mr-2" />
               Export
@@ -1022,6 +1030,12 @@ export function Expenses() {
       {/* Add/Edit Expense or Add Income Modal. `key` re-mounts the form when
           switching between adding and editing so the uncontrolled defaultValues
           reset to the right record. */}
+      <VendorCleanupModal
+        isOpen={vendorCleanupOpen}
+        onClose={() => setVendorCleanupOpen(false)}
+        onMerged={refreshData}
+      />
+
       <Modal
         isOpen={isModalOpen}
         onClose={closeModal}
