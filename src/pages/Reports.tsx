@@ -280,6 +280,7 @@ export function Reports() {
     const total = rent + other;
     const bySource: Record<string, number> = { rent };
     for (const i of filteredIncomes) {
+      if (i.source === 'deposit') continue; // deposits held are not income
       if (f.range.from && i.date < f.range.from) continue;
       if (f.range.to && i.date > f.range.to) continue;
       bySource[i.source] = (bySource[i.source] || 0) + i.amount;
@@ -295,6 +296,7 @@ export function Reports() {
       byProperty[pid] = (byProperty[pid] || 0) + p.amount;
     }
     for (const i of filteredIncomes) {
+      if (i.source === 'deposit') continue; // deposits held are not income
       if (f.range.from && i.date < f.range.from) continue;
       if (f.range.to && i.date > f.range.to) continue;
       const pid = i.propertyId || 'unassigned';
