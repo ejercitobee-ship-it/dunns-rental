@@ -5,7 +5,10 @@ import { logActivityStmt } from '../../../lib/activity';
 
 /**
  * GET /api/vendors/roster — the managed vendor list that backs the expense
- * "Vendor" dropdown. Active vendors only, alphabetical.
+ * "Vendor" field. Active vendors only. For a vendor linked to a handyman, the
+ * handyman is the source of truth for name + company, so edits made on the
+ * Maintenance page show up here immediately (the vendor row's own copies are
+ * only a fallback for unlinked vendors).
  */
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { env, request } = context;
@@ -14,7 +17,18 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
   try {
     const { results } = await env.DB.prepare(
-      `SELECT * FROM vendors WHERE is_active = 1 ORDER BY name COLLATE NOCASE`
+      `SELECT v.id,
+              CASE WHEN v.handyman_id IS NOT NULL THEN h.name ELSE v.name END AS name,
+              CASE WHEN v.handyman_id IS NOT NULL THEN h.company_name ELSE v.company_name END AS company_name,
+              v.handyman_id,
+              v.is_active
+         FROM vendors v
+         LEFT JOIN handymen h ON h.id = v.handyman_id
+        WHERE v.is_active = 1
+        ORDER BY COALESCE(
+          CASE WHEN v.handyman_id IS NOT NULL THEN h.company_name ELSE v.company_name END,
+          CASE WHEN v.handyman_id IS NOT NULL THEN h.name ELSE v.name END
+        ) COLLATE NOCASE`
     ).all();
     return jsonOk({ success: true, data: (results || []).map(serializeVendor) });
   } catch {
