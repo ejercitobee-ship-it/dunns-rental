@@ -66,6 +66,8 @@ export function Maintenance() {
   const [handymen, setHandymen] = useState<Handyman[]>([]);
   const [payTarget, setPayTarget] = useState<MaintenanceRequest | null>(null);
   const [payCost, setPayCost] = useState('');
+  const [resolveTarget, setResolveTarget] = useState<MaintenanceRequest | null>(null);
+  const [resolveReason, setResolveReason] = useState('');
   const [approveTarget, setApproveTarget] = useState<MaintenanceRequest | null>(null);
   const [approveCost, setApproveCost] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -170,6 +172,27 @@ export function Maintenance() {
       setPayTarget(null);
     } catch (err) {
       showToast((err as Error).message || 'Could not record payment', 'error');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const openResolveNoCost = (m: MaintenanceRequest) => {
+    setResolveTarget(m);
+    setResolveReason('');
+  };
+
+  const confirmResolveNoCost = async () => {
+    if (!resolveTarget) return;
+    setBusyId(resolveTarget.id);
+    try {
+      const updated = await maintenanceApi.resolveNoCost(resolveTarget.id, resolveReason.trim() || undefined);
+      dispatch({ type: 'UPDATE_MAINTENANCE', payload: updated });
+      await refreshData();
+      showToast('Closed as resolved, no cost. The tenant was notified.', 'success');
+      setResolveTarget(null);
+    } catch (err) {
+      showToast((err as Error).message || 'Could not close the request', 'error');
     } finally {
       setBusyId(null);
     }
@@ -660,6 +683,15 @@ export function Maintenance() {
                             Mark paid
                           </button>
                         )}
+                        {/* Close with no work needed (keeps the record, no expense, tenant notified). */}
+                        {canApproveMaintenance && m.status !== 'paid' && m.status !== 'cancelled' && m.status !== 'resolved_no_cost' && !isInvoiceStatus(m.status) && (
+                          <button
+                            onClick={() => openResolveNoCost(m)}
+                            className="text-xs font-medium text-muted hover:text-ink px-2 py-1 rounded-md hover:bg-canvas transition-colors"
+                          >
+                            No fix needed
+                          </button>
+                        )}
                         {canEditMaintenance && (
                           <button
                             onClick={() => openEdit(m)}
@@ -715,6 +747,26 @@ export function Maintenance() {
           <div className="flex justify-end gap-2">
             <Button variant="secondary" onClick={() => setPayTarget(null)}>Cancel</Button>
             <Button onClick={confirmPay} disabled={busyId === payTarget?.id}>Mark paid</Button>
+          </div>
+        </div>
+      </Modal>
+
+      <Modal isOpen={!!resolveTarget} onClose={() => setResolveTarget(null)} title="Close with no fix needed" size="sm">
+        <div className="space-y-4">
+          <p className="text-sm text-muted">
+            Close <span className="font-medium text-ink">{resolveTarget?.title}</span> as reviewed with nothing to fix. It
+            stays on the record as "Resolved (no cost)", nothing is added to Finances, and the tenant is told their
+            request was reviewed.
+          </p>
+          <TextInput
+            label="Reason (optional)"
+            value={resolveReason}
+            onChange={(e) => setResolveReason(e.target.value)}
+            placeholder="e.g. Duplicate request, or tenant resolved it themselves"
+          />
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" onClick={() => setResolveTarget(null)}>Cancel</Button>
+            <Button onClick={confirmResolveNoCost} disabled={busyId === resolveTarget?.id}>Close, no fix needed</Button>
           </div>
         </div>
       </Modal>
@@ -969,6 +1021,7 @@ export function Maintenance() {
               <option value="invoice_submitted">Invoice Submitted</option>
               <option value="invoice_approved">Invoice Approved</option>
               <option value="paid">Paid</option>
+              <option value="resolved_no_cost">Resolved (no cost)</option>
               <option value="cancelled">Cancelled</option>
             </SelectInput>
             <TextInput
@@ -1337,6 +1390,9 @@ export function Maintenance() {
                 )}
                 {canApproveMaintenance && !m.needsApproval && m.status !== 'paid' && m.status !== 'cancelled' && (
                   <Button variant="secondary" onClick={() => { setDetailTarget(null); openPay(m); }}>Mark paid</Button>
+                )}
+                {canApproveMaintenance && m.status !== 'paid' && m.status !== 'cancelled' && m.status !== 'resolved_no_cost' && !isInvoiceStatus(m.status) && (
+                  <Button variant="outline" onClick={() => { setDetailTarget(null); openResolveNoCost(m); }}>No fix needed</Button>
                 )}
                 {canApproveMaintenance && m.status !== 'paid' && m.status !== 'cancelled' && (
                   <Button variant="outline" onClick={() => { setDetailTarget(null); openVendorLink(m); }}>
