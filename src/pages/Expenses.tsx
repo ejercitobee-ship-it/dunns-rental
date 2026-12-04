@@ -263,6 +263,29 @@ export function Expenses() {
     });
   };
 
+  // Remove a vendor name from the roster (e.g. one added by mistake). This only
+  // takes it out of the dropdown; expenses already recorded against the name
+  // keep it, since an expense stores the vendor as plain text. Owner-only.
+  const handleRemoveVendor = (vendor: Vendor) => {
+    const label = vendor.companyName?.trim() || vendor.name;
+    setConfirmState({
+      open: true,
+      title: 'Remove vendor',
+      message: `Remove "${label}" from your vendor list?\n\nThis only takes it out of the dropdown. Any expense already recorded under this name keeps it.`,
+      confirmText: 'Remove',
+      variant: 'danger',
+      onConfirm: async () => {
+        try {
+          await vendorsApi.removeFromRoster(vendor.id);
+          setVendorRoster(prev => prev.filter(v => v.id !== vendor.id));
+          showToast('Vendor removed.', 'success');
+        } catch (err) {
+          showToast((err as Error).message || 'Could not remove the vendor', 'error');
+        }
+      },
+    });
+  };
+
   const now = new Date();
   const currentYear = now.getFullYear();
   const currentMonth = now.getMonth() + 1;
@@ -592,7 +615,7 @@ export function Expenses() {
         title="Finances"
         actions={
           <div className="flex flex-col sm:flex-row gap-2">
-            {view === 'expenses' && canAddExpense && (
+            {view === 'expenses' && isSuperAdmin() && (
               <Button variant="outline" onClick={() => setVendorCleanupOpen(true)} className="w-full sm:w-auto">
                 <Users className="h-4 w-4 mr-2" />
                 Clean up vendors
@@ -1227,6 +1250,7 @@ export function Expenses() {
                     onChange={setExpenseVendor}
                     vendors={vendorRoster}
                     placeholder="Type to search or add a vendor"
+                    onDelete={isSuperAdmin() ? handleRemoveVendor : undefined}
                   />
                   <p className="text-[11px] text-muted">Pick an existing vendor to avoid duplicates, or type a new business name and it's saved to your list.</p>
                 </div>

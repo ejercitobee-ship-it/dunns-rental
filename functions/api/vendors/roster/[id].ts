@@ -1,5 +1,5 @@
 import type { PagesFunction } from '@cloudflare/workers-types';
-import { type Env, requirePermission, jsonOk, jsonError, serverError } from '../../../lib/session';
+import { type Env, requireSuperAdmin, jsonOk, jsonError, serverError } from '../../../lib/session';
 import { logActivityStmt } from '../../../lib/activity';
 
 /**
@@ -7,10 +7,13 @@ import { logActivityStmt } from '../../../lib/activity';
  * added by mistake via "Other"). This only takes the name out of the dropdown;
  * expenses already recorded against that name keep it, since expenses store the
  * vendor as a string, not a reference.
+ *
+ * Reserved to the workspace owner (super admin): it deletes data, so it is not
+ * delegated to other roles even when they can otherwise manage expenses.
  */
 export const onRequestDelete: PagesFunction<Env> = async (context) => {
   const { env, request, params } = context;
-  const auth = await requirePermission(env, request, 'finances_expenses');
+  const auth = await requireSuperAdmin(env, request);
   if (auth instanceof Response) return auth;
 
   try {
