@@ -59,15 +59,16 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const tenantNumber = await nextTenantNumber(env.DB);
     await env.DB.batch([
       env.DB.prepare(
-        `INSERT INTO tenants (id, tenant_number, first_name, last_name, email, phone, notes,
+        `INSERT INTO tenants (id, tenant_number, first_name, last_name, preferred_name, email, phone, notes,
           emergency_contact_name, emergency_contact_phone, emergency_contact_relationship)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
         .bind(
           id,
           tenantNumber,
           body.firstName,
           body.lastName,
+          (typeof body.preferredName === 'string' && body.preferredName.trim()) || null,
           body.email ?? null,
           body.phone ?? null,
           body.notes ?? null,

@@ -187,6 +187,8 @@ export interface Tenant {
   tenantNumber?: string;
   firstName: string;
   lastName: string;
+  /** What the tenant goes by day to day, if different from their legal name. */
+  preferredName?: string;
   email?: string;
   phone?: string;
   notes?: string;

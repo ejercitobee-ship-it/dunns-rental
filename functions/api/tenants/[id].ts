@@ -53,7 +53,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     const addr = (body.address as Record<string, unknown>) || {};
     await env.DB.prepare(
       `UPDATE tenants SET
-        first_name = ?, last_name = ?, email = ?, phone = ?, notes = ?,
+        first_name = ?, last_name = ?, preferred_name = ?, email = ?, phone = ?, notes = ?,
         emergency_contact_name = ?, emergency_contact_phone = ?, emergency_contact_relationship = ?,
         address_line1 = ?, address_line2 = ?, city = ?, state = ?, zip = ?,
         updated_at = unixepoch()
@@ -62,6 +62,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       .bind(
         body.firstName,
         body.lastName,
+        (typeof body.preferredName === 'string' && body.preferredName.trim()) || null,
         body.email ?? null,
         body.phone ?? null,
         body.notes ?? null,
