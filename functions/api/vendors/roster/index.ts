@@ -55,6 +55,12 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const name = typeof body.name === 'string' ? body.name.trim() : '';
     const companyName = typeof body.companyName === 'string' ? body.companyName.trim() : '';
     if (!name) return jsonError('A vendor name is required', 400);
+    // A vendor name must contain letters. Numbers-only values are account
+    // numbers (which belong on the property's utility accounts, not here), so
+    // they never join the roster.
+    if (!/[A-Za-z]/.test(name)) {
+      return jsonError('A vendor name must include letters, not just an account number', 400);
+    }
 
     // Already on the roster? Return it (case-insensitive match).
     const existing = await env.DB.prepare(
