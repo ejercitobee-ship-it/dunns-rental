@@ -77,12 +77,8 @@ export function Expenses() {
   const [expensePropertyId, setExpensePropertyId] = useState('');
   const [expenseUnitId, setExpenseUnitId] = useState('');
   const [expenseVendor, setExpenseVendor] = useState('');
-  // The managed vendor roster backing the Vendor dropdown, plus the inline
-  // "add a new vendor" state for the "Other" option.
+  // The managed vendor roster backing the Vendor type-ahead suggestions.
   const [vendorRoster, setVendorRoster] = useState<Vendor[]>([]);
-  const [addingVendor, setAddingVendor] = useState(false);
-  const [newVendorName, setNewVendorName] = useState('');
-  const [addVendorBusy, setAddVendorBusy] = useState(false);
   // What the admin pasted into the "utility account #" lookup, and the match.
   const [accountLookup, setAccountLookup] = useState('');
   // Split an expense equally across multiple properties.
@@ -129,31 +125,8 @@ export function Expenses() {
       vendorsApi.listRoster()
         .then(setVendorRoster)
         .catch(() => {});
-    } else {
-      setAddingVendor(false);
-      setNewVendorName('');
     }
   }, [isModalOpen, view]);
-
-  // Add a vendor from the "Other" option, then select it.
-  const handleAddVendor = async () => {
-    const name = newVendorName.trim();
-    if (!name) return;
-    setAddVendorBusy(true);
-    try {
-      const created = await vendorsApi.addToRoster(name);
-      setVendorRoster(prev =>
-        prev.some(v => v.id === created.id) ? prev : [...prev, created].sort((a, b) => a.name.localeCompare(b.name))
-      );
-      setExpenseVendor(created.name);
-      setAddingVendor(false);
-      setNewVendorName('');
-    } catch {
-      showToast('Could not add that vendor', 'error');
-    } finally {
-      setAddVendorBusy(false);
-    }
-  };
 
   const accountMatch = useMemo(() => {
     const q = accountLookup.trim().toLowerCase();
@@ -502,7 +475,14 @@ export function Expenses() {
         const category = formData.get('category') as ExpenseCategory;
         const date = formData.get('date') as string;
         const description = formData.get('description') as string;
-        const vendor = (formData.get('vendor') as string) || undefined;
+        const vendor = ((formData.get('vendor') as string) || '').trim() || undefined;
+        // A vendor name that isn't on the roster yet joins it, so it's suggested
+        // next time. Fire-and-forget: it never blocks saving the expense.
+        if (vendor && !vendorRoster.some(v => v.name.toLowerCase() === vendor.toLowerCase())) {
+          vendorsApi.addToRoster(vendor)
+            .then(created => setVendorRoster(prev => prev.some(v => v.id === created.id) ? prev : [...prev, created]))
+            .catch(() => {});
+        }
         const paymentAccount = (formData.get('paymentAccount') as string)?.trim() || undefined;
         const isRecurringVal = isRecurring;
         const recurringFrequencyVal = recurringFrequency || undefined;
@@ -1231,51 +1211,28 @@ export function Expenses() {
 
                 <div className="space-y-2">
                   <label className="text-sm font-medium">Vendor</label>
-                  {/* The submitted value is always expenseVendor, whether chosen
-                      from the roster or just added, so a mid-add Save never
-                      drops it. */}
-                  <input type="hidden" name="vendor" value={expenseVendor} />
-                  {addingVendor ? (
-                    <div className="flex gap-2">
-                      <input
-                        type="text"
-                        autoFocus
-                        value={newVendorName}
-                        onChange={(e) => setNewVendorName(e.target.value)}
-                        onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleAddVendor(); } }}
-                        placeholder="New vendor name"
-                        className="flex-1 px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
-                      />
-                      <Button type="button" onClick={handleAddVendor} disabled={addVendorBusy || !newVendorName.trim()}>
-                        {addVendorBusy ? 'Adding...' : 'Add'}
-                      </Button>
-                      <Button type="button" variant="outline" onClick={() => { setAddingVendor(false); setNewVendorName(''); }}>
-                        Cancel
-                      </Button>
-                    </div>
-                  ) : (
-                    <select
-                      value={expenseVendor}
-                      onChange={(e) => {
-                        if (e.target.value === '__add_new__') { setAddingVendor(true); setNewVendorName(''); }
-                        else setExpenseVendor(e.target.value);
-                      }}
-                      className="w-full px-3 py-2 border rounded-lg bg-surface focus:outline-none focus:ring-2 focus:ring-primary"
-                    >
-                      <option value="">No vendor</option>
-                      {/* Preserve a vendor already on this expense that isn't on
-                          the roster (e.g. an older free-text entry). */}
-                      {expenseVendor && !vendorRoster.some(v => v.name === expenseVendor) && (
-                        <option value={expenseVendor}>{expenseVendor}</option>
-                      )}
-                      {vendorRoster.map(v => (
-                        <option key={v.id} value={v.name}>
-                          {v.name}{v.companyName ? ` (${v.companyName})` : ''}
-                        </option>
-                      ))}
-                      <option value="__add_new__">+ Add a new vendor...</option>
-                    </select>
-                  )}
+                  {/* Type-ahead: pick an existing vendor from the roster to keep
+                      spellings consistent, or type a new one. A new name is
+                      saved to the roster on submit (handleSubmit), so there's no
+                      separate "add" step. */}
+                  <input
+                    type="text"
+                    name="vendor"
+                    list="vendor-roster-list"
+                    autoComplete="off"
+                    value={expenseVendor}
+                    onChange={(e) => setExpenseVendor(e.target.value)}
+                    placeholder="Type to search or add a vendor"
+                    className="w-full px-3 py-2 border rounded-lg bg-surface focus:outline-none focus:ring-2 focus:ring-primary"
+                  />
+                  <datalist id="vendor-roster-list">
+                    {vendorRoster.map(v => (
+                      <option key={v.id} value={v.name}>
+                        {v.companyName || ''}
+                      </option>
+                    ))}
+                  </datalist>
+                  <p className="text-[11px] text-muted">Pick an existing vendor to avoid duplicates, or type a new one and it's saved to your list.</p>
                 </div>
                 <div className="space-y-2">
                   <label className="text-sm font-medium">Paid from (last 4 digits)</label>
