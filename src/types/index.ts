@@ -545,6 +545,15 @@ export interface Handyman {
   photoUrl?: string | null;
 }
 
+export interface Vendor {
+  id: string;
+  name: string;
+  companyName?: string;
+  /** Set when this vendor is also a handyman on the maintenance roster. */
+  handymanId?: string;
+  isActive: boolean;
+}
+
 export interface DashboardStats {
   totalProperties: number;
   totalUnits: number;
