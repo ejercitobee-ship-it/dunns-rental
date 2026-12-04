@@ -1350,6 +1350,13 @@ export const maintenanceApi = {
   // Release a submitted job so any trade-matched handyman can see and claim it.
   release: (id: string): Promise<MaintenanceRequest> =>
     apiRequest(`/maintenance/${id}/release`, { method: 'POST' }),
+  // Close a request as "Resolved (no cost)" when nothing needs fixing. Keeps the
+  // record, writes nothing to Finances, and emails/pushes the tenant.
+  resolveNoCost: (id: string, reason?: string): Promise<MaintenanceRequest> =>
+    apiRequest(`/maintenance/${id}/resolve-no-cost`, {
+      method: 'POST',
+      body: JSON.stringify(reason ? { reason } : {}),
+    }),
   // Assign (or clear, with handymanId null) a handyman. Notifies them + tenant.
   assign: (id: string, handymanId: string | null): Promise<MaintenanceRequest> =>
     apiRequest(`/maintenance/${id}/assign`, { method: 'POST', body: JSON.stringify({ handymanId }) }),
