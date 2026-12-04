@@ -62,9 +62,12 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
       return jsonError('expenseIds is required.', 400);
     }
 
+    // Unlinking reverts the expense to operating, mirroring the link step which
+    // sets expense_type = 'capital'. Without this the expense stayed classified
+    // 'capital' after leaving the project, so it kept out of operating totals.
     const stmts = ids.map(eid =>
       env.DB.prepare(
-        'UPDATE expenses SET capital_project_id = NULL, updated_at = unixepoch() WHERE id = ? AND capital_project_id = ?'
+        "UPDATE expenses SET capital_project_id = NULL, expense_type = 'operating', updated_at = unixepoch() WHERE id = ? AND capital_project_id = ?"
       ).bind(eid, projectId)
     );
     await env.DB.batch(stmts);
