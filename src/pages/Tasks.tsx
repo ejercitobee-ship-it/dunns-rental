@@ -3,7 +3,7 @@ import {
   Plus, Search, ListChecks, Clock, AlertTriangle, CheckCircle2,
   Calendar, User, Building2, ChevronRight,
   Filter, FolderKanban, Loader2, X, Send, Pause, Circle,
-  LayoutList, Columns3, GripVertical, Pencil,
+  LayoutList, Columns3, GripVertical, Pencil, Trash2,
 } from 'lucide-react';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
@@ -131,6 +131,7 @@ export function Tasks() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [commentText, setCommentText] = useState('');
   const [deleteTaskId, setDeleteTaskId] = useState<string | null>(null);
+  const [deleteProject, setDeleteProject] = useState<Project | null>(null);
 
   // Project form
   const [projectForm, setProjectForm] = useState({
@@ -345,6 +346,20 @@ export function Tasks() {
     }
   };
 
+  const handleDeleteProject = async (id: string) => {
+    try {
+      await projectsApi.delete(id);
+      showToast('Project deleted', 'success');
+      // The server detaches this project's tasks before deleting it, so the
+      // tasks themselves are kept; refresh both lists to reflect the change.
+      loadProjects();
+      loadTasks();
+      loadStats();
+    } catch {
+      showToast('Failed to delete project', 'error');
+    }
+  };
+
   // Filtered units for selected property
   const filteredUnits = useMemo(() => {
     if (!form.propertyId) return [];
@@ -505,7 +520,10 @@ export function Tasks() {
           <span className="text-sm">Loading tasks...</span>
         </div>
       ) : view === 'projects' ? (
-        <ProjectsList projects={projects} />
+        <ProjectsList
+          projects={projects}
+          onDelete={canManageProjects ? (project) => setDeleteProject(project) : undefined}
+        />
       ) : tasks.length === 0 ? (
         <EmptyState view={view} />
       ) : layout === 'board' ? (
@@ -747,6 +765,20 @@ export function Tasks() {
         onConfirm={() => { if (deleteTaskId) handleDelete(deleteTaskId); setDeleteTaskId(null); }}
         title="Delete Task"
         message="Delete this task permanently? This cannot be undone."
+        confirmText="Delete"
+        variant="danger"
+      />
+
+      <ConfirmDialog
+        isOpen={!!deleteProject}
+        onClose={() => setDeleteProject(null)}
+        onConfirm={() => { if (deleteProject) handleDeleteProject(deleteProject.id); setDeleteProject(null); }}
+        title="Delete Project"
+        message={
+          deleteProject && (deleteProject.taskCount || 0) > 0
+            ? `Delete "${deleteProject.name}"? Its ${deleteProject.taskCount} task${deleteProject.taskCount === 1 ? '' : 's'} will be kept but no longer grouped under this project. This cannot be undone.`
+            : `Delete "${deleteProject?.name}" permanently? This cannot be undone.`
+        }
         confirmText="Delete"
         variant="danger"
       />
@@ -1208,7 +1240,7 @@ function TaskDetailDrawer({ detail, loading, onClose, onStatusChange, onEdit, on
   );
 }
 
-function ProjectsList({ projects }: { projects: Project[] }) {
+function ProjectsList({ projects, onDelete }: { projects: Project[]; onDelete?: (project: Project) => void }) {
   if (projects.length === 0) {
     return (
       <Card>
@@ -1270,7 +1302,18 @@ function ProjectsList({ projects }: { projects: Project[] }) {
                     <span className="tnum">{project.completedCount || 0}/{project.taskCount || 0} tasks</span>
                   </div>
                 </div>
-                <ChevronRight className="w-4 h-4 text-faint flex-shrink-0 mt-2" />
+                {onDelete ? (
+                  <button
+                    onClick={() => onDelete(project)}
+                    className="p-1.5 -mt-1 -mr-1 rounded-lg text-faint hover:text-danger hover:bg-danger-soft transition-colors flex-shrink-0"
+                    title="Delete project"
+                    aria-label={`Delete project ${project.name}`}
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                ) : (
+                  <ChevronRight className="w-4 h-4 text-faint flex-shrink-0 mt-2" />
+                )}
               </div>
 
               {(project.taskCount || 0) > 0 && (
