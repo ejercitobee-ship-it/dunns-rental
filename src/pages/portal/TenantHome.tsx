@@ -167,7 +167,7 @@ export function TenantHome() {
           dueDay={dueDay}
           daysToDue={daysToDue}
           greeting={greetingFor()}
-          firstName={tenant.firstName || 'Welcome'}
+          firstName={tenant.preferredName?.trim() || tenant.firstName || 'Welcome'}
           initials={`${tenant.firstName?.[0] ?? ''}${tenant.lastName?.[0] ?? ''}`}
           photoUrl={tenant.photoUrl}
           pastDue={pastDue}
@@ -177,7 +177,7 @@ export function TenantHome() {
           <div className="min-w-0">
             <p className="text-sm text-muted">{greetingFor()},</p>
             <h1 className="font-display text-[26px] leading-tight text-ink truncate">
-              {tenant.firstName || 'Welcome'}
+              {tenant.preferredName?.trim() || tenant.firstName || 'Welcome'}
             </h1>
           </div>
           <Avatar

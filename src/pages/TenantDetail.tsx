@@ -159,6 +159,7 @@ export function TenantDetail() {
   const [form, setForm] = useState({
     firstName: '',
     lastName: '',
+    preferredName: '',
     email: '',
     phone: '',
     notes: '',
@@ -473,6 +474,7 @@ export function TenantDetail() {
     setForm({
       firstName: tenant.firstName,
       lastName: tenant.lastName,
+      preferredName: tenant.preferredName || '',
       email: tenant.email || '',
       phone: tenant.phone || '',
       notes: tenant.notes || '',
@@ -1043,6 +1045,7 @@ export function TenantDetail() {
         ...tenant,
         firstName: form.firstName,
         lastName: form.lastName,
+        preferredName: form.preferredName.trim() || undefined,
         email: form.email.trim() || undefined,
         phone: form.phone.trim() || undefined,
         notes: form.notes.trim() || undefined,
@@ -1461,8 +1464,11 @@ export function TenantDetail() {
           </div>
           <div>
             <h1 className="font-display text-[26px] sm:text-[30px] font-medium text-ink leading-tight">
-              {tenant.firstName} {tenant.lastName}
+              {tenant.preferredName?.trim() || `${tenant.firstName} ${tenant.lastName}`}
             </h1>
+            {tenant.preferredName?.trim() && (
+              <p className="text-xs text-muted mt-0.5">Legal name: {tenant.firstName} {tenant.lastName}</p>
+            )}
             {tenant.tenantNumber && (
               <p className="text-xs text-muted font-medium tracking-wide mt-0.5">{tenant.tenantNumber}</p>
             )}
@@ -3483,6 +3489,10 @@ export function TenantDetail() {
             <TextInput label="Last Name" name="editLastName" required
               value={form.lastName} onChange={(e) => setForm({ ...form, lastName: e.target.value })} />
           </div>
+
+          <TextInput label="Preferred Name" name="editPreferredName"
+            placeholder="What they go by, if different from their legal name"
+            value={form.preferredName} onChange={(e) => setForm({ ...form, preferredName: e.target.value })} />
 
           <div className="grid grid-cols-2 gap-4">
             <div>

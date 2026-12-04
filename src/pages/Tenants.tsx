@@ -18,6 +18,7 @@ import { useApp } from '../context/AppContext';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { monthlyRevenue, isLeaseExpiringSoon, leasesOwingMonth, settleMonthWithCredit } from '../lib/rent';
+import { tenantDisplayName } from '../lib/tenantName';
 import type { Lease, LeaseStatus, Property, Unit, Tenant } from '../types';
 
 interface PersonRow {
@@ -27,6 +28,7 @@ interface PersonRow {
   tenantId?: string;
   firstName: string;
   lastName: string;
+  preferredName: string;
   email: string;
   phone: string;
 }
@@ -34,7 +36,7 @@ interface PersonRow {
 let personRowSeq = 0;
 function createPersonRow(): PersonRow {
   personRowSeq += 1;
-  return { key: `person-${personRowSeq}`, firstName: '', lastName: '', email: '', phone: '' };
+  return { key: `person-${personRowSeq}`, firstName: '', lastName: '', preferredName: '', email: '', phone: '' };
 }
 
 const emptyTenancyForm = {
@@ -176,6 +178,7 @@ export function Tenants() {
     return list.filter(g =>
       g.occupants.some(t =>
         `${t.firstName} ${t.lastName}`.toLowerCase().includes(q) ||
+        (t.preferredName || '').toLowerCase().includes(q) ||
         (t.tenantNumber || '').toLowerCase().includes(q) ||
         (t.email || '').toLowerCase().includes(q) ||
         (t.phone || '').toLowerCase().includes(q) ||
@@ -471,6 +474,7 @@ export function Tenants() {
         const created = await addTenant({
           firstName: row.firstName.trim(),
           lastName: row.lastName.trim(),
+          preferredName: row.preferredName.trim() || undefined,
           email: row.email.trim() || undefined,
           phone: row.phone.trim() || undefined,
         });
@@ -708,7 +712,7 @@ export function Tenants() {
                                         onClick={(e) => e.stopPropagation()}
                                         className="font-medium text-ink hover:text-primary"
                                       >
-                                        {highlightMatch(`${t.firstName} ${t.lastName}`)}
+                                        {highlightMatch(tenantDisplayName(t))}
                                       </Link>
                                       {t.tenantNumber && (
                                         <span className="text-[11px] text-faint font-medium">{t.tenantNumber}</span>
@@ -1101,6 +1105,12 @@ export function Tenants() {
                     onChange={(e) => updatePersonRow(row.key, { lastName: e.target.value })}
                   />
                 </div>
+                <TextInput
+                  label="Preferred Name"
+                  placeholder="What they go by, if different"
+                  value={row.preferredName}
+                  onChange={(e) => updatePersonRow(row.key, { preferredName: e.target.value })}
+                />
                 <div className="grid grid-cols-2 gap-4">
                   <div>
                     <label className="block text-sm font-medium text-ink mb-1.5">Email</label>
