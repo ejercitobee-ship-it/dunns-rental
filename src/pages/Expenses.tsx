@@ -12,6 +12,7 @@ import { PageHeader } from '../components/ui/PageHeader';
 import { CHART_TOOLTIP, CHART_AXIS, CHART_GRID, INCOME_COLOR, EXPENSE_COLOR } from '../components/ui/chartConstants';
 import { Modal } from '../components/ui/Modal';
 import { VendorCleanupModal } from '../components/VendorCleanupModal';
+import { VendorCombobox, vendorDisplayName } from '../components/VendorCombobox';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { formatCurrency, formatDate, formatMonthYear, yearOf, monthOf, todayLocalDate } from '../lib/utils';
 import { rentIncomeForMonths } from '../lib/rent';
@@ -477,8 +478,13 @@ export function Expenses() {
         const description = formData.get('description') as string;
         const vendor = ((formData.get('vendor') as string) || '').trim() || undefined;
         // A vendor name that isn't on the roster yet joins it, so it's suggested
-        // next time. Fire-and-forget: it never blocks saving the expense.
-        if (vendor && !vendorRoster.some(v => v.name.toLowerCase() === vendor.toLowerCase())) {
+        // next time. Match on the business (display) name or the contact name so
+        // picking an existing vendor never re-adds it. Fire-and-forget: it never
+        // blocks saving the expense.
+        if (vendor && !vendorRoster.some(v =>
+          vendorDisplayName(v).toLowerCase() === vendor.toLowerCase() ||
+          v.name.toLowerCase() === vendor.toLowerCase()
+        )) {
           vendorsApi.addToRoster(vendor)
             .then(created => setVendorRoster(prev => prev.some(v => v.id === created.id) ? prev : [...prev, created]))
             .catch(() => {});
@@ -1211,28 +1217,17 @@ export function Expenses() {
 
                 <div className="space-y-2">
                   <label className="text-sm font-medium">Vendor</label>
-                  {/* Type-ahead: pick an existing vendor from the roster to keep
-                      spellings consistent, or type a new one. A new name is
-                      saved to the roster on submit (handleSubmit), so there's no
-                      separate "add" step. */}
-                  <input
-                    type="text"
-                    name="vendor"
-                    list="vendor-roster-list"
-                    autoComplete="off"
+                  {/* Searchable picker: type to filter the roster by business or
+                      contact name; choosing one fills the business name. A new
+                      name typed in is saved to the roster on submit, so there's
+                      no separate "add" step. */}
+                  <VendorCombobox
                     value={expenseVendor}
-                    onChange={(e) => setExpenseVendor(e.target.value)}
+                    onChange={setExpenseVendor}
+                    vendors={vendorRoster}
                     placeholder="Type to search or add a vendor"
-                    className="w-full px-3 py-2 border rounded-lg bg-surface focus:outline-none focus:ring-2 focus:ring-primary"
                   />
-                  <datalist id="vendor-roster-list">
-                    {vendorRoster.map(v => (
-                      <option key={v.id} value={v.name}>
-                        {v.companyName || ''}
-                      </option>
-                    ))}
-                  </datalist>
-                  <p className="text-[11px] text-muted">Pick an existing vendor to avoid duplicates, or type a new one and it's saved to your list.</p>
+                  <p className="text-[11px] text-muted">Pick an existing vendor to avoid duplicates, or type a new business name and it's saved to your list.</p>
                 </div>
                 <div className="space-y-2">
                   <label className="text-sm font-medium">Paid from (last 4 digits)</label>
