@@ -34,6 +34,23 @@ export interface CapitalDepreciationInput {
   recoveryYears?: number;       // 5, 7, 15, or 27.5
 }
 
+/**
+ * A sensible fallback MACRS recovery period for a capital expense that has no
+ * recovery period set, chosen by expense category. Appliances and similar
+ * personal property are 5-year; everything else defaults to the conservative
+ * 27.5-year residential-improvement life. This is ONLY a fallback so a capital
+ * item is never left undepreciated — the user should set the real period for an
+ * exact figure.
+ */
+export function defaultRecoveryYears(category: string): RecoveryPeriod {
+  switch (category) {
+    case 'appliance_replacement':
+      return 5;
+    default:
+      return 27.5;
+  }
+}
+
 const round2 = (n: number): number => Math.round(n * 100) / 100;
 
 /** The non-depreciable land portion: explicit if entered, else a default ratio. */

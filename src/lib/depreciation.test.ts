@@ -4,9 +4,35 @@ import {
   depreciableBasis,
   depreciationForYear,
   accumulatedDepreciation,
+  defaultRecoveryYears,
+  projectDepreciationForYear,
   RESIDENTIAL_RECOVERY_YEARS,
   DEFAULT_LAND_RATIO,
 } from './depreciation';
+
+describe('defaultRecoveryYears', () => {
+  it('uses the 5-year class for appliances', () => {
+    expect(defaultRecoveryYears('appliance_replacement')).toBe(5);
+  });
+
+  it('defaults other capital categories to the 27.5-year residential life', () => {
+    expect(defaultRecoveryYears('capital_improvements')).toBe(27.5);
+    expect(defaultRecoveryYears('property_improvements')).toBe(27.5);
+    expect(defaultRecoveryYears('repairs')).toBe(27.5);
+    expect(defaultRecoveryYears('anything_else')).toBe(27.5);
+  });
+
+  it('produces a depreciable amount for a standalone capital expense using its default period', () => {
+    // A $5,500 appliance placed in service mid-year depreciates over 5 years,
+    // half-year convention: first year = (5500 / 5) * 0.5 = 550.
+    const years = defaultRecoveryYears('appliance_replacement');
+    const firstYear = projectDepreciationForYear(
+      { totalCost: 5500, placedInServiceDate: '2026-06-15', recoveryYears: years },
+      2026,
+    );
+    expect(firstYear).toBe(550);
+  });
+});
 
 describe('landValueFor', () => {
   it('uses the explicit land value when set', () => {

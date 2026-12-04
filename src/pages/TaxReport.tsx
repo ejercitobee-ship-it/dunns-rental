@@ -25,6 +25,7 @@ import {
   projectDepreciationForYear,
   accumulatedProjectDepreciation,
   canDepreciateProject,
+  defaultRecoveryYears,
 } from '../lib/depreciation';
 import { buildScheduleE, buildScheduleETotals, type ScheduleEProperty } from '../lib/schedule-e';
 import JSZip from 'jszip';
@@ -123,6 +124,7 @@ function recoveryHint(category: string): string {
 }
 
 interface DepreciationRow {
+  id?: string;
   name: string;
   placedInService?: string;
   purchasePrice: number;
@@ -133,6 +135,8 @@ interface DepreciationRow {
   ready: boolean;
   recoveryYears?: number;
   isProject?: boolean;
+  /** A standalone capital expense (not a property or a capital project). */
+  isExpense?: boolean;
 }
 
 const round2 = (n: number): number => Math.round(n * 100) / 100;
@@ -417,11 +421,56 @@ export function TaxReport() {
           isProject: true,
         };
       });
-    const depreciationSchedule: DepreciationRow[] = [...propertyRows, ...projectRows];
+    // Standalone capital expenses — classified capital but NOT attached to a
+    // Capital Project — must still be depreciated, or the deduction is silently
+    // lost: it's correctly excluded from this year's deductions above, but then
+    // nothing spreads it over its useful life. Each is depreciated on its own,
+    // using its recovery period (defaulting by category when unset) and its
+    // expense date as the placed-in-service date. Expenses that ARE linked to a
+    // Capital Project are depreciated via that project, so they're excluded here.
+    const expenseDeprByProperty = new Map<string, number>();
+    const expenseDeprRows: DepreciationRow[] = [];
+    let capitalItemsNeedingReview = 0;
+    pExpenses.forEach(e => {
+      if (e.capitalProjectId) return;            // depreciated via its project
+      if (e.taxDeductible === false) return;
+      if (!(e.amount > 0)) return;
+      if (!isCapitalExpense(e, capitalThreshold)) return;
+      const recYears = e.recoveryYears ?? defaultRecoveryYears(e.category);
+      const input = { totalCost: e.amount, placedInServiceDate: e.date, recoveryYears: recYears };
+      const cy = projectDepreciationForYear(input, y);
+      if (e.propertyId) {
+        expenseDeprByProperty.set(e.propertyId, (expenseDeprByProperty.get(e.propertyId) || 0) + cy);
+      }
+      if (e.recoveryYears == null) capitalItemsNeedingReview += 1; // using a default
+      expenseDeprRows.push({
+        id: e.id,
+        name: e.description?.trim() || (TAX_CATEGORIES[mapToTaxCategory(e.category)]?.label ?? e.category),
+        placedInService: e.date,
+        purchasePrice: e.amount,
+        landValue: 0,
+        depreciableBasis: e.amount,
+        currentYear: cy,
+        accumulated: accumulatedProjectDepreciation(input, y),
+        ready: canDepreciateProject(input),
+        recoveryYears: recYears,
+        isExpense: true,
+      });
+    });
+
+    // Capital projects that can't depreciate yet because they're missing a
+    // recovery period or a placed-in-service date — surfaced so the deduction is
+    // not silently zero.
+    const projectsNeedingSetup = capitalProjects.filter(
+      cp => cp.totalCost > 0 && (!cp.recoveryYears || !cp.placedInServiceDate)
+    ).length;
+
+    const depreciationSchedule: DepreciationRow[] = [...propertyRows, ...projectRows, ...expenseDeprRows];
 
     const propertyDepr = properties.reduce((s, p) => s + (depreciationByProperty.get(p.id) || 0), 0);
     const projectDepr = projectRows.reduce((s, r) => s + r.currentYear, 0);
-    const depreciation = round2((propertyDepr + projectDepr) * periodFactor);
+    const standaloneDepr = expenseDeprRows.reduce((s, r) => s + r.currentYear, 0);
+    const depreciation = round2((propertyDepr + projectDepr + standaloneDepr) * periodFactor);
     if (depreciation > 0) {
       expensesByCategory['depreciation'] = (expensesByCategory['depreciation'] || 0) + depreciation;
       totalDeductibleExpenses += depreciation;
@@ -436,6 +485,11 @@ export function TaxReport() {
         const pd = projectDepreciationForYear({ totalCost: cp.totalCost, placedInServiceDate: cp.placedInServiceDate, recoveryYears: cp.recoveryYears }, y);
         projectDeprByProperty.set(cp.propertyId, (projectDeprByProperty.get(cp.propertyId) || 0) + pd);
       }
+    });
+    // Fold in the standalone capital-expense depreciation so per-property
+    // breakdowns and Schedule E include it alongside project depreciation.
+    expenseDeprByProperty.forEach((v, k) => {
+      projectDeprByProperty.set(k, (projectDeprByProperty.get(k) || 0) + v);
     });
 
     const leasePropertyId = new Map(leases.map(l => [l.id, l.propertyId]));
@@ -523,7 +577,7 @@ export function TaxReport() {
     const vacancyLoss = vacancyData.items.filter(item => monthSet.has(item.month)).reduce((s, item) => s + item.loss, 0);
     const grossPotentialRent = rentIncome + vacancyLoss;
 
-    return { totalIncome, rentIncome, lateFeeIncome, moveInFeeIncome, utilityReimbursement, hoaReimbursement, applicationFeeIncome, petFeeIncome, parkingFeeIncome, depositRetainedIncome, otherIncome, depositsReceived, totalDeductibleExpenses, operatingExpenses, capitalExpenses, capitalItems, depreciation, depreciationSchedule, mortgageInterestDeducted, mortgagePrincipalExcluded, mortgageNeedsSplit, netIncome, expensesByCategory, propertyBreakdown, breakdown, pExpenses, pIncome, pPaidRent, vendors1099, scheduleEPerProperty, scheduleETotals, vacancyLoss, grossPotentialRent };
+    return { totalIncome, rentIncome, lateFeeIncome, moveInFeeIncome, utilityReimbursement, hoaReimbursement, applicationFeeIncome, petFeeIncome, parkingFeeIncome, depositRetainedIncome, otherIncome, depositsReceived, totalDeductibleExpenses, operatingExpenses, capitalExpenses, capitalItems, capitalItemsNeedingReview, projectsNeedingSetup, depreciation, depreciationSchedule, mortgageInterestDeducted, mortgagePrincipalExcluded, mortgageNeedsSplit, netIncome, expensesByCategory, propertyBreakdown, breakdown, pExpenses, pIncome, pPaidRent, vendors1099, scheduleEPerProperty, scheduleETotals, vacancyLoss, grossPotentialRent };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [expenses, incomes, properties, units, rentPayments, leases, paymentAllocations, capitalProjects, capitalThreshold]);
 
@@ -775,7 +829,7 @@ export function TaxReport() {
     if (main.depreciationSchedule.length > 0) {
       const depHeader = 'Asset,Type,Recovery Period,Placed In Service,Cost Basis,Land Value,Depreciable Basis,This Year,Accumulated';
       const depRows = main.depreciationSchedule.map(d => [
-        csvEscape(d.name), d.isProject ? 'Project' : 'Property', d.recoveryYears ? `${d.recoveryYears} yr` : '',
+        csvEscape(d.name), d.isProject ? 'Project' : d.isExpense ? 'Capital expense' : 'Property', d.recoveryYears ? `${d.recoveryYears} yr` : '',
         d.placedInService || '', d.purchasePrice.toFixed(2), d.landValue.toFixed(2),
         d.depreciableBasis.toFixed(2), d.currentYear.toFixed(2), d.accumulated.toFixed(2),
       ].join(','));
@@ -1447,6 +1501,23 @@ export function TaxReport() {
             depreciate. This is a non-cash deduction that lowers your taxable income.
             {scope !== 'year' && ' The figures below are full-year amounts; the period totals above use the share for the selected months.'}
           </p>
+          {(main.capitalItemsNeedingReview > 0 || main.projectsNeedingSetup > 0) && (
+            <div className="mb-4 rounded-lg border border-warning/40 bg-warning-soft/50 px-4 py-3">
+              <p className="text-sm font-medium text-warning">Check these so no deduction is missed</p>
+              <ul className="mt-1 list-disc pl-5 text-[13px] text-muted space-y-0.5">
+                {main.projectsNeedingSetup > 0 && (
+                  <li>
+                    {main.projectsNeedingSetup} capital project{main.projectsNeedingSetup === 1 ? '' : 's'} {main.projectsNeedingSetup === 1 ? 'needs' : 'need'} a recovery period and a placed-in-service date before {main.projectsNeedingSetup === 1 ? 'it' : 'they'} can depreciate. Set them on the Capital Projects page.
+                  </li>
+                )}
+                {main.capitalItemsNeedingReview > 0 && (
+                  <li>
+                    {main.capitalItemsNeedingReview} standalone capital {main.capitalItemsNeedingReview === 1 ? 'expense is' : 'expenses are'} being depreciated with a default recovery period. Set the correct period on each expense for an exact figure.
+                  </li>
+                )}
+              </ul>
+            </div>
+          )}
           {main.depreciationSchedule.length === 0 ? (
             <p className="text-sm text-muted">
               Add a purchase price and purchase date to your properties (Properties page), or set a recovery period on capital projects, to calculate depreciation.
@@ -1468,16 +1539,17 @@ export function TaxReport() {
                 </thead>
                 <tbody>
                   {main.depreciationSchedule.map(d => (
-                    <tr key={d.name} className="border-b border-line last:border-0">
+                    <tr key={d.id || d.name} className="border-b border-line last:border-0">
                       <td className="py-2 px-3 text-xs font-semibold text-muted uppercase tracking-wider text-ink">
                         {d.name}
                         {d.isProject && <Badge variant="outline" className="ml-2 text-[10px]">Project</Badge>}
+                        {d.isExpense && <Badge variant="outline" className="ml-2 text-[10px]">Capital expense</Badge>}
                       </td>
                       <td className="py-2.5 px-4 text-muted">{d.recoveryYears ? `${d.recoveryYears} yr` : '—'}</td>
                       <td className="py-2.5 px-4">
                         {d.ready
                           ? (d.placedInService ? formatDate(d.placedInService) : '—')
-                          : <span className="text-warning">{d.isProject ? 'Set placed in service' : 'Add purchase date'}</span>}
+                          : <span className="text-warning">{d.isProject || d.isExpense ? 'Set placed in service' : 'Add purchase date'}</span>}
                       </td>
                       <td className="py-2.5 px-4 text-right tnum">{formatCurrency(d.purchasePrice)}</td>
                       <td className="py-2.5 px-4 text-right tnum text-muted">{d.landValue > 0 ? formatCurrency(d.landValue) : '—'}</td>
