@@ -24,10 +24,13 @@ import type { DashboardStats, Expense, Unit, CalendarEvent, DepositReturn } from
 import {
   BarChart,
   Bar,
+  LineChart,
+  Line,
   XAxis,
   YAxis,
   CartesianGrid,
   Tooltip,
+  Legend,
   ResponsiveContainer,
   PieChart,
   Pie,
@@ -144,6 +147,66 @@ export function Dashboard() {
       return { name: getMonthName(month), income: monthIncome, expenses: monthExpenses, net: monthIncome - monthExpenses };
     });
   }, [rentPayments, incomes, expenses]);
+
+  // Rent collection pace: cumulative rent collected by day of month, this month
+  // vs last month, keyed on the date the money was RECEIVED (not which month the
+  // rent is FOR). Lets Belle see each morning whether collection is running
+  // ahead of or behind last month at the same point in the month.
+  const collectionPace = useMemo(() => {
+    const now = new Date();
+    const curY = now.getFullYear();
+    const curM = now.getMonth(); // 0-based
+    const todayDay = now.getDate();
+    const prevM = curM === 0 ? 11 : curM - 1;
+    const prevY = curM === 0 ? curY - 1 : curY;
+    const daysInMonth = (y: number, m0: number) => new Date(y, m0 + 1, 0).getDate();
+    const curDays = daysInMonth(curY, curM);
+    const prevDays = daysInMonth(prevY, prevM);
+    const maxDays = Math.max(curDays, prevDays);
+
+    // Per-day totals received. Date strings are local calendar days (YYYY-MM-DD),
+    // so split them rather than new Date() to stay timezone-safe.
+    const curByDay = new Array(curDays + 1).fill(0);
+    const prevByDay = new Array(prevDays + 1).fill(0);
+    for (const p of rentPayments) {
+      if (p.status !== 'paid' || p.type === 'credit') continue;
+      const d = p.receivedDate || p.paidDate;
+      if (!d) continue;
+      const [yy, mm, dd] = d.split('-').map(Number);
+      if (!yy || !mm || !dd) continue;
+      const m0 = mm - 1;
+      if (yy === curY && m0 === curM && dd <= curDays) curByDay[dd] += p.amount;
+      else if (yy === prevY && m0 === prevM && dd <= prevDays) prevByDay[dd] += p.amount;
+    }
+
+    let curCum = 0;
+    let prevCum = 0;
+    let thisToDate = 0;
+    let lastSameDay = 0;
+    const rows: { day: number; thisMonth: number | null; lastMonth: number | null }[] = [];
+    for (let day = 1; day <= maxDays; day++) {
+      if (day <= curDays) curCum += curByDay[day];
+      if (day <= prevDays) prevCum += prevByDay[day];
+      if (day <= todayDay && day <= curDays) thisToDate = curCum;
+      if (day <= todayDay && day <= prevDays) lastSameDay = prevCum;
+      rows.push({
+        day,
+        // This month's line runs only up to today, so it reads as "so far".
+        thisMonth: day <= todayDay && day <= curDays ? curCum : null,
+        lastMonth: day <= prevDays ? prevCum : null,
+      });
+    }
+
+    return {
+      rows,
+      thisLabel: getMonthName(curM + 1),
+      lastLabel: getMonthName(prevM + 1),
+      thisToDate,
+      lastSameDay,
+      lastTotal: prevCum,
+      hasData: thisToDate > 0 || prevCum > 0,
+    };
+  }, [rentPayments]);
 
   const { expenseByCategory, filteredDashExpenses } = useMemo(() => {
     const now = new Date();
@@ -511,6 +574,78 @@ export function Dashboard() {
           ZONE 2: TRENDS
           ================================================================ */}
       <h2 className="section-heading mt-2">Trends</h2>
+
+      {/* Rent collection pace: this month vs last month, cumulative by day */}
+      <Card className="group cursor-pointer hover:border-line-strong hover:shadow-[0_4px_16px_rgba(27,26,23,0.08)] transition-all" onClick={() => navigate('/rents')}>
+        <CardHeader>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <CardTitle className="flex items-center gap-2.5">
+              <span className="w-10 h-10 rounded-xl bg-primary-soft text-primary grid place-items-center [&_svg]:h-[20px] [&_svg]:w-[20px] shadow-[inset_0_1px_0_rgba(255,255,255,0.5)]"><Activity /></span>
+              Rent collection pace
+              <ArrowRight className="h-4 w-4 text-faint opacity-0 group-hover:opacity-100 transition-opacity" />
+            </CardTitle>
+            {collectionPace.hasData && (() => {
+              const delta = collectionPace.thisToDate - collectionPace.lastSameDay;
+              const ahead = delta >= 0;
+              return (
+                <div className="text-right">
+                  <div className="text-lg font-semibold text-ink tnum">{formatCurrency(collectionPace.thisToDate)}</div>
+                  <div className={`text-xs font-medium ${ahead ? 'text-positive' : 'text-danger'}`}>
+                    {ahead ? '▲' : '▼'} {formatCurrency(Math.abs(delta))} {ahead ? 'ahead of' : 'behind'} {collectionPace.lastLabel} by this day
+                  </div>
+                </div>
+              );
+            })()}
+          </div>
+        </CardHeader>
+        <CardContent>
+          {!collectionPace.hasData ? (
+            <p className="text-center text-sm text-muted py-12">No rent collected yet this month or last. The pace line will fill in as payments come in.</p>
+          ) : (
+            <>
+              <div className="flex gap-4 mb-2 text-[11px] text-muted">
+                <span className="flex items-center gap-1.5"><span className="w-3 h-0.5 rounded-sm" style={{ background: INCOME_COLOR }} />{collectionPace.thisLabel} (this month)</span>
+                <span className="flex items-center gap-1.5"><span className="w-3 h-0.5 rounded-sm" style={{ background: '#b0a99f' }} />{collectionPace.lastLabel} (last month)</span>
+              </div>
+              <ResponsiveContainer width="100%" height={260}>
+                <LineChart data={collectionPace.rows} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
+                  <CartesianGrid {...CHART_GRID} />
+                  <XAxis dataKey="day" {...CHART_AXIS} tickFormatter={(v) => String(v)} interval="preserveStartEnd" minTickGap={16} />
+                  <YAxis tickFormatter={(value) => `$${Number(value) / 1000}k`} {...CHART_AXIS} />
+                  <Tooltip
+                    formatter={(value) => formatCurrency(Number(value))}
+                    labelFormatter={(label) => `Day ${label}`}
+                    cursor={{ stroke: 'rgba(27,26,23,0.12)' }}
+                    contentStyle={CHART_TOOLTIP}
+                  />
+                  <Legend />
+                  <Line
+                    type="monotone"
+                    dataKey="lastMonth"
+                    name={`${collectionPace.lastLabel} (last month)`}
+                    stroke="#b0a99f"
+                    strokeWidth={2}
+                    strokeDasharray="4 4"
+                    dot={false}
+                    connectNulls
+                  />
+                  <Line
+                    type="monotone"
+                    dataKey="thisMonth"
+                    name={`${collectionPace.thisLabel} (this month)`}
+                    stroke={INCOME_COLOR}
+                    strokeWidth={2.5}
+                    dot={false}
+                    activeDot={{ r: 4 }}
+                    connectNulls={false}
+                  />
+                </LineChart>
+              </ResponsiveContainer>
+            </>
+          )}
+        </CardContent>
+      </Card>
+
       <div className="grid gap-4 md:grid-cols-[5fr_3fr]">
         {/* Income vs Expenses bar chart */}
         <Card className="group cursor-pointer hover:border-line-strong hover:shadow-[0_4px_16px_rgba(27,26,23,0.08)] transition-all" onClick={() => navigate('/finances')}>
