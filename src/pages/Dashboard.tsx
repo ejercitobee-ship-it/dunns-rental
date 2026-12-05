@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import {
   DollarSign, CreditCard, TrendingUp,
   Activity, Building2, BarChart3, Users, AlertTriangle,
-  Clock, CalendarCheck, Home, ChevronRight, ChevronDown,
+  Clock, CalendarCheck, Home, ChevronLeft, ChevronRight, ChevronDown,
   CalendarDays, ArrowRight, PieChart as PieChartIcon, Check,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card';
@@ -30,7 +30,6 @@ import {
   YAxis,
   CartesianGrid,
   Tooltip,
-  Legend,
   ResponsiveContainer,
   PieChart,
   Pie,
@@ -56,6 +55,8 @@ export function Dashboard() {
   const greeting = greetingHour < 12 ? 'Good morning' : greetingHour < 18 ? 'Good afternoon' : 'Good evening';
   const pastDueMonths = usePastDueMonths();
   const [expenseView, setExpenseView] = useState<'monthly' | 'annual'>('monthly');
+  // Which month the collection-pace chart shows: 0 = this month, 1 = last month, …
+  const [paceMonthsBack, setPaceMonthsBack] = useState(0);
   const [drillTitle, setDrillTitle] = useState('');
   const [drillExpenses, setDrillExpenses] = useState<Expense[]>([]);
   const [drillOpen, setDrillOpen] = useState(false);
@@ -148,21 +149,30 @@ export function Dashboard() {
     });
   }, [rentPayments, incomes, expenses]);
 
-  // Rent collection pace: cumulative rent collected by day of month, this month
-  // vs last month, keyed on the date the money was RECEIVED (not which month the
-  // rent is FOR). Lets Belle see each morning whether collection is running
-  // ahead of or behind last month at the same point in the month.
+  // Rent collection pace: cumulative rent collected by day of month for a chosen
+  // month vs the month before it, keyed on the date the money was RECEIVED (not
+  // which month the rent is FOR). paceMonthsBack picks the primary month (0 =
+  // this month). For the live current month the primary line stops at today
+  // ("so far"); for a past month it runs the full month.
   const collectionPace = useMemo(() => {
     const now = new Date();
-    const curY = now.getFullYear();
-    const curM = now.getMonth(); // 0-based
-    const todayDay = now.getDate();
-    const prevM = curM === 0 ? 11 : curM - 1;
-    const prevY = curM === 0 ? curY - 1 : curY;
+    const realY = now.getFullYear();
+    const realM = now.getMonth();
+    // Primary (selected) month, and the comparison month right before it.
+    const anchor = new Date(realY, realM - paceMonthsBack, 1);
+    const curY = anchor.getFullYear();
+    const curM = anchor.getMonth(); // 0-based
+    const prev = new Date(curY, curM - 1, 1);
+    const prevY = prev.getFullYear();
+    const prevM = prev.getMonth();
     const daysInMonth = (y: number, m0: number) => new Date(y, m0 + 1, 0).getDate();
     const curDays = daysInMonth(curY, curM);
     const prevDays = daysInMonth(prevY, prevM);
     const maxDays = Math.max(curDays, prevDays);
+
+    // Only cap at "today" when the selected month is the live current month.
+    const isCurrentMonth = paceMonthsBack === 0;
+    const cap = isCurrentMonth ? now.getDate() : curDays;
 
     // Per-day totals received. Date strings are local calendar days (YYYY-MM-DD),
     // so split them rather than new Date() to stay timezone-safe.
@@ -187,26 +197,31 @@ export function Dashboard() {
     for (let day = 1; day <= maxDays; day++) {
       if (day <= curDays) curCum += curByDay[day];
       if (day <= prevDays) prevCum += prevByDay[day];
-      if (day <= todayDay && day <= curDays) thisToDate = curCum;
-      if (day <= todayDay && day <= prevDays) lastSameDay = prevCum;
+      if (day <= cap && day <= curDays) thisToDate = curCum;
+      if (day <= cap && day <= prevDays) lastSameDay = prevCum;
       rows.push({
         day,
-        // This month's line runs only up to today, so it reads as "so far".
-        thisMonth: day <= todayDay && day <= curDays ? curCum : null,
+        // Primary line runs only up to the cap (today for the live month).
+        thisMonth: day <= cap && day <= curDays ? curCum : null,
         lastMonth: day <= prevDays ? prevCum : null,
       });
     }
 
+    // Label with the year only when it isn't the current calendar year.
+    const label = (y: number, m0: number) => getMonthName(m0 + 1) + (y !== realY ? ` ${y}` : '');
+
     return {
       rows,
-      thisLabel: getMonthName(curM + 1),
-      lastLabel: getMonthName(prevM + 1),
+      isCurrentMonth,
+      monthsBack: paceMonthsBack,
+      thisLabel: label(curY, curM),
+      lastLabel: label(prevY, prevM),
       thisToDate,
       lastSameDay,
       lastTotal: prevCum,
       hasData: thisToDate > 0 || prevCum > 0,
     };
-  }, [rentPayments]);
+  }, [rentPayments, paceMonthsBack]);
 
   const { expenseByCategory, filteredDashExpenses } = useMemo(() => {
     const now = new Date();
@@ -575,7 +590,7 @@ export function Dashboard() {
           ================================================================ */}
       <h2 className="section-heading mt-2">Trends</h2>
 
-      {/* Rent collection pace: this month vs last month, cumulative by day */}
+      {/* Rent collection pace: selected month vs the month before it, cumulative by day; month stepper in the header */}
       <Card className="group cursor-pointer hover:border-line-strong hover:shadow-[0_4px_16px_rgba(27,26,23,0.08)] transition-all" onClick={() => navigate('/rents')}>
         <CardHeader>
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -591,21 +606,47 @@ export function Dashboard() {
                 <div className="text-right">
                   <div className="text-lg font-semibold text-ink tnum">{formatCurrency(collectionPace.thisToDate)}</div>
                   <div className={`text-xs font-medium ${ahead ? 'text-positive' : 'text-danger'}`}>
-                    {ahead ? '▲' : '▼'} {formatCurrency(Math.abs(delta))} {ahead ? 'ahead of' : 'behind'} {collectionPace.lastLabel} by this day
+                    {ahead ? '▲' : '▼'} {formatCurrency(Math.abs(delta))} {ahead ? 'ahead of' : 'behind'} {collectionPace.lastLabel}{collectionPace.isCurrentMonth ? ' by this day' : ''}
                   </div>
                 </div>
               );
             })()}
           </div>
+          {/* Month stepper: walk back to compare any month with the one before it */}
+          <div className="flex items-center gap-1.5 mt-3" onClick={e => e.stopPropagation()}>
+            <button
+              type="button"
+              onClick={() => setPaceMonthsBack(b => b + 1)}
+              className="p-1.5 rounded-lg text-muted hover:text-ink hover:bg-canvas transition-colors"
+              title="Earlier month"
+              aria-label="Earlier month"
+            ><ChevronLeft className="h-4 w-4" /></button>
+            <span className="text-sm font-medium text-ink min-w-[120px] text-center tabular-nums">{collectionPace.thisLabel}</span>
+            <button
+              type="button"
+              onClick={() => setPaceMonthsBack(b => Math.max(0, b - 1))}
+              disabled={collectionPace.monthsBack === 0}
+              className="p-1.5 rounded-lg text-muted hover:text-ink hover:bg-canvas transition-colors disabled:opacity-30 disabled:hover:bg-transparent disabled:cursor-not-allowed"
+              title="Later month"
+              aria-label="Later month"
+            ><ChevronRight className="h-4 w-4" /></button>
+            {collectionPace.monthsBack > 0 && (
+              <button
+                type="button"
+                onClick={() => setPaceMonthsBack(0)}
+                className="ml-1 text-xs text-primary font-medium hover:underline"
+              >This month</button>
+            )}
+          </div>
         </CardHeader>
         <CardContent>
           {!collectionPace.hasData ? (
-            <p className="text-center text-sm text-muted py-12">No rent collected yet this month or last. The pace line will fill in as payments come in.</p>
+            <p className="text-center text-sm text-muted py-12">No rent collected in {collectionPace.thisLabel} or {collectionPace.lastLabel}. Step to another month, or the line fills in as payments come in.</p>
           ) : (
             <>
               <div className="flex gap-4 mb-2 text-[11px] text-muted">
-                <span className="flex items-center gap-1.5"><span className="w-3 h-0.5 rounded-sm" style={{ background: INCOME_COLOR }} />{collectionPace.thisLabel} (this month)</span>
-                <span className="flex items-center gap-1.5"><span className="w-3 h-0.5 rounded-sm" style={{ background: '#b0a99f' }} />{collectionPace.lastLabel} (last month)</span>
+                <span className="flex items-center gap-1.5"><span className="w-3 h-0.5 rounded-sm" style={{ background: INCOME_COLOR }} />{collectionPace.thisLabel}</span>
+                <span className="flex items-center gap-1.5"><span className="w-3 border-t-2 border-dashed" style={{ borderColor: '#b0a99f' }} />{collectionPace.lastLabel}</span>
               </div>
               <ResponsiveContainer width="100%" height={260}>
                 <LineChart data={collectionPace.rows} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
@@ -618,11 +659,10 @@ export function Dashboard() {
                     cursor={{ stroke: 'rgba(27,26,23,0.12)' }}
                     contentStyle={CHART_TOOLTIP}
                   />
-                  <Legend />
                   <Line
                     type="monotone"
                     dataKey="lastMonth"
-                    name={`${collectionPace.lastLabel} (last month)`}
+                    name={collectionPace.lastLabel}
                     stroke="#b0a99f"
                     strokeWidth={2}
                     strokeDasharray="4 4"
@@ -632,7 +672,7 @@ export function Dashboard() {
                   <Line
                     type="monotone"
                     dataKey="thisMonth"
-                    name={`${collectionPace.thisLabel} (this month)`}
+                    name={collectionPace.thisLabel}
                     stroke={INCOME_COLOR}
                     strokeWidth={2.5}
                     dot={false}
