@@ -127,6 +127,9 @@ export function Rents() {
   const [lfBusy, setLfBusy] = useState(false);
   const [lfWaiveId, setLfWaiveId] = useState<string | null>(null);
   const [lfWaiveReason, setLfWaiveReason] = useState('');
+  // Late Fees tab defaults to showing only the fees still owed, so "who hasn't
+  // paid" is the first thing you see. Switch to "all" for the full history.
+  const [lfStatusFilter, setLfStatusFilter] = useState<'outstanding' | 'all'>('outstanding');
 
   const handleAssessLateFee = async () => {
     if (lfBusy) return;
@@ -1793,6 +1796,13 @@ ${companyPhone}`;
           return { ...lf, lease, property: prop, unit, occupants };
         });
 
+        // Rows shown in the history table. Default view is just the fees still
+        // owed (outstanding or partially paid) so "who hasn't paid" is obvious;
+        // "All" shows the full history including paid and waived.
+        const displayedFees = lfStatusFilter === 'outstanding'
+          ? enrichedFees.filter(f => f.status === 'outstanding' || f.status === 'partial')
+          : enrichedFees;
+
         // Summary stats
         const outstanding = activeFees.filter(f => f.status === 'outstanding');
         const totalOutstanding = outstanding.reduce((s, f) => s + f.amount, 0);
@@ -1862,12 +1872,27 @@ ${companyPhone}`;
 
             {/* Late Fees List */}
             <Card>
-              <CardHeader>
-                <CardTitle>Late Fee History</CardTitle>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0">
+                <CardTitle>{lfStatusFilter === 'outstanding' ? 'Unpaid Late Fees' : 'Late Fee History'}</CardTitle>
+                <div className="inline-flex rounded-lg border border-line p-0.5 text-xs">
+                  {([['outstanding', 'Unpaid'], ['all', 'All']] as const).map(([key, label]) => (
+                    <button
+                      key={key}
+                      onClick={() => setLfStatusFilter(key)}
+                      className={`px-3 py-1 rounded-md font-medium transition-colors ${lfStatusFilter === key ? 'bg-primary text-white' : 'text-muted hover:text-ink'}`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
               </CardHeader>
               <CardContent>
-                {enrichedFees.length === 0 ? (
-                  <p className="text-sm text-muted py-8 text-center">No late fees have been assessed.</p>
+                {displayedFees.length === 0 ? (
+                  <p className="text-sm text-muted py-8 text-center">
+                    {lfStatusFilter === 'outstanding'
+                      ? 'No unpaid late fees. Everyone is settled up.'
+                      : 'No late fees have been assessed.'}
+                  </p>
                 ) : (
                   <div className="overflow-x-auto">
                     <table className="w-full text-sm">
@@ -1883,7 +1908,7 @@ ${companyPhone}`;
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-line">
-                        {enrichedFees.map(lf => {
+                        {displayedFees.map(lf => {
                           const statusColor = lf.status === 'outstanding' ? 'warning'
                             : lf.status === 'paid' ? 'success'
                             : lf.status === 'partial' ? 'default'
