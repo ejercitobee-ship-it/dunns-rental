@@ -150,10 +150,11 @@ export function Dashboard() {
   }, [rentPayments, incomes, expenses]);
 
   // Rent collection pace: cumulative rent collected by day of month for a chosen
-  // month vs the month before it, keyed on the date the money was RECEIVED (not
-  // which month the rent is FOR). paceMonthsBack picks the primary month (0 =
-  // this month). For the live current month the primary line stops at today
-  // ("so far"); for a past month it runs the full month.
+  // month vs the month before it. Rent counts toward the month it is FOR (so the
+  // line's end matches the dashboard's Collected figure) and is plotted on the
+  // day the money was received, so the curve still shows how fast it came in.
+  // paceMonthsBack picks the primary month (0 = this month). For the live current
+  // month the primary line stops at today ("so far"); a past month runs in full.
   const collectionPace = useMemo(() => {
     const now = new Date();
     const realY = now.getFullYear();
@@ -174,19 +175,33 @@ export function Dashboard() {
     const isCurrentMonth = paceMonthsBack === 0;
     const cap = isCurrentMonth ? now.getDate() : curDays;
 
-    // Per-day totals received. Date strings are local calendar days (YYYY-MM-DD),
-    // so split them rather than new Date() to stay timezone-safe.
+    // A payment counts toward the accounting month the rent is FOR (p.month /
+    // p.year), matching the dashboard's Collected figure, and is placed on the
+    // day the money arrived so the line still reads as pace:
+    //   received before that month -> day 1 (already in hand at the start)
+    //   received during that month -> the received day
+    //   received after that month  -> the last day (a late catch-up still lands
+    //                                 the month on its full total)
+    // Date strings are local calendar days (YYYY-MM-DD); split rather than
+    // new Date() to stay timezone-safe.
     const curByDay = new Array(curDays + 1).fill(0);
     const prevByDay = new Array(prevDays + 1).fill(0);
+    const effDay = (p: (typeof rentPayments)[number], y: number, m0: number, dim: number): number | null => {
+      if (p.year !== y || p.month - 1 !== m0) return null;
+      const d = p.receivedDate || p.paidDate;
+      if (!d) return 1;
+      const [ry, rm, rd] = d.split('-').map(Number);
+      if (!ry || !rm || !rd) return 1;
+      if (ry < y || (ry === y && rm < m0 + 1)) return 1;        // received early
+      if (ry > y || (ry === y && rm > m0 + 1)) return dim;       // received late
+      return Math.min(rd, dim);                                  // received in-month
+    };
     for (const p of rentPayments) {
       if (p.status !== 'paid' || p.type === 'credit') continue;
-      const d = p.receivedDate || p.paidDate;
-      if (!d) continue;
-      const [yy, mm, dd] = d.split('-').map(Number);
-      if (!yy || !mm || !dd) continue;
-      const m0 = mm - 1;
-      if (yy === curY && m0 === curM && dd <= curDays) curByDay[dd] += p.amount;
-      else if (yy === prevY && m0 === prevM && dd <= prevDays) prevByDay[dd] += p.amount;
+      const dc = effDay(p, curY, curM, curDays);
+      if (dc !== null) { curByDay[dc] += p.amount; continue; }
+      const dp = effDay(p, prevY, prevM, prevDays);
+      if (dp !== null) prevByDay[dp] += p.amount;
     }
 
     let curCum = 0;
