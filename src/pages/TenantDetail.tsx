@@ -368,6 +368,18 @@ export function TenantDetail() {
     return { month: next.month, year: next.year, amount: next.amount, dueDateLabel };
   }, [lease, owed, rentPayments, allTenantLeases, paymentAllocations]);
 
+  // Outstanding late fees for this tenancy (assessed, not yet paid or waived).
+  // Surfaced in the status banner so "Paid up" can't hide a fee still owed.
+  // No per-fee remaining-balance is stored, so a partial fee counts at its full
+  // amount — rare, and it errs toward showing the office more, not less.
+  const lateFeeOwed = useMemo(() => {
+    if (!lease) return { total: 0, count: 0 };
+    const open = lateFees.filter(lf => lf.leaseId === lease.id
+      && (lf.status === 'outstanding' || lf.status === 'partial'));
+    const total = Math.round(open.reduce((s, f) => s + f.amount, 0) * 100) / 100;
+    return { total, count: open.length };
+  }, [lease, lateFees]);
+
   // Rent management on the profile: build a recordable LeaseMonthRow per owed
   // month so the office can record (or catch up) rent here, with the same flow
   // as the Rent Management page, instead of hopping to it.
@@ -1393,6 +1405,11 @@ export function TenantDetail() {
                 </span>
               ))}
             </div>
+            {lateFeeOwed.total > 0 && (
+              <p className="text-sm font-medium text-danger mt-2">
+                Plus {formatCurrency(lateFeeOwed.total)} in late fees outstanding.
+              </p>
+            )}
             <div className="flex items-center gap-3 mt-3">
               <p className="text-sm text-muted">The full record is in Payment History below.</p>
               {tenant?.email && lease && (
@@ -1412,13 +1429,32 @@ export function TenantDetail() {
       )}
 
       {owed.months.length === 0 && nextDue && (
-        <div className="rounded-xl border border-primary/20 bg-[#f2f5f2] p-4 flex items-start gap-3">
-          <CheckCircle className="h-5 w-5 text-primary flex-shrink-0 mt-0.5" />
+        <div className={`rounded-xl border p-4 flex items-start gap-3 ${lateFeeOwed.total > 0 ? 'border-warning/30 bg-warning-soft' : 'border-primary/20 bg-[#f2f5f2]'}`}>
+          {lateFeeOwed.total > 0
+            ? <AlertCircle className="h-5 w-5 text-warning flex-shrink-0 mt-0.5" />
+            : <CheckCircle className="h-5 w-5 text-primary flex-shrink-0 mt-0.5" />}
           <div>
-            <p className="font-semibold text-ink">Paid up</p>
+            <p className="font-semibold text-ink">{lateFeeOwed.total > 0 ? 'Paid up on rent' : 'Paid up'}</p>
             <p className="text-sm text-muted mt-1">
               {formatCurrency(nextDue.amount)} due {nextDue.dueDateLabel} for {formatMonthYear(nextDue.month, nextDue.year)}
             </p>
+            {lateFeeOwed.total > 0 && (
+              <p className="text-sm font-medium text-warning mt-1">
+                {formatCurrency(lateFeeOwed.total)} late fee{lateFeeOwed.count === 1 ? '' : 's'} outstanding
+              </p>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* No rent owed and no upcoming rent to anchor the banner, but a late fee
+          is still outstanding — surface it on its own so it is never hidden. */}
+      {owed.months.length === 0 && !nextDue && lateFeeOwed.total > 0 && (
+        <div className="rounded-xl border border-warning/30 bg-warning-soft p-4 flex items-start gap-3">
+          <AlertCircle className="h-5 w-5 text-warning flex-shrink-0 mt-0.5" />
+          <div>
+            <p className="font-semibold text-ink">{formatCurrency(lateFeeOwed.total)} late fee{lateFeeOwed.count === 1 ? '' : 's'} outstanding</p>
+            <p className="text-sm text-muted mt-1">Rent is settled. The late fee detail is below.</p>
           </div>
         </div>
       )}
