@@ -12,7 +12,19 @@ interface NoteRow {
   author_name: string | null;
 }
 
-function serialize(r: NoteRow) {
+interface AttachmentRow {
+  id: string;
+  note_id: string;
+  name: string;
+  drive_file_id: string;
+  content_type: string | null;
+  size: number;
+  uploaded_by: string | null;
+  uploaded_by_name: string | null;
+  uploaded_at: number;
+}
+
+function serialize(r: NoteRow, attachments: AttachmentRow[] = []) {
   return {
     id: r.id,
     tenantId: r.tenant_id,
@@ -21,6 +33,16 @@ function serialize(r: NoteRow) {
     createdAt: r.created_at,
     updatedAt: r.updated_at,
     authorName: r.author_name,
+    attachments: attachments.map(a => ({
+      id: a.id,
+      name: a.name,
+      driveFileId: a.drive_file_id,
+      contentType: a.content_type,
+      size: a.size,
+      uploadedBy: a.uploaded_by,
+      uploadedByName: a.uploaded_by_name,
+      uploadedAt: a.uploaded_at,
+    })),
   };
 }
 
@@ -40,7 +62,24 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         ORDER BY n.created_at DESC`
     ).bind(tenantId).all<NoteRow>();
 
-    return jsonOk(results?.map(serialize) || []);
+    // Fetch attachments for all returned notes in one query, then group by note.
+    let attachments: AttachmentRow[] = [];
+    if (results?.length) {
+      const noteIds = results.map(n => n.id);
+      const placeholders = noteIds.map(() => '?').join(', ');
+      const { results: attRows } = await env.DB.prepare(
+        `SELECT * FROM tenant_note_attachments WHERE note_id IN (${placeholders}) ORDER BY uploaded_at`
+      ).bind(...noteIds).all<AttachmentRow>();
+      attachments = attRows || [];
+    }
+    const byNote = new Map<string, AttachmentRow[]>();
+    for (const a of attachments) {
+      const list = byNote.get(a.note_id) || [];
+      list.push(a);
+      byNote.set(a.note_id, list);
+    }
+
+    return jsonOk(results?.map(n => serialize(n, byNote.get(n.id) || [])) || []);
   } catch {
     return serverError();
   }
@@ -89,6 +128,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       createdAt: now,
       updatedAt: null,
       authorName: auth.name || null,
+      attachments: [],
     }, 201);
   } catch {
     return serverError();
@@ -163,6 +203,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
     ).bind(tenantId).first<{ first_name: string; last_name: string }>();
 
     await env.DB.batch([
+      env.DB.prepare(`DELETE FROM tenant_note_attachments WHERE note_id = ?`).bind(noteId),
       env.DB.prepare(`DELETE FROM tenant_notes WHERE id = ?`).bind(noteId),
       logActivityStmt(env.DB, auth, {
         module: 'tenants',
