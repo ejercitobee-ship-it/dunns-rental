@@ -415,12 +415,24 @@ export function TenantDetail() {
     [lease, lateFees]
   );
 
-  const handleWaiveLateFee = async (feeId: string) => {
+  // Waiving opens a dialog so a reason can be recorded for the audit trail,
+  // matching the Rent Management page (the backend already stores waive_reason).
+  const [lfWaiveId, setLfWaiveId] = useState<string | null>(null);
+  const [lfWaiveReason, setLfWaiveReason] = useState('');
+  const [lfWaiveBusy, setLfWaiveBusy] = useState(false);
+
+  const handleWaiveLateFee = async () => {
+    if (!lfWaiveId || lfWaiveBusy) return;
+    setLfWaiveBusy(true);
     try {
-      await waiveLateFee(feeId);
+      await waiveLateFee(lfWaiveId, lfWaiveReason.trim() || undefined);
       showToast('Late fee waived.', 'success');
+      setLfWaiveId(null);
+      setLfWaiveReason('');
     } catch (err) {
       showToast((err as Error).message || 'Could not waive the late fee.', 'error');
+    } finally {
+      setLfWaiveBusy(false);
     }
   };
 
@@ -2601,7 +2613,7 @@ export function TenantDetail() {
                         {(fee.status === 'outstanding' || fee.status === 'partial') && hasPermission('rents_edit') && (
                           <button
                             type="button"
-                            onClick={() => handleWaiveLateFee(fee.id)}
+                            onClick={() => { setLfWaiveId(fee.id); setLfWaiveReason(''); }}
                             className="text-xs font-medium text-muted hover:text-ink"
                           >
                             Waive
@@ -2618,6 +2630,29 @@ export function TenantDetail() {
       )}
 
       <RecordPaymentModal row={recordRow} onClose={() => setRecordRow(null)} />
+
+      {/* Waive Late Fee: capture a reason for the audit trail. */}
+      <Modal isOpen={!!lfWaiveId} onClose={() => !lfWaiveBusy && setLfWaiveId(null)} title="Waive Late Fee">
+        <div className="space-y-4">
+          <p className="text-sm text-muted">
+            This waives the late fee, the tenant will no longer owe it. A record of the waiver, with your reason, is kept for your audit trail.
+          </p>
+          <div>
+            <label className="text-sm font-medium text-ink">Reason (optional)</label>
+            <textarea
+              className="w-full mt-1 px-3 py-2 border border-line rounded-lg text-sm bg-surface"
+              rows={2}
+              value={lfWaiveReason}
+              onChange={e => setLfWaiveReason(e.target.value)}
+              placeholder="e.g. First-time courtesy, payment was only 1 day late"
+            />
+          </div>
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" onClick={() => setLfWaiveId(null)} disabled={lfWaiveBusy}>Cancel</Button>
+            <Button variant="destructive" onClick={handleWaiveLateFee} disabled={lfWaiveBusy}>{lfWaiveBusy ? 'Waiving...' : 'Waive Late Fee'}</Button>
+          </div>
+        </div>
+      </Modal>
 
       {/* Payment history */}
       <Card>
