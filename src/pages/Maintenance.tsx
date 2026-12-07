@@ -16,7 +16,7 @@ import { useToast } from '../context/ToastContext';
 import { MAINTENANCE_TRADES, type Handyman } from '../types';
 import type { MaintenanceRequest, MaintenancePriority, MaintenanceStatus, MaintenanceStatusLog } from '../types';
 import { STATUS_BADGE, STATUS_LABEL, approvalBadge, tradeLabel } from '../lib/maintenance';
-import { handymenApi, maintenanceApi, vendorSubmissionsApi, type VendorSubmission } from '../lib/api';
+import { handymenApi, maintenanceApi, expensesApi, vendorSubmissionsApi, type VendorSubmission } from '../lib/api';
 
 /** Which active handymen may take a job in this category (general sees all). */
 function eligibleHandymen(handymen: Handyman[], category?: string): Handyman[] {
@@ -66,6 +66,10 @@ export function Maintenance() {
   const [handymen, setHandymen] = useState<Handyman[]>([]);
   const [payTarget, setPayTarget] = useState<MaintenanceRequest | null>(null);
   const [payCost, setPayCost] = useState('');
+  // Optional invoice image/PDF attached when marking a job paid. It uploads to
+  // the same expense the pay step creates (id maint-<requestId>), which stores
+  // it in the property's Drive folder and syncs it onto the work order.
+  const [payInvoiceFile, setPayInvoiceFile] = useState<File | null>(null);
   const [resolveTarget, setResolveTarget] = useState<MaintenanceRequest | null>(null);
   const [resolveReason, setResolveReason] = useState('');
   const [approveTarget, setApproveTarget] = useState<MaintenanceRequest | null>(null);
@@ -154,6 +158,7 @@ export function Maintenance() {
   const openPay = (m: MaintenanceRequest) => {
     setPayTarget(m);
     setPayCost(m.cost ? String(m.cost) : '');
+    setPayInvoiceFile(null);
   };
 
   const confirmPay = async () => {
@@ -167,9 +172,25 @@ export function Maintenance() {
     try {
       const updated = await maintenanceApi.pay(payTarget.id, cost);
       dispatch({ type: 'UPDATE_MAINTENANCE', payload: updated });
+
+      // Attach the invoice if one was chosen. The pay step just created the
+      // expense "maint-<requestId>"; uploading the receipt to it stores the
+      // file in Drive and syncs it back onto the work order. The payment is
+      // already recorded, so a failed upload is a soft warning, not a failure.
+      if (payInvoiceFile) {
+        try {
+          await expensesApi.uploadReceipt(`maint-${payTarget.id}`, payInvoiceFile);
+          showToast('Recorded as paid with the invoice attached. It now counts in Finances.', 'success');
+        } catch (upErr) {
+          showToast(`Payment recorded, but the invoice did not upload: ${(upErr as Error).message || 'try again from the work order'}`, 'error');
+        }
+      } else {
+        showToast('Recorded as paid. It now counts in Finances.', 'success');
+      }
+
       await refreshData();
-      showToast('Recorded as paid. It now counts in Finances.', 'success');
       setPayTarget(null);
+      setPayInvoiceFile(null);
     } catch (err) {
       showToast((err as Error).message || 'Could not record payment', 'error');
     } finally {
@@ -744,8 +765,22 @@ export function Maintenance() {
             onChange={(e) => setPayCost(e.target.value)}
             placeholder="0.00"
           />
+          <div className="space-y-1">
+            <label className="text-sm font-medium">Invoice image (optional)</label>
+            <input
+              type="file"
+              accept="image/*,.pdf"
+              onChange={(e) => setPayInvoiceFile(e.target.files?.[0] ?? null)}
+              className="block w-full text-sm text-muted file:mr-3 file:rounded-lg file:border file:border-line file:bg-surface file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-ink hover:file:border-primary/50"
+            />
+            <p className="text-xs text-muted">
+              {payInvoiceFile
+                ? `Selected: ${payInvoiceFile.name}`
+                : 'Attach the invoice or receipt. It is stored in the property\'s Drive folder and shown on the work order.'}
+            </p>
+          </div>
           <div className="flex justify-end gap-2">
-            <Button variant="secondary" onClick={() => setPayTarget(null)}>Cancel</Button>
+            <Button variant="secondary" onClick={() => { setPayTarget(null); setPayInvoiceFile(null); }}>Cancel</Button>
             <Button onClick={confirmPay} disabled={busyId === payTarget?.id}>Mark paid</Button>
           </div>
         </div>
