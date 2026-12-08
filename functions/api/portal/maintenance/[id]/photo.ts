@@ -33,7 +33,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const valid = validatePhotoFile(file);
     if (!valid.ok) return jsonError(valid.error, 400);
 
-    const newId = await saveMaintenancePhoto(env, file as File, row.photo_drive_id ?? undefined);
+    const newId = await saveMaintenancePhoto(env, id, 'request', file as File, row.photo_drive_id ?? undefined);
     await env.DB.prepare('UPDATE maintenance_requests SET photo_drive_id = ?, updated_at = unixepoch() WHERE id = ?')
       .bind(newId, id)
       .run();

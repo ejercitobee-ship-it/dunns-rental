@@ -689,10 +689,90 @@ async function ensureMaintenanceFolder(env: Env): Promise<string> {
   return id;
 }
 
-/** Store a maintenance photo in the Maintenance Photos folder; replace any old one. */
-export async function saveMaintenancePhoto(env: Env, file: File, oldDriveId?: string): Promise<string> {
-  const folderId = await ensureMaintenanceFolder(env);
-  const name = `maintenance-${crypto.randomUUID()}`;
+/** A browsable file extension for an uploaded image, from its content type. */
+function imageExt(contentType: string | undefined): string {
+  const sub = (contentType || '').toLowerCase().split('/')[1]?.split(';')[0]?.trim();
+  if (!sub) return '.jpg';
+  if (sub === 'jpeg' || sub === 'jpg') return '.jpg';
+  if (sub === 'svg+xml') return '.svg';
+  // png, webp, gif, heic, heif, bmp, tiff, avif, … map straight across.
+  return `.${sub.replace(/[^a-z0-9]/g, '')}`;
+}
+
+/** Strip characters that make a Drive file or folder name awkward to read/browse. */
+function cleanName(s: string, max = 70): string {
+  const out = s.replace(/[\\/:*?"<>|\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim();
+  return out.length > max ? `${out.slice(0, max).trim()}…` : out;
+}
+
+/**
+ * The folder a maintenance photo is filed into, nested so the once-flat bucket
+ * is browsable:
+ *   "Maintenance Photos" → "<property address>" → "Unit <n>"
+ * Only the levels we actually know are created; a request with no property or
+ * unit falls back to the parent level. findFolder keeps it from duplicating.
+ */
+async function ensureMaintenancePhotoFolder(
+  env: Env,
+  propertyLabel?: string | null,
+  unitLabel?: string | null
+): Promise<string> {
+  let parent = await ensureMaintenanceFolder(env);
+  const prop = propertyLabel && propertyLabel.trim() ? cleanName(propertyLabel) : null;
+  if (prop) {
+    parent = (await findFolder(env, prop, parent)) ?? (await createFolder(env, prop, parent));
+    const unit = unitLabel && unitLabel.trim() ? cleanName(unitLabel) : null;
+    if (unit) parent = (await findFolder(env, unit, parent)) ?? (await createFolder(env, unit, parent));
+  }
+  return parent;
+}
+
+/** YYYY-MM-DD for a filename: the reported date if set, else the created date. */
+function photoDateLabel(reportedDate: string | null, createdAt: number | null): string {
+  if (reportedDate && /^\d{4}-\d{2}-\d{2}/.test(reportedDate)) return reportedDate.slice(0, 10);
+  if (createdAt) return new Date(createdAt * 1000).toISOString().slice(0, 10);
+  return new Date().toISOString().slice(0, 10);
+}
+
+/**
+ * Store a maintenance photo, filed under its property/unit and given a readable,
+ * dated name instead of a bare uuid, so the folder is browsable in Drive:
+ *   Maintenance Photos / 123 Main St / Unit 2 / 2026-12-07 - Leaky faucet (completion photo).jpg
+ * `kind` distinguishes the tenant's reported photo from the handyman's finished
+ * work. Replaces any old photo. Falls back to the flat folder + a dated generic
+ * name if the request row can't be read.
+ */
+export async function saveMaintenancePhoto(
+  env: Env,
+  requestId: string,
+  kind: 'request' | 'completion',
+  file: File,
+  oldDriveId?: string
+): Promise<string> {
+  const req = await env.DB.prepare(
+    `SELECT mr.title AS title, mr.reported_date AS reported_date, mr.created_at AS created_at,
+            u.unit_number AS unit_number,
+            p.address AS property_address, p.name AS property_name
+       FROM maintenance_requests mr
+       LEFT JOIN units u ON u.id = mr.unit_id
+       LEFT JOIN properties p ON p.id = mr.property_id
+      WHERE mr.id = ?`
+  )
+    .bind(requestId)
+    .first<{
+      title: string | null; reported_date: string | null; created_at: number | null;
+      unit_number: string | null; property_address: string | null; property_name: string | null;
+    }>();
+
+  const propertyLabel = req ? (req.property_address || req.property_name) : null;
+  const unitLabel = req?.unit_number ? `Unit ${req.unit_number}` : null;
+  const folderId = await ensureMaintenancePhotoFolder(env, propertyLabel, unitLabel);
+
+  const date = photoDateLabel(req?.reported_date ?? null, req?.created_at ?? null);
+  const title = cleanName(req?.title || 'Maintenance', 50);
+  const kindLabel = kind === 'completion' ? 'completion photo' : 'request photo';
+  const name = `${date} - ${title} (${kindLabel})${imageExt(file.type)}`;
+
   const uploaded = await uploadToDrive(env, folderId, name, file.type || 'image/jpeg', file);
   if (oldDriveId) {
     try { await deleteDriveFile(env, oldDriveId); } catch { /* old file already gone is fine */ }
