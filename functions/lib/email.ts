@@ -956,6 +956,8 @@ export function paymentPlanCreatedEmail(opts: {
     `Installments: ${opts.numInstallments} monthly payments`,
     `First payment due: ${opts.firstDueDate}`,
     '',
+    'These installments are in addition to your regular monthly rent.',
+    '',
     'You can view the full schedule and download the agreement in your portal:',
     opts.portalUrl,
     '',
@@ -980,6 +982,9 @@ export function paymentPlanCreatedEmail(opts: {
           <tr><td style="padding:4px 0;">First due date</td><td style="padding:4px 0;text-align:right;">${escapeHtml(opts.firstDueDate)}</td></tr>
         </table>
       </div>
+      <p style="margin:0 0 20px;font-size:14px;color:#1b1a17;line-height:1.55;">
+        These installments are <strong>in addition to your regular monthly rent</strong>.
+      </p>
       <p style="margin:0 0 24px;text-align:center;">
         <a href="${opts.portalUrl}"
            style="display:inline-block;background:#24503f;color:#ffffff;text-decoration:none;padding:11px 22px;border-radius:8px;font-size:15px;font-weight:500;">
