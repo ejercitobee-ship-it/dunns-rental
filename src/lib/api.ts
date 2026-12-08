@@ -366,6 +366,7 @@ export interface TenantNote {
   createdAt: number;
   updatedAt: number | null;
   authorName: string | null;
+  attachments: NoteAttachment[];
 }
 
 export const tenantNotesApi = {
@@ -377,6 +378,21 @@ export const tenantNotesApi = {
     apiRequest(`/tenants/${tenantId}/notes`, { method: 'PUT', body: JSON.stringify({ noteId, body }) }),
   remove: (tenantId: string, noteId: string): Promise<{ success: boolean }> =>
     apiRequest(`/tenants/${tenantId}/notes`, { method: 'DELETE', body: JSON.stringify({ noteId }) }),
+  uploadAttachment: async (tenantId: string, noteId: string, file: File): Promise<NoteAttachment> => {
+    const fd = new FormData();
+    fd.append('file', file);
+    const res = await fetch(`${API_BASE}/tenants/${tenantId}/notes/${noteId}/attachments`, {
+      method: 'POST', body: fd, credentials: 'include',
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ error: 'Upload failed' }));
+      throw new Error(err.error || `HTTP ${res.status}`);
+    }
+    const json = await res.json();
+    return json.data !== undefined ? json.data : json;
+  },
+  deleteAttachment: (tenantId: string, noteId: string, attachmentId: string) =>
+    apiRequest(`/tenants/${tenantId}/notes/${noteId}/attachments?attachmentId=${attachmentId}`, { method: 'DELETE' }),
 };
 
 export interface TenantCreditEntry {

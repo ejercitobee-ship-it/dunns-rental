@@ -4,7 +4,7 @@ import {
   ArrowLeft, Mail, Phone, User, Edit2, Home, DoorOpen, Calendar, DollarSign,
   FileText, Upload, Trash2, Users, ShieldAlert, KeyRound, Briefcase, Check, CheckCircle,
   Pause, Play, LogOut, MessageSquare, Send, Clock, RotateCcw, Plus, Download, UserPlus, MapPin,
-  ChevronDown, AlertCircle, Wrench, ClipboardList,
+  ChevronDown, AlertCircle, Wrench, ClipboardList, Paperclip, X,
 } from 'lucide-react';
 import { Card, CardContent } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
@@ -3817,8 +3817,14 @@ function messageWhen(createdAt: number): string {
 }
 
 // ── Agent Notes: timestamped notes from staff with full audit trail ──────────
+function noteFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1048576) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / 1048576).toFixed(1)} MB`;
+}
+
 function AgentNotesCard({ tenantId }: { tenantId: string }) {
-  const { isSuperAdmin } = useAuth();
+  const { isSuperAdmin, hasPermission, user } = useAuth();
   const { showToast } = useToast();
   const [notes, setNotes] = useState<TenantNote[]>([]);
   const [loading, setLoading] = useState(true);
@@ -3828,6 +3834,35 @@ function AgentNotesCard({ tenantId }: { tenantId: string }) {
   const [editBody, setEditBody] = useState('');
   const [deleteTarget, setDeleteTarget] = useState<TenantNote | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [uploadingFor, setUploadingFor] = useState<string | null>(null);
+  const canEditNotes = hasPermission('tenants_edit');
+
+  const handleAttachmentUpload = async (noteId: string, file: File) => {
+    setUploadingFor(noteId);
+    try {
+      const attachment = await tenantNotesApi.uploadAttachment(tenantId, noteId, file);
+      setNotes(prev => prev.map(n => n.id === noteId
+        ? { ...n, attachments: [...(n.attachments || []), attachment] }
+        : n));
+      showToast('File attached to the note.', 'success');
+    } catch (err) {
+      showToast((err as Error).message || 'Upload failed.', 'error');
+    } finally {
+      setUploadingFor(null);
+    }
+  };
+
+  const handleAttachmentDelete = async (noteId: string, attachmentId: string) => {
+    try {
+      await tenantNotesApi.deleteAttachment(tenantId, noteId, attachmentId);
+      setNotes(prev => prev.map(n => n.id === noteId
+        ? { ...n, attachments: (n.attachments || []).filter(a => a.id !== attachmentId) }
+        : n));
+      showToast('Attachment removed.', 'success');
+    } catch (err) {
+      showToast((err as Error).message || 'Could not remove attachment.', 'error');
+    }
+  };
 
   const fetchNotes = useCallback(async () => {
     try {
@@ -3961,6 +3996,48 @@ function AgentNotesCard({ tenantId }: { tenantId: string }) {
                             </>
                           )}
                         </div>
+                        {/* Attachments */}
+                        {(note.attachments?.length ?? 0) > 0 && (
+                          <div className="mt-2 space-y-1">
+                            {note.attachments.map(att => (
+                              <div key={att.id} className="flex items-center gap-2 text-sm group/att">
+                                <Paperclip className="h-3.5 w-3.5 text-faint flex-shrink-0" />
+                                <a
+                                  href={`/api/drive/${att.driveFileId}`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="text-primary hover:underline truncate"
+                                >
+                                  {att.name}
+                                </a>
+                                <span className="text-xs text-faint flex-shrink-0">{noteFileSize(att.size)}</span>
+                                {(isSuperAdmin() || att.uploadedBy === user?.id) && (
+                                  <button
+                                    onClick={() => handleAttachmentDelete(note.id, att.id)}
+                                    className="opacity-0 group-hover/att:opacity-100 p-0.5 text-faint hover:text-danger transition-opacity"
+                                    title="Remove attachment"
+                                  >
+                                    <X className="h-3 w-3" />
+                                  </button>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                        {/* Attach a file / image */}
+                        {canEditNotes && (
+                          <label className="mt-2 inline-flex items-center gap-1 text-xs text-primary hover:underline cursor-pointer">
+                            <Paperclip className="h-3 w-3" />
+                            {uploadingFor === note.id ? 'Uploading…' : 'Attach file'}
+                            <input
+                              type="file"
+                              accept="image/*,.pdf"
+                              className="hidden"
+                              disabled={uploadingFor === note.id}
+                              onChange={e => { const f = e.target.files?.[0]; if (f) handleAttachmentUpload(note.id, f); e.target.value = ''; }}
+                            />
+                          </label>
+                        )}
                         {/* Edit / Delete — super admin only */}
                         {isSuperAdmin() && (
                           <div className="absolute top-2 right-2 hidden group-hover:flex items-center gap-1">
