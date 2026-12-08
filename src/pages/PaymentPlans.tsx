@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Plus, FileText, Download, CheckCircle, XCircle, Clock, AlertCircle,
-  Trash2, ChevronDown, ChevronRight, ArrowLeft, CalendarDays, Search,
+  Trash2, ChevronDown, ChevronRight, ArrowLeft, CalendarDays, Search, Pencil,
 } from 'lucide-react';
 import { Card, CardContent } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
@@ -13,7 +13,7 @@ import { TextInput } from '../components/ui/FormField';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { formatCurrency, formatDate, todayLocalDate } from '../lib/utils';
 import { paymentPlansApi, type PaymentPlan, type PaymentPlanInstallment } from '../lib/api';
-import { buildInstallments, frequencyPeriod, type PlanFrequency } from '../lib/paymentPlan';
+import { buildInstallments, frequencyPeriod, inferFrequency, type PlanFrequency } from '../lib/paymentPlan';
 import { useApp } from '../context/AppContext';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -43,8 +43,10 @@ export function PaymentPlans() {
   const [search, setSearch] = useState('');
   const [expandedPlan, setExpandedPlan] = useState<string | null>(null);
 
-  // Create modal
+  // Create / edit modal
   const [showCreate, setShowCreate] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingLocked, setEditingLocked] = useState(false);
   const [createLeaseId, setCreateLeaseId] = useState('');
   const [createAmount, setCreateAmount] = useState('');
   const [createReason, setCreateReason] = useState('');
@@ -124,6 +126,8 @@ export function PaymentPlans() {
   }, [plans, search]);
 
   function resetCreateForm() {
+    setEditingId(null);
+    setEditingLocked(false);
     setCreateLeaseId('');
     setCreateAmount('');
     setCreateReason('');
@@ -131,6 +135,55 @@ export function PaymentPlans() {
     setCreateInstCount('3');
     setCreateFrequency('monthly');
     setCreateStartDate(todayLocalDate());
+  }
+
+  function openEdit(plan: PaymentPlan) {
+    const insts = plan.installments || [];
+    setEditingId(plan.id);
+    setEditingLocked(insts.some(i => i.status === 'paid'));
+    setCreateLeaseId(plan.lease_id || '');
+    setCreateAmount(String(plan.total_amount));
+    setCreateReason(plan.reason || '');
+    setCreateNotes(plan.notes || '');
+    setCreateInstCount(String(plan.num_installments));
+    setCreateFrequency(inferFrequency(insts));
+    setCreateStartDate(plan.start_date);
+    setShowCreate(true);
+  }
+
+  async function handleEdit() {
+    if (!editingId) return;
+    setCreating(true);
+    try {
+      if (editingLocked) {
+        await paymentPlansApi.update(editingId, {
+          reason: createReason || '',
+          notes: createNotes || '',
+        });
+      } else {
+        const total = parseFloat(createAmount);
+        const count = parseInt(createInstCount, 10);
+        if (isNaN(total) || total <= 0 || isNaN(count) || count < 1 || count > 24) {
+          showToast('Invalid amount or installment count', 'error');
+          setCreating(false);
+          return;
+        }
+        await paymentPlansApi.update(editingId, {
+          reason: createReason || '',
+          notes: createNotes || '',
+          totalAmount: total,
+          installments: buildInstallments(total, count, createStartDate, createFrequency),
+        });
+      }
+      showToast('Payment plan updated', 'success');
+      setShowCreate(false);
+      resetCreateForm();
+      loadPlans();
+    } catch (err: any) {
+      showToast(err.message || 'Failed to update payment plan', 'error');
+    } finally {
+      setCreating(false);
+    }
   }
 
   async function handleCreate() {
@@ -427,6 +480,11 @@ export function PaymentPlans() {
                         <Button size="sm" variant="outline" onClick={() => downloadPdf(plan.id)}>
                           <Download className="w-3.5 h-3.5 mr-1" /> Download PDF
                         </Button>
+                        {plan.status === 'active' && (
+                          <Button size="sm" variant="outline" onClick={() => openEdit(plan)}>
+                            <Pencil className="w-3.5 h-3.5 mr-1" /> Edit
+                          </Button>
+                        )}
                         {plan.status === 'active' && !plan.tenant_signature_date && (
                           <Button
                             size="sm"
@@ -483,30 +541,38 @@ export function PaymentPlans() {
       )}
 
       {/* Create Payment Plan Modal */}
-      <Modal isOpen={showCreate} onClose={() => setShowCreate(false)} title="New Payment Plan" size="lg">
+      <Modal isOpen={showCreate} onClose={() => setShowCreate(false)} title={editingId ? 'Edit Payment Plan' : 'New Payment Plan'} size="lg">
         <div className="space-y-4">
-          <div>
-            <label className="block text-sm font-medium mb-1">Lease *</label>
-            <select
-              value={createLeaseId}
-              onChange={e => setCreateLeaseId(e.target.value)}
-              className="w-full px-3 py-2 rounded-lg border bg-background text-sm"
-            >
-              <option value="">Select a lease...</option>
-              {activeLeases.map(lease => {
-                const tenants = leaseTenantsMap.get(lease.id) || [];
-                const name = tenants.map(t => `${t.firstName} ${t.lastName}`).join(', ') || 'No tenant';
-                const prop = lease.propertyId ? propertyMap.get(lease.propertyId) : null;
-                const unit = lease.unitId ? unitMap.get(lease.unitId) : null;
-                const loc = [prop?.name || prop?.address, unit ? `Unit ${unit.unitNumber}` : ''].filter(Boolean).join(', ');
-                return (
-                  <option key={lease.id} value={lease.id}>
-                    {name} — {loc} ({formatCurrency(lease.monthlyRent)}/mo)
-                  </option>
-                );
-              })}
-            </select>
-          </div>
+          {!editingId && (
+            <div>
+              <label className="block text-sm font-medium mb-1">Lease *</label>
+              <select
+                value={createLeaseId}
+                onChange={e => setCreateLeaseId(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg border bg-background text-sm"
+              >
+                <option value="">Select a lease...</option>
+                {activeLeases.map(lease => {
+                  const tenants = leaseTenantsMap.get(lease.id) || [];
+                  const name = tenants.map(t => `${t.firstName} ${t.lastName}`).join(', ') || 'No tenant';
+                  const prop = lease.propertyId ? propertyMap.get(lease.propertyId) : null;
+                  const unit = lease.unitId ? unitMap.get(lease.unitId) : null;
+                  const loc = [prop?.name || prop?.address, unit ? `Unit ${unit.unitNumber}` : ''].filter(Boolean).join(', ');
+                  return (
+                    <option key={lease.id} value={lease.id}>
+                      {name} — {loc} ({formatCurrency(lease.monthlyRent)}/mo)
+                    </option>
+                  );
+                })}
+              </select>
+            </div>
+          )}
+
+          {editingLocked && (
+            <div className="bg-muted/40 border rounded-lg p-3 text-sm">
+              A payment has already been recorded, so the amount and schedule are locked. You can still update the reason and notes. To change the amount or schedule, cancel this plan and create a new one.
+            </div>
+          )}
 
           <div className="grid grid-cols-2 gap-4">
             <TextInput
@@ -517,6 +583,7 @@ export function PaymentPlans() {
               value={createAmount}
               onChange={e => setCreateAmount(e.target.value)}
               placeholder="e.g. 3000.00"
+              disabled={editingLocked}
             />
             <TextInput
               label="Number of Installments *"
@@ -525,6 +592,7 @@ export function PaymentPlans() {
               max="24"
               value={createInstCount}
               onChange={e => setCreateInstCount(e.target.value)}
+              disabled={editingLocked}
             />
           </div>
 
@@ -534,7 +602,8 @@ export function PaymentPlans() {
               <select
                 value={createFrequency}
                 onChange={e => setCreateFrequency(e.target.value as PlanFrequency)}
-                className="w-full px-3 py-2 rounded-lg border bg-background text-sm"
+                disabled={editingLocked}
+                className="w-full px-3 py-2 rounded-lg border bg-background text-sm disabled:opacity-50"
               >
                 <option value="monthly">Monthly</option>
                 <option value="weekly">Weekly</option>
@@ -546,6 +615,7 @@ export function PaymentPlans() {
               type="date"
               value={createStartDate}
               onChange={e => setCreateStartDate(e.target.value)}
+              disabled={editingLocked}
             />
           </div>
 
@@ -563,7 +633,7 @@ export function PaymentPlans() {
             placeholder="Internal notes (not shown on PDF)"
           />
 
-          {createAmount && createInstCount && parseInt(createInstCount, 10) > 0 && (
+          {!editingLocked && createAmount && createInstCount && parseInt(createInstCount, 10) > 0 && (
             <div className="bg-muted/30 rounded-lg p-3 text-sm">
               <p className="font-medium mb-1">Preview: {createInstCount} installments of approximately {formatCurrency(parseFloat(createAmount) / parseInt(createInstCount, 10))} each</p>
               <p className="text-muted-foreground">Starting {createStartDate}, one payment per {frequencyPeriod(createFrequency)}</p>
@@ -573,8 +643,8 @@ export function PaymentPlans() {
 
         <div className="flex justify-end gap-2 mt-6">
           <Button variant="outline" onClick={() => setShowCreate(false)}>Cancel</Button>
-          <Button onClick={handleCreate} disabled={creating}>
-            {creating ? 'Creating...' : 'Create Plan'}
+          <Button onClick={editingId ? handleEdit : handleCreate} disabled={creating}>
+            {creating ? 'Saving...' : editingId ? 'Save Changes' : 'Create Plan'}
           </Button>
         </div>
       </Modal>
