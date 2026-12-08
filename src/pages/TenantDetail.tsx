@@ -1285,6 +1285,32 @@ export function TenantDetail() {
     }
   };
 
+  // Attach proof of payment (Zelle screenshot, etc.) to a payment after the
+  // fact, in case it was not added when the payment was recorded. Like the
+  // record-payment flow, it is saved as an office-only file in the tenant's
+  // Drive folder named for the month; it is not shown to the tenant.
+  const [proofUploadingId, setProofUploadingId] = useState<string | null>(null);
+  const handleAddProof = async (p: { id: string; month: number; year: number }, file: File) => {
+    if (!file || !id) return;
+    setProofUploadingId(p.id);
+    try {
+      const dot = file.name.lastIndexOf('.');
+      const ext = dot >= 0 ? file.name.slice(dot) : '';
+      const named = new File(
+        [file],
+        `Proof of payment - ${formatMonthYear(p.month, p.year)}${ext}`,
+        { type: file.type || 'application/octet-stream' }
+      );
+      await documentsApi.upload(named, { tenantId: id, officeOnly: true });
+      setDocs(await documentsApi.list(id));
+      showToast('Proof of payment saved to the tenant\'s documents.', 'success');
+    } catch (err) {
+      showToast((err as Error).message || 'Could not upload the proof', 'error');
+    } finally {
+      setProofUploadingId(null);
+    }
+  };
+
   // Move a check / money order between Pending / Succeeded / Declined. Succeeded
   // counts it as collected (and triggers its receipt); Declined re-flags the
   // month as owed.
@@ -2776,6 +2802,21 @@ export function TenantDetail() {
                         </button>
                       ) : (
                         <span className="text-faint">—</span>
+                      )}
+                      {!isCredit && hasPermission('rents_record') && (
+                        <label
+                          className={`block mt-1 text-xs font-medium cursor-pointer ${proofUploadingId === p.id ? 'text-faint' : 'text-muted hover:text-ink'}`}
+                          title="Attach proof of payment (screenshot / image). Stored in the tenant's folder, office-only."
+                        >
+                          {proofUploadingId === p.id ? 'Uploading…' : '+ Add proof'}
+                          <input
+                            type="file"
+                            accept="image/*,.pdf"
+                            className="hidden"
+                            disabled={proofUploadingId === p.id}
+                            onChange={(e) => { const f = e.target.files?.[0]; if (f) handleAddProof(p, f); e.target.value = ''; }}
+                          />
+                        </label>
                       )}
                     </td>
                   </tr>
