@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  AlertCircle, AlertTriangle, CheckCircle, CreditCard, Banknote, Wallet, Smartphone, Receipt,
+  AlertCircle, AlertTriangle, CheckCircle, CreditCard, Banknote, Wallet, Smartphone, Receipt, CalendarClock,
 } from 'lucide-react';
 import { Modal } from './ui/Modal';
 import { Button } from './ui/Button';
 import { formatCurrency, formatMonthYear, todayLocalDate } from '../lib/utils';
-import { documentsApi, tenantsApi } from '../lib/api';
+import { documentsApi, tenantsApi, paymentPlansApi, type PaymentPlan } from '../lib/api';
 import { useApp } from '../context/AppContext';
+import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { settleMonthWithCredit, leasesOwingMonth, unsettledMonths, type MonthSettlement } from '../lib/rent';
 import { defaultStatusForMethod, isManuallySettled } from '../lib/paymentStatus';
@@ -49,7 +50,8 @@ interface Props {
  * without a second copy drifting out of sync.
  */
 export function RecordPaymentModal({ row, onClose, onRecorded }: Props) {
-  const { addRentPayment, addLateFee, rentPayments, leases, paymentAllocations } = useApp();
+  const { addRentPayment, addLateFee, addIncome, rentPayments, leases, paymentAllocations } = useApp();
+  const { hasPermission } = useAuth();
   const { showToast } = useToast();
 
   const [recordForm, setRecordForm] = useState({
@@ -70,6 +72,13 @@ export function RecordPaymentModal({ row, onClose, onRecorded }: Props) {
   const [lateFeeAmount, setLateFeeAmount] = useState('');
   const [allocMode, setAllocMode] = useState<'auto' | 'manual'>('auto');
   const [manualAllocations, setManualAllocations] = useState<Array<{ month: number; year: number; amount: string; due: number }>>([]);
+  // Active payment plan for this lease, loaded when the modal opens. When set,
+  // the office can collect a plan installment alongside the regular rent and
+  // have it count as income.
+  const [activePlan, setActivePlan] = useState<PaymentPlan | null>(null);
+  const [includePlanPayment, setIncludePlanPayment] = useState(false);
+  const [planAmount, setPlanAmount] = useState('');
+  const canRecordIncome = hasPermission('finances_income');
 
   // Initialize the form (and fetch the tenant's credit balance) each time the
   // modal opens on a new row. recordRow is stable per-open, so this runs once.
@@ -91,6 +100,9 @@ export function RecordPaymentModal({ row, onClose, onRecorded }: Props) {
     setLateFeeAmount('');
     setAllocMode('auto');
     setManualAllocations([]);
+    setActivePlan(null);
+    setIncludePlanPayment(false);
+    setPlanAmount('');
 
     const tenantId = row.occupants[0]?.id;
     if (tenantId) {
@@ -101,6 +113,12 @@ export function RecordPaymentModal({ row, onClose, onRecorded }: Props) {
         }
       }).catch(() => {});
     }
+
+    // Load an active payment plan for this lease so the office can collect the
+    // next installment alongside rent.
+    paymentPlansApi.list({ leaseId: row.lease.id, status: 'active' })
+      .then(plans => setActivePlan(plans[0] || null))
+      .catch(() => {});
   }, [row]);
 
   const handleClose = () => {
@@ -178,6 +196,19 @@ export function RecordPaymentModal({ row, onClose, onRecorded }: Props) {
 
   const isMultiMonth = autoAllocPreview.length > 1;
 
+  // The next unpaid installment on the active plan, if any. Earlier installments
+  // are collected through the plan's own flow; this lets the office record the
+  // next one here while taking the regular rent.
+  const nextPendingInstallment = useMemo(() => {
+    if (!activePlan) return null;
+    return [...activePlan.installments]
+      .filter(i => i.status === 'pending')
+      .sort((a, b) => a.installment_number - b.installment_number)[0] || null;
+  }, [activePlan]);
+
+  // Whether to offer the plan-payment section at all.
+  const showPlanSection = !!activePlan && !!nextPendingInstallment && canRecordIncome;
+
   const handleRecordPayment = async () => {
     if (isRecordingRef.current || !row) return;
 
@@ -214,6 +245,7 @@ export function RecordPaymentModal({ row, onClose, onRecorded }: Props) {
             creditReason: 'balance',
             notes: 'Applied from credit balance',
             debitCreditBalance: true,
+            skipPlanLink: !!activePlan,
           });
         }
       }
@@ -245,6 +277,7 @@ export function RecordPaymentModal({ row, onClose, onRecorded }: Props) {
           dueDate,
           notes: recordForm.notes.trim() || undefined,
           allocations: allocs,
+          skipPlanLink: !!activePlan,
         });
       }
 
@@ -262,6 +295,30 @@ export function RecordPaymentModal({ row, onClose, onRecorded }: Props) {
         } catch {
           // A duplicate late fee for this period is OK (409), just skip.
         }
+      }
+
+      // Payment plan installment: record it as income and mark the installment
+      // paid. Income first so a failure here never leaves an installment ticked
+      // without the money being counted.
+      let planNote = '';
+      if (includePlanPayment && activePlan && nextPendingInstallment && Number(planAmount) > 0) {
+        const planAmt = Number(planAmount);
+        await addIncome({
+          propertyId: row.property?.id || row.lease.propertyId || '',
+          unitId: row.unit?.id || row.lease.unitId || undefined,
+          tenantId: recordForm.paidByTenantId || row.occupants[0]?.id,
+          source: 'rent',
+          amount: planAmt,
+          date: recordForm.receivedDate,
+          description: `Payment plan installment #${nextPendingInstallment.installment_number}${activePlan.reason ? ` (${activePlan.reason})` : ''}`,
+          paymentMethod: recordForm.paymentMethod,
+        });
+        await paymentPlansApi.updateInstallment(activePlan.id, nextPendingInstallment.id, {
+          status: 'paid',
+          paidDate: recordForm.receivedDate,
+          paidAmount: planAmt,
+        });
+        planNote = ` Plan payment of ${formatCurrency(planAmt)} recorded as income.`;
       }
 
       let proofNote = '';
@@ -287,7 +344,7 @@ export function RecordPaymentModal({ row, onClose, onRecorded }: Props) {
       const pendingNote = Number(recordForm.amount) > 0 && isManuallySettled(recordForm.paymentMethod)
         ? ' Marked Pending until the bank clears it — set it to Succeeded from Payment History once it does.'
         : '';
-      showToast(`Payment recorded.${pendingNote}${lfNote}${proofNote}`, proofNote.includes('failed') ? 'error' : 'success');
+      showToast(`Payment recorded.${pendingNote}${lfNote}${planNote}${proofNote}`, proofNote.includes('failed') ? 'error' : 'success');
       onRecorded?.();
       setProofFile(null);
       if (proofInputRef.current) proofInputRef.current.value = '';
@@ -588,6 +645,48 @@ export function RecordPaymentModal({ row, onClose, onRecorded }: Props) {
               </div>
             )}
           </div>
+
+          {showPlanSection && nextPendingInstallment && (
+            <div className={`rounded-lg border p-3 space-y-2 ${includePlanPayment ? 'border-primary bg-primary-soft' : 'border-line bg-surface'}`}>
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={includePlanPayment}
+                  onChange={(e) => {
+                    setIncludePlanPayment(e.target.checked);
+                    if (e.target.checked && !planAmount) {
+                      setPlanAmount(String(nextPendingInstallment.amount));
+                    }
+                  }}
+                  className="h-4 w-4 rounded border-line text-primary focus:ring-primary/10"
+                />
+                <CalendarClock className={`h-4 w-4 ${includePlanPayment ? 'text-primary' : 'text-muted'}`} />
+                <span className="text-sm font-medium text-ink">Add payment plan installment</span>
+              </label>
+              <p className="pl-6 text-xs text-muted">
+                This tenant has an active payment plan. Next installment (#{nextPendingInstallment.installment_number} of {activePlan?.num_installments}): {formatCurrency(nextPendingInstallment.amount)} due {formatMonthYear(Number(nextPendingInstallment.due_date.slice(5, 7)), Number(nextPendingInstallment.due_date.slice(0, 4)))}.
+              </p>
+              {includePlanPayment && (
+                <div className="pl-6 space-y-2">
+                  <div className="relative">
+                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-faint">$</span>
+                    <input
+                      type="number"
+                      min={0}
+                      step="0.01"
+                      value={planAmount}
+                      onChange={(e) => setPlanAmount(e.target.value)}
+                      placeholder="0.00"
+                      className="w-full pl-8 pr-3 py-1.5 border border-line rounded-lg bg-surface text-sm focus:outline-none focus:ring-2 focus:ring-primary/10"
+                    />
+                  </div>
+                  <p className="text-xs text-primary-hover">
+                    Counts as income and marks this installment paid. Separate from the rent above. Combined received: {formatCurrency((Number(recordForm.amount) || 0) + (Number(planAmount) || 0))}.
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
 
           <div className="space-y-1.5">
             <label className="text-sm font-medium text-ink">Proof of payment</label>

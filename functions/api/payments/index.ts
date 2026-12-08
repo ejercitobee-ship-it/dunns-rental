@@ -179,7 +179,10 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     await env.DB.batch(stmts);
 
     // Auto-link to payment plan installment if the tenant has an active plan.
-    if (body.status === 'paid') {
+    // Skipped when the caller handles the plan explicitly (skipPlanLink), so a
+    // rent payment recorded alongside a manual plan installment does not also
+    // silently tick a second installment.
+    if (body.status === 'paid' && !body.skipPlanLink) {
       try {
         const today = new Date().toISOString().slice(0, 10);
         await linkPaymentToInstallment(
