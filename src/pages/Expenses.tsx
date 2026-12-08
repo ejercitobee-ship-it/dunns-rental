@@ -446,9 +446,12 @@ export function Expenses() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [incomes, rentPayments, leases, tenants]);
 
-  // Unique years present in the data, sorted newest first.
+  // Unique years present in the data, plus the current year so it is always
+  // selectable even before the first expense/income of a new year is recorded.
+  // Sorted newest first.
   const yearOptions = useMemo(() => {
     const years = new Set<string>();
+    years.add(String(new Date().getFullYear()));
     expenses.forEach(e => { if (e.date) years.add(e.date.substring(0, 4)); });
     incomeRows.forEach(i => { if (i.date) years.add(i.date.substring(0, 4)); });
     return [...years].sort((a, b) => b.localeCompare(a));
