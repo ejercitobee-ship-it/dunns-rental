@@ -2102,6 +2102,7 @@ export const paymentPlansApi = {
     totalAmount: number;
     reason?: string;
     notes?: string;
+    frequency?: 'monthly' | 'weekly' | 'daily';
     installments: { dueDate: string; amount: number }[];
   }): Promise<{ success: boolean; id: string }> =>
     apiRequest('/payment-plans', { method: 'POST', body: JSON.stringify(data) }),

@@ -76,6 +76,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       totalAmount: number;
       reason?: string;
       notes?: string;
+      frequency?: 'monthly' | 'weekly' | 'daily';
       installments: { dueDate: string; amount: number }[];
     };
 
@@ -132,6 +133,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           name: tenant.first_name || 'Tenant',
           totalAmount: body.totalAmount,
           numInstallments: body.installments.length,
+          frequency: body.frequency,
           firstDueDate: firstDue,
           reason: body.reason,
           portalUrl: `${SITE_URL}/portal/payments`,

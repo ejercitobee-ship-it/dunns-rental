@@ -13,6 +13,7 @@ import { TextInput } from '../components/ui/FormField';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { formatCurrency, formatDate, todayLocalDate } from '../lib/utils';
 import { paymentPlansApi, type PaymentPlan, type PaymentPlanInstallment } from '../lib/api';
+import { buildInstallments, frequencyPeriod, type PlanFrequency } from '../lib/paymentPlan';
 import { useApp } from '../context/AppContext';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -49,6 +50,7 @@ export function PaymentPlans() {
   const [createReason, setCreateReason] = useState('');
   const [createNotes, setCreateNotes] = useState('');
   const [createInstCount, setCreateInstCount] = useState('3');
+  const [createFrequency, setCreateFrequency] = useState<PlanFrequency>('monthly');
   const [createStartDate, setCreateStartDate] = useState(todayLocalDate());
   const [creating, setCreating] = useState(false);
 
@@ -127,6 +129,7 @@ export function PaymentPlans() {
     setCreateReason('');
     setCreateNotes('');
     setCreateInstCount('3');
+    setCreateFrequency('monthly');
     setCreateStartDate(todayLocalDate());
   }
 
@@ -149,23 +152,7 @@ export function PaymentPlans() {
     const tenantId = tenants[0]?.id;
     if (!tenantId) { showToast('No tenant found on this lease', 'error'); return; }
 
-    const perInst = Math.floor(total * 100 / count) / 100;
-    const remainder = Math.round((total - perInst * count) * 100) / 100;
-    const installments: { dueDate: string; amount: number }[] = [];
-
-    const startParts = createStartDate.split('-').map(Number);
-    let curYear = startParts[0];
-    let curMonth = startParts[1] - 1;
-    const startDay = startParts[2];
-
-    for (let i = 0; i < count; i++) {
-      const m = curMonth + i;
-      const y = curYear + Math.floor(m / 12);
-      const mo = (m % 12) + 1;
-      const day = Math.min(startDay, new Date(y, mo, 0).getDate());
-      const dueDate = `${y}-${String(mo).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-      installments.push({ dueDate, amount: i === count - 1 ? perInst + remainder : perInst });
-    }
+    const installments = buildInstallments(total, count, createStartDate, createFrequency);
 
     setCreating(true);
     try {
@@ -175,6 +162,7 @@ export function PaymentPlans() {
         totalAmount: total,
         reason: createReason || undefined,
         notes: createNotes || undefined,
+        frequency: createFrequency,
         installments,
       });
       showToast('Payment plan created', 'success');
@@ -540,12 +528,26 @@ export function PaymentPlans() {
             />
           </div>
 
-          <TextInput
-            label="Start Date *"
-            type="date"
-            value={createStartDate}
-            onChange={e => setCreateStartDate(e.target.value)}
-          />
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-medium mb-1">Frequency *</label>
+              <select
+                value={createFrequency}
+                onChange={e => setCreateFrequency(e.target.value as PlanFrequency)}
+                className="w-full px-3 py-2 rounded-lg border bg-background text-sm"
+              >
+                <option value="monthly">Monthly</option>
+                <option value="weekly">Weekly</option>
+                <option value="daily">Daily</option>
+              </select>
+            </div>
+            <TextInput
+              label="Start Date *"
+              type="date"
+              value={createStartDate}
+              onChange={e => setCreateStartDate(e.target.value)}
+            />
+          </div>
 
           <TextInput
             label="Reason"
@@ -564,7 +566,7 @@ export function PaymentPlans() {
           {createAmount && createInstCount && parseInt(createInstCount, 10) > 0 && (
             <div className="bg-muted/30 rounded-lg p-3 text-sm">
               <p className="font-medium mb-1">Preview: {createInstCount} installments of approximately {formatCurrency(parseFloat(createAmount) / parseInt(createInstCount, 10))} each</p>
-              <p className="text-muted-foreground">Starting {createStartDate}, one payment per month</p>
+              <p className="text-muted-foreground">Starting {createStartDate}, one payment per {frequencyPeriod(createFrequency)}</p>
             </div>
           )}
         </div>

@@ -939,6 +939,7 @@ export function paymentPlanCreatedEmail(opts: {
   name: string;
   totalAmount: number;
   numInstallments: number;
+  frequency?: 'monthly' | 'weekly' | 'daily';
   firstDueDate: string;
   reason?: string;
   portalUrl: string;
@@ -946,6 +947,7 @@ export function paymentPlanCreatedEmail(opts: {
 }) {
   const greeting = opts.name ? `Hi ${opts.name},` : 'Hi,';
   const reasonLine = opts.reason ? ` for ${opts.reason}` : '';
+  const cadence = opts.frequency === 'weekly' ? 'weekly' : opts.frequency === 'daily' ? 'daily' : 'monthly';
 
   const text = [
     greeting,
@@ -953,7 +955,7 @@ export function paymentPlanCreatedEmail(opts: {
     `A payment plan has been created on your account${reasonLine}.`,
     '',
     `Total: ${formatUSD(opts.totalAmount)}`,
-    `Installments: ${opts.numInstallments} monthly payments`,
+    `Installments: ${opts.numInstallments} ${cadence} payments`,
     `First payment due: ${opts.firstDueDate}`,
     '',
     'These installments are in addition to your regular monthly rent.',
@@ -978,7 +980,7 @@ export function paymentPlanCreatedEmail(opts: {
       <div style="background:#f8f7f4;border:1px solid #e7e4dd;border-radius:10px;padding:16px 20px;margin:0 0 20px;">
         <table style="width:100%;font-size:14px;color:#1b1a17;" cellpadding="0" cellspacing="0">
           <tr><td style="padding:4px 0;">Total amount</td><td style="padding:4px 0;text-align:right;font-weight:600;">${formatUSD(opts.totalAmount)}</td></tr>
-          <tr><td style="padding:4px 0;">Installments</td><td style="padding:4px 0;text-align:right;">${opts.numInstallments} monthly payments</td></tr>
+          <tr><td style="padding:4px 0;">Installments</td><td style="padding:4px 0;text-align:right;">${opts.numInstallments} ${cadence} payments</td></tr>
           <tr><td style="padding:4px 0;">First due date</td><td style="padding:4px 0;text-align:right;">${escapeHtml(opts.firstDueDate)}</td></tr>
         </table>
       </div>
