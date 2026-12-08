@@ -993,7 +993,7 @@ export interface InspectionItem {
 // ---------------------------------------------------------------------------
 // Notices / letters
 // ---------------------------------------------------------------------------
-export type NoticeType = 'late_rent' | 'pre_5_day' | 'violation' | 'non_renewal' | 'rent_increase' | 'custom';
+export type NoticeType = 'late_rent' | 'pre_5_day' | 'five_day' | 'violation' | 'non_renewal' | 'rent_increase' | 'custom';
 export type NoticeStatus = 'draft' | 'sent' | 'acknowledged';
 export type DeliveryMethod = 'hand_delivered' | 'posted' | 'email' | 'certified_mail';
 

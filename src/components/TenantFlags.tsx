@@ -1,25 +1,43 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Gavel, CreditCard, PauseCircle, CalendarClock } from 'lucide-react';
+import { Gavel, CreditCard, PauseCircle, CalendarClock, FileWarning } from 'lucide-react';
 import { Badge } from './ui/Badge';
 import { STATUS_LABEL as EVICTION_STATUS_LABEL, STATUS_BADGE as EVICTION_STATUS_BADGE } from './EvictionSection';
-import { evictionsApi, paymentPlansApi, type PaymentPlan } from '../lib/api';
+import { evictionsApi, paymentPlansApi, noticesApi, type PaymentPlan } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import { todayLocalDate, formatDate } from '../lib/utils';
 import type { EvictionStatus, LeaseStatus } from '../types';
 
 // ---------------------------------------------------------------------------
 // At-a-glance status chips shown next to a tenant's name (profile + lists):
-// in eviction, on a payment plan, payment plan behind, move-out scheduled,
-// rent paused. "Months behind" is deliberately NOT here: the rent lists
-// already surface that on their own.
+// in eviction, a served 5 day notice, a served pre 5 day warning, on a
+// payment plan, payment plan behind, move-out scheduled, rent paused.
+// "Months behind" is deliberately NOT here: the rent lists already surface
+// that on their own.
 // ---------------------------------------------------------------------------
 
 type FlagVariant = 'destructive' | 'warning' | 'secondary';
 
 export interface TenantFlag {
-  key: 'eviction' | 'plan' | 'paused' | 'moveout';
+  key: 'eviction' | 'fiveday' | 'pre5day' | 'plan' | 'paused' | 'moveout';
   label: string;
   variant: FlagVariant;
+}
+
+/** The notice type worth flagging on the name: a served (sent, not yet
+ *  acknowledged) 5 day notice, else a served pre 5 day warning. */
+export type OpenNoticeFlag = 'five_day' | 'pre_5_day' | null;
+
+/** Pick the most serious open escalation notice from a tenant's notice list.
+ *  Only notices that have been served (status 'sent') count; a draft shows
+ *  nothing and an acknowledged one has cleared. 5 day outranks pre 5 day. */
+export function openNoticeFlag(notices: { type: string; status: string }[]): OpenNoticeFlag {
+  let found: OpenNoticeFlag = null;
+  for (const n of notices) {
+    if (n.status !== 'sent') continue;
+    if (n.type === 'five_day') return 'five_day';
+    if (n.type === 'pre_5_day') found = 'pre_5_day';
+  }
+  return found;
 }
 
 /** The one payment plan worth flagging (active or defaulted), or null. */
@@ -46,11 +64,12 @@ interface LeaseLike {
  *  (most serious first). Eviction status colour mirrors the Evictions page. */
 export function buildTenantFlags(opts: {
   evictionStatus?: EvictionStatus | null;
+  notice?: OpenNoticeFlag;
   plan?: { behind: boolean } | null;
   lease?: LeaseLike | null;
   today?: string;
 }): TenantFlag[] {
-  const { evictionStatus, plan, lease } = opts;
+  const { evictionStatus, notice, plan, lease } = opts;
   const today = opts.today ?? todayLocalDate();
   const flags: TenantFlag[] = [];
 
@@ -61,6 +80,12 @@ export function buildTenantFlags(opts: {
       label: EVICTION_STATUS_LABEL[evictionStatus],
       variant: v === 'destructive' ? 'destructive' : v === 'secondary' ? 'secondary' : 'warning',
     });
+  }
+
+  if (notice === 'five_day') {
+    flags.push({ key: 'fiveday', label: '5 Day Notice', variant: 'destructive' });
+  } else if (notice === 'pre_5_day') {
+    flags.push({ key: 'pre5day', label: 'Pre 5 Day', variant: 'warning' });
   }
 
   if (plan) {
@@ -84,6 +109,8 @@ export function buildTenantFlags(opts: {
 
 const FLAG_ICON: Record<TenantFlag['key'], typeof Gavel> = {
   eviction: Gavel,
+  fiveday: FileWarning,
+  pre5day: FileWarning,
   plan: CreditCard,
   paused: PauseCircle,
   moveout: CalendarClock,
@@ -115,8 +142,23 @@ export function useTenantFlagMaps() {
   const { hasPermission } = useAuth();
   const [evictionByTenant, setEvictionByTenant] = useState<Map<string, EvictionStatus>>(new Map());
   const [planByTenant, setPlanByTenant] = useState<Map<string, { behind: boolean }>>(new Map());
+  const [noticeByTenant, setNoticeByTenant] = useState<Map<string, OpenNoticeFlag>>(new Map());
 
   useEffect(() => {
+    if (hasPermission('tenants_view')) {
+      noticesApi.getAll().then(list => {
+        const m = new Map<string, OpenNoticeFlag>();
+        for (const n of list) {
+          if (!n.tenantId) continue;
+          if (n.status !== 'sent') continue;
+          if (n.type !== 'five_day' && n.type !== 'pre_5_day') continue;
+          const existing = m.get(n.tenantId);
+          // 5 day outranks pre 5 day; never downgrade.
+          if (existing !== 'five_day') m.set(n.tenantId, n.type);
+        }
+        setNoticeByTenant(m);
+      }).catch(() => {});
+    }
     if (hasPermission('evictions_view')) {
       evictionsApi.getAll().then(list => {
         const m = new Map<string, EvictionStatus>();
@@ -147,10 +189,11 @@ export function useTenantFlagMaps() {
     (tenantId: string | undefined, lease?: LeaseLike | null): TenantFlag[] =>
       buildTenantFlags({
         evictionStatus: tenantId ? evictionByTenant.get(tenantId) ?? null : null,
+        notice: tenantId ? noticeByTenant.get(tenantId) ?? null : null,
         plan: tenantId ? planByTenant.get(tenantId) ?? null : null,
         lease,
       }),
-    [evictionByTenant, planByTenant],
+    [evictionByTenant, planByTenant, noticeByTenant],
   );
 
   return { flagsFor };
@@ -176,6 +219,30 @@ export function PaymentPlanBadge({ tenantId }: { tenantId: string }) {
   return (
     <Badge variant={behind ? 'destructive' : 'secondary'} className="flex items-center gap-1">
       <CreditCard className="h-3 w-3" /> {behind ? 'Payment plan behind' : 'Payment plan'}
+    </Badge>
+  );
+}
+
+/**
+ * Self-contained notice chip for the tenant profile header: shows a served
+ * (sent, not acknowledged) 5 day notice, else a served pre 5 day warning.
+ */
+export function NoticeFlagBadge({ tenantId }: { tenantId: string }) {
+  const { hasPermission } = useAuth();
+  const [notice, setNotice] = useState<OpenNoticeFlag>(null);
+
+  useEffect(() => {
+    if (!hasPermission('tenants_view')) return;
+    noticesApi.getAll({ tenantId }).then(list => {
+      setNotice(openNoticeFlag(list.map(n => ({ type: n.type, status: n.status }))));
+    }).catch(() => {});
+  }, [tenantId, hasPermission]);
+
+  if (!notice) return null;
+  const isFive = notice === 'five_day';
+  return (
+    <Badge variant={isFive ? 'destructive' : 'warning'} className="flex items-center gap-1">
+      <FileWarning className="h-3 w-3" /> {isFive ? '5 Day Notice' : 'Pre 5 Day'}
     </Badge>
   );
 }

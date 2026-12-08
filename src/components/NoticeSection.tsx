@@ -87,6 +87,36 @@ ${ctx.companyAddress}
 ${ctx.companyPhone}`,
   },
 
+  five_day: {
+    title: '5 Day Notice to Pay Rent or Quit',
+    body: (ctx) =>
+`Date: ${ctx.today}
+
+To: ${ctx.tenantName}
+Property: ${ctx.propertyAddress}${ctx.unitNumber ? `, Unit ${ctx.unitNumber}` : ''}
+
+RE: 5 Day Notice to Pay Rent or Quit
+
+Dear ${ctx.tenantName},
+
+You are hereby notified that your rent is past due${ctx.totalOwed ? ` in the amount of ${ctx.totalOwed}` : ''}${ctx.monthsBehind ? `, covering ${ctx.monthsBehind} month${ctx.monthsBehind > 1 ? 's' : ''} of unpaid rent` : ''}.
+
+Pursuant to Illinois law (735 ILCS 5/9 209), you are required to pay the full amount due within five (5) days of receiving this notice. If payment in full is not received within that time, your right to possession of the premises will terminate and legal proceedings to recover possession may be commenced against you.
+
+Payment of the entire past due balance must be made in full to:
+
+${ctx.companyName}
+${ctx.companyAddress}
+
+Only payment of the full amount owed will stop these proceedings. A partial payment does not waive this notice unless agreed to in writing.
+
+This notice is served upon you as required by law.
+
+${ctx.companyName}
+${ctx.companyAddress}
+${ctx.companyPhone}`,
+  },
+
   violation: {
     title: 'Lease Violation Notice',
     body: (ctx) =>
@@ -176,6 +206,7 @@ ${ctx.companyPhone}`,
 const TYPE_LABEL: Record<NoticeType, string> = {
   late_rent: 'Late Rent',
   pre_5_day: 'Pre 5 Day',
+  five_day: '5 Day Notice',
   violation: 'Lease Violation',
   non_renewal: 'Non-Renewal',
   rent_increase: 'Rent Increase',
@@ -398,6 +429,9 @@ export function NoticeSection({
                 <Button size="sm" variant="outline" onClick={() => openCreate('pre_5_day')}>
                   Pre 5 Day
                 </Button>
+                <Button size="sm" variant="outline" onClick={() => openCreate('five_day')}>
+                  5 Day Notice
+                </Button>
                 <Button size="sm" variant="outline" onClick={() => openCreate('violation')}>
                   Violation
                 </Button>
@@ -508,6 +542,7 @@ export function NoticeSection({
               value={formType} onChange={e => handleTemplateChange(e.target.value as NoticeType)}>
               <option value="late_rent">Late Rent</option>
               <option value="pre_5_day">Pre 5 Day Warning</option>
+              <option value="five_day">5 Day Notice to Pay/Quit</option>
               <option value="violation">Lease Violation</option>
               <option value="non_renewal">Non-Renewal</option>
               <option value="rent_increase">Rent Increase</option>
