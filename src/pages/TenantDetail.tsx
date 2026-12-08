@@ -176,6 +176,10 @@ export function TenantDetail() {
   const [docs, setDocs] = useState<AppDocument[]>([]);
   const [uploadingDoc, setUploadingDoc] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  // Separate input for the "No lease uploaded" shortcut on the Overview tab:
+  // the Documents section's own input only mounts on the Documents & Legal tab,
+  // so the Overview button needs an input that is always present.
+  const leaseInputRef = useRef<HTMLInputElement>(null);
   const hasLeaseDoc = useMemo(() => docs.some(d => /lease/i.test(d.name)), [docs]);
 
   // Credits
@@ -1111,6 +1115,7 @@ export function TenantDetail() {
     } finally {
       setUploadingDoc(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
+      if (leaseInputRef.current) leaseInputRef.current.value = '';
     }
   };
 
@@ -1747,16 +1752,19 @@ export function TenantDetail() {
                 </div>
                 <div className="flex items-center gap-2">
                   {hasLeaseDoc ? (
-                    <button type="button" onClick={() => document.getElementById('docs-section')?.scrollIntoView({ behavior: 'smooth' })} className="flex items-center gap-2 hover:opacity-80 transition-opacity">
+                    <button type="button" onClick={() => setProfileTab('legal')} className="flex items-center gap-2 hover:opacity-80 transition-opacity">
                       <CheckCircle className="h-3.5 w-3.5 text-success" />
                       <span className="text-success text-sm font-medium">Lease on file</span>
                     </button>
                   ) : (
-                    <button type="button" onClick={() => fileInputRef.current?.click()} className="flex items-center gap-2 hover:opacity-80 transition-opacity">
-                      <AlertCircle className="h-3.5 w-3.5 text-warning" />
-                      <span className="text-warning text-sm">No lease uploaded</span>
-                      <Upload className="h-3 w-3 text-warning" />
-                    </button>
+                    <>
+                      <input ref={leaseInputRef} type="file" className="hidden" onChange={handleUploadDoc} />
+                      <button type="button" disabled={uploadingDoc} onClick={() => leaseInputRef.current?.click()} className="flex items-center gap-2 hover:opacity-80 transition-opacity disabled:opacity-50">
+                        <AlertCircle className="h-3.5 w-3.5 text-warning" />
+                        <span className="text-warning text-sm">{uploadingDoc ? 'Uploading...' : 'No lease uploaded'}</span>
+                        <Upload className="h-3 w-3 text-warning" />
+                      </button>
+                    </>
                   )}
                 </div>
                 <div className="flex items-center gap-2 text-ink">
