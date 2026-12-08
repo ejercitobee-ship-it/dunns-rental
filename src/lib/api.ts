@@ -492,6 +492,11 @@ export const leasesApi = {
 export interface PaymentCreateData extends Omit<RentPayment, 'id'> {
   debitCreditBalance?: boolean;
   allocations?: Array<{ month: number; year: number; amount: number; type?: 'rent' | 'late_fee' }>;
+  // When the caller is managing a payment plan explicitly (e.g. the Record
+  // Payment modal records the plan installment + income itself), set this so
+  // the server does NOT also silently auto-mark a plan installment for this
+  // rent payment, which would double-tick the schedule.
+  skipPlanLink?: boolean;
 }
 
 export interface PaymentUpdateData extends RentPayment {
