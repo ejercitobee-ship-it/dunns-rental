@@ -2111,6 +2111,11 @@ export const paymentPlansApi = {
     status?: string;
     notes?: string;
     tenantSignatureDate?: string;
+    reason?: string;
+    // Editing plan terms (amount + schedule) is only accepted by the server
+    // while no installment has been paid yet.
+    totalAmount?: number;
+    installments?: { dueDate: string; amount: number }[];
   }): Promise<{ success: boolean }> =>
     apiRequest(`/payment-plans/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
 

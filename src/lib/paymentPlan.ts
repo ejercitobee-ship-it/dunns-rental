@@ -15,6 +15,23 @@ export function frequencyPeriod(frequency: PlanFrequency): string {
   return frequency === 'weekly' ? 'week' : frequency === 'daily' ? 'day' : 'month';
 }
 
+/** Whole days between two "YYYY-MM-DD" days, timezone free. */
+function dayGap(a: string, b: string): number {
+  const [ay, am, ad] = a.split('-').map(Number);
+  const [by, bm, bd] = b.split('-').map(Number);
+  return Math.round((Date.UTC(by, bm - 1, bd) - Date.UTC(ay, am - 1, ad)) / 86400000);
+}
+
+/** Infer the cadence of an existing schedule from the gap between its first two
+ *  due dates, so an edit form can preselect the right frequency. */
+export function inferFrequency(installments: { due_date: string }[]): PlanFrequency {
+  if (installments.length < 2) return 'monthly';
+  const gap = dayGap(installments[0].due_date, installments[1].due_date);
+  if (gap <= 2) return 'daily';
+  if (gap <= 10) return 'weekly';
+  return 'monthly';
+}
+
 /**
  * Build the installment schedule for a plan.
  * @param totalAmount total owed across the plan

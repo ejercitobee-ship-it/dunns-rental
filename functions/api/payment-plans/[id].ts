@@ -47,8 +47,66 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       status?: string;
       notes?: string;
       tenantSignatureDate?: string;
+      reason?: string;
+      totalAmount?: number;
+      installments?: { dueDate: string; amount: number }[];
     };
 
+    const plan = await env.DB.prepare(
+      `SELECT pp.tenant_id, t.first_name, t.last_name FROM payment_plans pp LEFT JOIN tenants t ON t.id = pp.tenant_id WHERE pp.id = ?`
+    ).bind(id).first<{ tenant_id: string | null; first_name: string | null; last_name: string | null }>();
+    if (!plan) return jsonError('Payment plan not found', 404);
+    const tenantName = [plan.first_name, plan.last_name].filter(Boolean).join(' ') || undefined;
+
+    // Editing the amount or schedule (a "terms" edit) rebuilds the installments.
+    // Only allowed before any installment has been paid.
+    const isTermsEdit = body.installments !== undefined || body.totalAmount !== undefined;
+    if (isTermsEdit) {
+      const paid = await env.DB.prepare(
+        `SELECT 1 FROM payment_plan_installments WHERE plan_id = ? AND status = 'paid' LIMIT 1`
+      ).bind(id).first();
+      if (paid) {
+        return jsonError('Cannot change the amount or schedule after a payment has been recorded. Cancel the plan and create a new one instead.', 400);
+      }
+      if (!body.installments?.length || !body.totalAmount || body.totalAmount <= 0) {
+        return jsonError('totalAmount and installments are required to edit plan terms', 400);
+      }
+      const startDate = body.installments[0].dueDate;
+      const stmts = [
+        env.DB.prepare(
+          `UPDATE payment_plans
+             SET total_amount = ?, num_installments = ?, start_date = ?, reason = ?, notes = ?, updated_at = unixepoch()
+           WHERE id = ?`
+        ).bind(
+          body.totalAmount, body.installments.length, startDate,
+          body.reason ?? null, body.notes ?? null, id,
+        ),
+        env.DB.prepare('DELETE FROM payment_plan_installments WHERE plan_id = ?').bind(id),
+      ];
+      for (let i = 0; i < body.installments.length; i++) {
+        const inst = body.installments[i];
+        stmts.push(
+          env.DB.prepare(
+            `INSERT INTO payment_plan_installments (id, plan_id, installment_number, due_date, amount)
+             VALUES (?, ?, ?, ?, ?)`
+          ).bind(crypto.randomUUID(), id, i + 1, inst.dueDate, inst.amount)
+        );
+      }
+      stmts.push(logActivityStmt(env.DB, auth, {
+        module: 'finances',
+        action: 'Edited a payment plan',
+        targetType: 'payment-plans',
+        targetId: id,
+        tenantId: plan.tenant_id || undefined,
+        targetName: tenantName,
+        description: `$${body.totalAmount.toFixed(2)} in ${body.installments.length} installments`,
+        newValues: { totalAmount: body.totalAmount, numInstallments: body.installments.length, reason: body.reason ?? null },
+      }));
+      await env.DB.batch(stmts);
+      return jsonOk({ success: true });
+    }
+
+    // Otherwise a light edit: status, signature, reason, and/or notes.
     const sets: string[] = ['updated_at = unixepoch()'];
     const binds: unknown[] = [];
 
@@ -60,13 +118,10 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       binds.push(body.status);
     }
     if (body.notes !== undefined) { sets.push('notes = ?'); binds.push(body.notes); }
+    if (body.reason !== undefined) { sets.push('reason = ?'); binds.push(body.reason); }
     if (body.tenantSignatureDate !== undefined) { sets.push('tenant_signature_date = ?'); binds.push(body.tenantSignatureDate); }
 
     binds.push(id);
-
-    const plan = await env.DB.prepare(
-      `SELECT pp.tenant_id, t.first_name, t.last_name FROM payment_plans pp LEFT JOIN tenants t ON t.id = pp.tenant_id WHERE pp.id = ?`
-    ).bind(id).first<{ tenant_id: string | null; first_name: string | null; last_name: string | null }>();
 
     await env.DB.batch([
       env.DB.prepare(
@@ -77,8 +132,8 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         action: body.status ? `Updated payment plan status to ${body.status}` : 'Updated a payment plan',
         targetType: 'payment-plans',
         targetId: id,
-        tenantId: plan?.tenant_id || undefined,
-        targetName: plan ? [plan.first_name, plan.last_name].filter(Boolean).join(' ') : undefined,
+        tenantId: plan.tenant_id || undefined,
+        targetName: tenantName,
         newValues: body,
       }),
     ]);
