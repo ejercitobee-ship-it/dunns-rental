@@ -1290,6 +1290,7 @@ export function TenantDetail() {
   // record-payment flow, it is saved as an office-only file in the tenant's
   // Drive folder named for the month; it is not shown to the tenant.
   const [proofUploadingId, setProofUploadingId] = useState<string | null>(null);
+  const [proofModalPayment, setProofModalPayment] = useState<{ id: string; month: number; year: number; amount: number } | null>(null);
   const handleAddProof = async (p: { id: string; month: number; year: number }, file: File) => {
     if (!file || !id) return;
     setProofUploadingId(p.id);
@@ -1304,6 +1305,7 @@ export function TenantDetail() {
       await documentsApi.upload(named, { tenantId: id, officeOnly: true });
       setDocs(await documentsApi.list(id));
       showToast('Proof of payment saved to the tenant\'s documents.', 'success');
+      setProofModalPayment(null);
     } catch (err) {
       showToast((err as Error).message || 'Could not upload the proof', 'error');
     } finally {
@@ -2754,8 +2756,20 @@ export function TenantDetail() {
                   return (
                   <tr key={p.id} className={`border-b border-line last:border-0${isCredit ? ' bg-amber-50/50 dark:bg-amber-950/20' : ''}`}>
                     <td className="py-3 px-5 text-sm text-ink">
-                      {formatMonthYear(p.month, p.year)}
-                      {isCredit && <span className="ml-1.5 text-xs font-medium text-amber-600 dark:text-amber-400">Credit</span>}
+                      <span className="inline-flex items-center gap-1.5">
+                        {formatMonthYear(p.month, p.year)}
+                        {isCredit && <span className="text-xs font-medium text-amber-600 dark:text-amber-400">Credit</span>}
+                        {!isCredit && hasPermission('rents_record') && (
+                          <button
+                            type="button"
+                            onClick={() => setProofModalPayment({ id: p.id, month: p.month, year: p.year, amount: p.amount })}
+                            className="text-faint hover:text-primary"
+                            title="Add proof of payment"
+                          >
+                            <Edit2 className="h-3 w-3" />
+                          </button>
+                        )}
+                      </span>
                     </td>
                     <td className={`py-3 px-5 text-sm text-right tnum ${isCredit ? 'text-amber-600 dark:text-amber-400' : 'text-ink'}`}>{formatCurrency(p.amount)}</td>
                     <td className="py-3 px-5 text-sm text-muted">{isCredit ? (p.creditReason === 'maintenance' ? 'Repair/Maintenance' : p.creditReason === 'proration' ? 'Proration' : 'Credit') : formatMethod(p.paymentMethod)}</td>
@@ -2802,21 +2816,6 @@ export function TenantDetail() {
                         </button>
                       ) : (
                         <span className="text-faint">—</span>
-                      )}
-                      {!isCredit && hasPermission('rents_record') && (
-                        <label
-                          className={`block mt-1 text-xs font-medium cursor-pointer ${proofUploadingId === p.id ? 'text-faint' : 'text-muted hover:text-ink'}`}
-                          title="Attach proof of payment (screenshot / image). Stored in the tenant's folder, office-only."
-                        >
-                          {proofUploadingId === p.id ? 'Uploading…' : '+ Add proof'}
-                          <input
-                            type="file"
-                            accept="image/*,.pdf"
-                            className="hidden"
-                            disabled={proofUploadingId === p.id}
-                            onChange={(e) => { const f = e.target.files?.[0]; if (f) handleAddProof(p, f); e.target.value = ''; }}
-                          />
-                        </label>
                       )}
                     </td>
                   </tr>
@@ -3089,6 +3088,38 @@ export function TenantDetail() {
             </Button>
           </div>
         </div>
+      </Modal>
+
+      {/* Add proof of payment to a recorded payment after the fact */}
+      <Modal
+        isOpen={!!proofModalPayment}
+        onClose={() => (proofUploadingId ? undefined : setProofModalPayment(null))}
+        title="Add proof of payment"
+        size="sm"
+      >
+        {proofModalPayment && (
+          <div className="space-y-4">
+            <p className="text-sm text-muted">
+              Attach a screenshot or file as proof for the{' '}
+              <span className="font-medium text-ink">{formatMonthYear(proofModalPayment.month, proofModalPayment.year)}</span>{' '}
+              payment of <span className="font-medium text-ink">{formatCurrency(proofModalPayment.amount)}</span>. It is saved in the tenant's documents (office-only) and is not shown to the tenant.
+            </p>
+            <label
+              className={`flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-line px-4 py-8 text-sm font-medium cursor-pointer ${proofUploadingId ? 'text-faint' : 'text-muted hover:text-ink hover:border-primary'}`}
+            >
+              <Paperclip className="h-5 w-5" />
+              {proofUploadingId ? 'Uploading…' : 'Choose a file to upload'}
+              <span className="text-xs text-faint">Image or PDF</span>
+              <input
+                type="file"
+                accept="image/*,.pdf"
+                className="hidden"
+                disabled={!!proofUploadingId}
+                onChange={(e) => { const f = e.target.files?.[0]; if (f && proofModalPayment) handleAddProof(proofModalPayment, f); e.target.value = ''; }}
+              />
+            </label>
+          </div>
+        )}
       </Modal>
 
       {/* Super-admin edit move-in fee modal */}
