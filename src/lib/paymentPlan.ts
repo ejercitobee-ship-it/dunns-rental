@@ -1,0 +1,59 @@
+// Shared payment-plan schedule math, used by the admin Payment Plans page and
+// the Payment Plans section on a tenant profile so both build identical
+// schedules. Installments divide the total evenly with any rounding remainder
+// landing on the last payment, spaced monthly, weekly, or daily.
+
+export type PlanFrequency = 'monthly' | 'weekly' | 'daily';
+
+/** Human word for a cadence, e.g. "weekly". */
+export function frequencyWord(frequency: PlanFrequency): string {
+  return frequency === 'weekly' ? 'weekly' : frequency === 'daily' ? 'daily' : 'monthly';
+}
+
+/** Singular period for a cadence, e.g. "week" (used in "one payment per week"). */
+export function frequencyPeriod(frequency: PlanFrequency): string {
+  return frequency === 'weekly' ? 'week' : frequency === 'daily' ? 'day' : 'month';
+}
+
+/**
+ * Build the installment schedule for a plan.
+ * @param totalAmount total owed across the plan
+ * @param count number of installments (1..24)
+ * @param startDate first due date, "YYYY-MM-DD" (a local calendar day)
+ * @param frequency how far apart the installments fall
+ */
+export function buildInstallments(
+  totalAmount: number,
+  count: number,
+  startDate: string,
+  frequency: PlanFrequency,
+): { dueDate: string; amount: number }[] {
+  const perInst = Math.floor((totalAmount * 100) / count) / 100;
+  const remainder = Math.round((totalAmount - perInst * count) * 100) / 100;
+
+  const [y0, m0, d0] = startDate.split('-').map(Number);
+  const installments: { dueDate: string; amount: number }[] = [];
+
+  for (let i = 0; i < count; i++) {
+    let dueDate: string;
+    if (frequency === 'monthly') {
+      // Walk forward by whole months, clamping the day to the month's length
+      // so e.g. a 31st start lands on the 28th/30th where needed.
+      const m = (m0 - 1) + i;
+      const y = y0 + Math.floor(m / 12);
+      const mo = (m % 12) + 1;
+      const day = Math.min(d0, new Date(y, mo, 0).getDate());
+      dueDate = `${y}-${String(mo).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    } else {
+      // Weekly or daily: step by whole days off a fresh local-midnight date,
+      // which keeps the calendar day exact across DST.
+      const step = frequency === 'weekly' ? 7 : 1;
+      const d = new Date(y0, m0 - 1, d0);
+      d.setDate(d.getDate() + step * i);
+      dueDate = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+    installments.push({ dueDate, amount: i === count - 1 ? perInst + remainder : perInst });
+  }
+
+  return installments;
+}
