@@ -10,6 +10,7 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
+import { TenantFlags, useTenantFlagMaps } from '../components/TenantFlags';
 import { PageHeader } from '../components/ui/PageHeader';
 import { StatCard } from '../components/ui/StatCard';
 import { CHART_TOOLTIP, CHART_AXIS, CHART_GRID } from '../components/ui/chartConstants';
@@ -101,6 +102,7 @@ export function Rents() {
   } = useApp();
   const { hasPermission } = useAuth();
   const { showToast } = useToast();
+  const { flagsFor } = useTenantFlagMaps();
   const pastDueThreshold = usePastDueMonths();
   const [searchTerm, setSearchTerm] = useState('');
   const [yearFilter, setYearFilter] = useState(new Date().getFullYear().toString());
@@ -1367,6 +1369,7 @@ ${companyPhone}`;
                             ) : names}
                           </div>
                           <div className="text-sm text-muted truncate">{location}</div>
+                          <TenantFlags flags={flagsFor(occupants[0]?.id, group.lease)} className="mt-1" />
                         </div>
                       </button>
 

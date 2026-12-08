@@ -15,7 +15,7 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import type { Eviction, EvictionCost, EvictionStatus, EvictionReason, EvictionCostCategory } from '../types';
 
-const STATUS_LABEL: Record<EvictionStatus, string> = {
+export const STATUS_LABEL: Record<EvictionStatus, string> = {
   notice_served: 'Notice Served',
   filed_with_lawyer: 'Filed with Lawyer',
   court_date_set: 'Court Date Set',
@@ -24,7 +24,7 @@ const STATUS_LABEL: Record<EvictionStatus, string> = {
   dismissed: 'Dismissed',
 };
 
-const STATUS_BADGE: Record<EvictionStatus, 'warning' | 'destructive' | 'secondary' | 'success' | 'default'> = {
+export const STATUS_BADGE: Record<EvictionStatus, 'warning' | 'destructive' | 'secondary' | 'success' | 'default'> = {
   notice_served: 'warning',
   filed_with_lawyer: 'destructive',
   court_date_set: 'destructive',
