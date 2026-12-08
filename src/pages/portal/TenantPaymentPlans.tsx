@@ -87,6 +87,11 @@ export function TenantPaymentPlans() {
                   <p className="text-xs text-muted-foreground">
                     {plan.num_installments} installments starting {formatDate(plan.start_date)}
                   </p>
+                  {(plan.status === 'active' || plan.status === 'defaulted') && (
+                    <p className="text-xs text-warning font-medium mt-1">
+                      These installments are in addition to your regular monthly rent.
+                    </p>
+                  )}
 
                   <div className="mt-2">
                     <div className="flex items-center justify-between text-xs text-muted-foreground mb-1">
