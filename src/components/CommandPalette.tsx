@@ -13,6 +13,7 @@ import { handymenApi, tenantsApi } from '../lib/api';
 import type { RealtorUserOption } from '../lib/api';
 import type { Handyman } from '../types';
 import { formatPhone } from '../lib/utils';
+import { tenantDisplayName } from '../lib/tenantName';
 
 const ROUTES: { name: string; path: string; icon: LucideIcon; keywords: string }[] = [
   { name: 'Dashboard', path: '/', icon: LayoutDashboard, keywords: 'home overview stats' },
@@ -109,14 +110,16 @@ export function CommandPalette() {
 
     // Tenants: search by name, email, phone, or tenant ID.
     for (const t of tenants) {
-      const fullName = `${t.firstName} ${t.lastName}`.toLowerCase();
+      const legalName = `${t.firstName} ${t.lastName}`.toLowerCase();
+      const preferred = (t.preferredName || '').toLowerCase();
       const email = (t.email || '').toLowerCase();
       const phone = (t.phone || '').replace(/\D/g, '');
       const tenantNum = (t.tenantNumber || '').toLowerCase();
       const qDigits = q.replace(/\D/g, '');
 
       if (
-        fullName.includes(q) ||
+        legalName.includes(q) ||
+        preferred.includes(q) ||
         email.includes(q) ||
         tenantNum.includes(q) ||
         (qDigits.length >= 3 && phone.includes(qDigits))
@@ -126,6 +129,10 @@ export function CommandPalette() {
         );
         const parts: string[] = [];
         if (t.tenantNumber) parts.push(t.tenantNumber);
+        // When a preferred name is shown, keep the legal name visible so the
+        // office can still confirm identity.
+        const legal = `${t.firstName} ${t.lastName}`.trim();
+        if (t.preferredName?.trim() && t.preferredName.trim() !== legal) parts.push(legal);
         if (lease) {
           const prop = lease.propertyId ? properties.find(p => p.id === lease.propertyId) : null;
           const unit = lease.unitId ? units.find(u => u.id === lease.unitId) : null;
@@ -137,7 +144,7 @@ export function CommandPalette() {
 
         out.push({
           kind: 'tenant',
-          label: `${t.firstName} ${t.lastName}`,
+          label: tenantDisplayName(t),
           sublabel: parts.join(' · ') || undefined,
           path: `/tenants/${t.id}`,
           icon: User,
