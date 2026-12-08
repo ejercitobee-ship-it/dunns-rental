@@ -15,6 +15,7 @@ import { CHART_TOOLTIP, CHART_AXIS, CHART_GRID, INCOME_COLOR, EXPENSE_COLOR } fr
 import { formatCurrency, formatDate, getMonthName, yearOf, monthOf, todayLocalDate } from '../lib/utils';
 import { expenseCategoryLabel } from '../lib/financials';
 import { TransactionDrillDown } from '../components/TransactionDrillDown';
+import { TenantFlags, useTenantFlagMaps } from '../components/TenantFlags';
 import { useApp } from '../context/AppContext';
 import { useAuth } from '../context/AuthContext';
 import { calendarApi, depositReturnsApi } from '../lib/api';
@@ -61,6 +62,7 @@ export function Dashboard() {
   const [drillExpenses, setDrillExpenses] = useState<Expense[]>([]);
   const [drillOpen, setDrillOpen] = useState(false);
   const [attentionTab, setAttentionTab] = useState<AttentionTab>('pastDue');
+  const { flagsFor } = useTenantFlagMaps();
 
   const openDrill = (title: string, exps: Expense[]) => {
     setDrillTitle(title);
@@ -937,6 +939,7 @@ export function Dashboard() {
                     <div className="flex-1 min-w-0">
                       <p className="text-[13px] font-medium text-ink truncate">{names}</p>
                       {place && <p className="text-[11px] text-muted truncate">{place}</p>}
+                      <TenantFlags flags={flagsFor(firstTenant?.id, row.lease)} className="mt-1" />
                     </div>
                     <Badge variant="destructive" className="whitespace-nowrap">{row.months} months</Badge>
                     <span className="text-[13px] font-semibold text-danger tnum flex-shrink-0">{formatCurrency(row.balance)}</span>
@@ -961,6 +964,7 @@ export function Dashboard() {
                   <div className="flex-1 min-w-0">
                     <p className="text-[13px] font-medium text-ink truncate">{row.tenantNames}</p>
                     <p className="text-[11px] text-muted truncate">{row.propertyName}{row.unitNumber ? ` · Unit ${row.unitNumber}` : ''}</p>
+                    <TenantFlags flags={flagsFor(row.firstTenantId)} className="mt-1" />
                   </div>
                   <Badge variant="destructive" className="whitespace-nowrap">
                     {row.months} {row.months === 1 ? 'month' : 'months'}
@@ -990,6 +994,7 @@ export function Dashboard() {
                     <div className="flex-1 min-w-0">
                       <p className="text-[13px] font-medium text-ink truncate">{names}</p>
                       {where && <p className="text-[11px] text-muted truncate">{where}</p>}
+                      <TenantFlags flags={flagsFor(row.occupants[0]?.id, row.lease)} className="mt-1" />
                     </div>
                     {(() => {
                       const soon = row.days <= 90;

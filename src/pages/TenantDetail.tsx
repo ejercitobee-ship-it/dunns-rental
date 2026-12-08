@@ -32,6 +32,7 @@ import { DepositReturnSection } from '../components/DepositReturnSection';
 import { InspectionSection } from '../components/InspectionSection';
 import { NoticeSection } from '../components/NoticeSection';
 import { EvictionSection, EvictionBadge } from '../components/EvictionSection';
+import { PaymentPlanBadge } from '../components/TenantFlags';
 import { PaymentPlansSection } from '../components/PaymentPlansSection';
 import { STATUS_LABEL as MAINT_STATUS_LABEL, STATUS_BADGE as MAINT_STATUS_BADGE, tradeLabel, isActiveStatus } from '../lib/maintenance';
 import { SendPaymentLinkModal } from '../components/SendPaymentLinkModal';
@@ -1575,6 +1576,7 @@ export function TenantDetail() {
                 </Badge>
               )}
               {id && <EvictionBadge tenantId={id} />}
+              {id && <PaymentPlanBadge tenantId={id} />}
             </div>
           </div>
         </div>
