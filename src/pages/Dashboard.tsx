@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import type { CSSProperties } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   DollarSign, ArrowUpRight, ArrowDownRight,
@@ -42,6 +43,29 @@ const COLORS = [
   '#5b6abf', '#c2553a', '#3a8a6e', '#8b6f47', '#6b4c8a',
   '#2e8b8b', '#b5651d', '#5f7a3a', '#9b3a5f', '#4a7a9b',
 ];
+
+// Mint accent + dark chart tokens for the dark feature card (the light-card
+// equivalents live in chartConstants).
+const MINT = '#8ee6b0';
+const DARK_AXIS = { stroke: 'rgba(255,255,255,0.45)', fontSize: 11, tickLine: false as const, axisLine: false as const };
+const DARK_GRID = { strokeDasharray: '3 3', stroke: 'rgba(255,255,255,0.1)', vertical: false as const };
+const DARK_TOOLTIP: CSSProperties = {
+  borderRadius: '10px',
+  border: '1px solid rgba(255,255,255,0.15)',
+  background: '#16332a',
+  boxShadow: '0 8px 24px rgba(0,0,0,0.35)',
+  fontSize: '13px',
+};
+
+// Frosted-glass surface for the body cards: translucent white over the Trends
+// backdrop glow, a soft lift, and a bright top edge. Kept opaque enough (0.62)
+// that charts and figures stay legible.
+const GLASS_CARD = 'relative overflow-hidden rounded-[14px] backdrop-blur-xl transition-all';
+const GLASS_CARD_STYLE: CSSProperties = {
+  background: 'rgba(255,255,255,0.62)',
+  border: '0.5px solid rgba(255,255,255,0.7)',
+  boxShadow: '0 10px 30px -18px rgba(16,51,42,0.3), inset 0 1px 0 rgba(255,255,255,0.8)',
+};
 
 export function Dashboard() {
   const navigate = useNavigate();
@@ -685,105 +709,120 @@ export function Dashboard() {
           ================================================================ */}
       <h2 className="section-heading mt-2">Trends</h2>
 
-      {/* Rent collection pace: selected month vs the month before it, cumulative by day; month stepper in the header */}
-      <Card className="group cursor-pointer hover:border-line-strong hover:shadow-[0_4px_16px_rgba(27,26,23,0.08)] transition-all" onClick={() => navigate('/rents')}>
-        <CardHeader>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <CardTitle className="flex items-center gap-2.5">
-              <span className="w-10 h-10 rounded-xl bg-primary-soft text-primary grid place-items-center [&_svg]:h-[20px] [&_svg]:w-[20px] shadow-[inset_0_1px_0_rgba(255,255,255,0.5)]"><Activity /></span>
-              Rent collection pace
-              <ArrowRight className="h-4 w-4 text-faint opacity-0 group-hover:opacity-100 transition-opacity" />
-            </CardTitle>
-            {collectionPace.hasData && (() => {
-              const delta = collectionPace.thisToDate - collectionPace.lastSameDay;
-              const ahead = delta >= 0;
-              return (
-                <div className="text-right">
-                  <div className="text-lg font-semibold text-ink tnum">{formatCurrency(collectionPace.thisToDate)}</div>
-                  <div className={`text-xs font-medium ${ahead ? 'text-positive' : 'text-danger'}`}>
-                    {ahead ? '▲' : '▼'} {formatCurrency(Math.abs(delta))} {ahead ? 'ahead of' : 'behind'} {collectionPace.lastLabel}{collectionPace.isCurrentMonth ? ' by this day' : ''}
-                  </div>
-                </div>
-              );
-            })()}
-          </div>
-          {/* Month stepper: walk back to compare any month with the one before it */}
-          <div className="flex items-center gap-1.5 mt-3" onClick={e => e.stopPropagation()}>
-            <button
-              type="button"
-              onClick={() => setPaceMonthsBack(b => b + 1)}
-              className="p-1.5 rounded-lg text-muted hover:text-ink hover:bg-canvas transition-colors"
-              title="Earlier month"
-              aria-label="Earlier month"
-            ><ChevronLeft className="h-4 w-4" /></button>
-            <span className="text-sm font-medium text-ink min-w-[120px] text-center tabular-nums">{collectionPace.thisLabel}</span>
-            <button
-              type="button"
-              onClick={() => setPaceMonthsBack(b => Math.max(0, b - 1))}
-              disabled={collectionPace.monthsBack === 0}
-              className="p-1.5 rounded-lg text-muted hover:text-ink hover:bg-canvas transition-colors disabled:opacity-30 disabled:hover:bg-transparent disabled:cursor-not-allowed"
-              title="Later month"
-              aria-label="Later month"
-            ><ChevronRight className="h-4 w-4" /></button>
-            {collectionPace.monthsBack > 0 && (
-              <button
-                type="button"
-                onClick={() => setPaceMonthsBack(0)}
-                className="ml-1 text-xs text-primary font-medium hover:underline"
-              >This month</button>
-            )}
-          </div>
-        </CardHeader>
-        <CardContent>
-          {!collectionPace.hasData ? (
-            <p className="text-center text-sm text-muted py-12">No rent collected in {collectionPace.thisLabel} or {collectionPace.lastLabel}. Step to another month, or the line fills in as payments come in.</p>
-          ) : (
-            <>
-              <div className="flex gap-4 mb-2 text-[11px] text-muted">
-                <span className="flex items-center gap-1.5"><span className="w-3 h-0.5 rounded-sm" style={{ background: INCOME_COLOR }} />{collectionPace.thisLabel}</span>
-                <span className="flex items-center gap-1.5"><span className="w-3 border-t-2 border-dashed" style={{ borderColor: '#b0a99f' }} />{collectionPace.lastLabel}</span>
-              </div>
-              <ResponsiveContainer width="100%" height={260}>
-                <LineChart data={collectionPace.rows} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
-                  <CartesianGrid {...CHART_GRID} />
-                  <XAxis dataKey="day" {...CHART_AXIS} tickFormatter={(v) => String(v)} interval="preserveStartEnd" minTickGap={16} />
-                  <YAxis tickFormatter={(value) => `$${Number(value) / 1000}k`} {...CHART_AXIS} />
-                  <Tooltip
-                    formatter={(value) => formatCurrency(Number(value))}
-                    labelFormatter={(label) => `Day ${label}`}
-                    cursor={{ stroke: 'rgba(27,26,23,0.12)' }}
-                    contentStyle={CHART_TOOLTIP}
-                  />
-                  <Line
-                    type="monotone"
-                    dataKey="lastMonth"
-                    name={collectionPace.lastLabel}
-                    stroke="#b0a99f"
-                    strokeWidth={2}
-                    strokeDasharray="4 4"
-                    dot={false}
-                    connectNulls
-                  />
-                  <Line
-                    type="monotone"
-                    dataKey="thisMonth"
-                    name={collectionPace.thisLabel}
-                    stroke={INCOME_COLOR}
-                    strokeWidth={2.5}
-                    dot={false}
-                    activeDot={{ r: 4 }}
-                    connectNulls={false}
-                  />
-                </LineChart>
-              </ResponsiveContainer>
-            </>
-          )}
-        </CardContent>
-      </Card>
+      <div className="relative">
+        {/* Soft evergreen backdrop so the frosted glass cards have light to refract */}
+        <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden rounded-[20px]">
+          <span className="absolute rounded-full" style={{ top: -40, left: '8%', width: 320, height: 320, background: 'radial-gradient(circle, rgba(142,230,176,0.3) 0%, transparent 70%)', filter: 'blur(26px)' }} />
+          <span className="absolute rounded-full" style={{ bottom: -60, right: '4%', width: 340, height: 340, background: 'radial-gradient(circle, rgba(36,80,63,0.16) 0%, transparent 72%)', filter: 'blur(30px)' }} />
+        </div>
 
-      <div className="grid gap-4 md:grid-cols-[5fr_3fr]">
+        <div className="relative space-y-3">
+          {/* Rent collection pace — dark glass feature card that echoes the hero */}
+          <div
+            onClick={() => navigate('/rents')}
+            className="group relative overflow-hidden rounded-[18px] cursor-pointer shadow-[0_12px_32px_-16px_rgba(16,51,42,0.6)]"
+            style={{ background: 'radial-gradient(120% 160% at 0% 0%, #1f5240 0%, transparent 55%), linear-gradient(160deg, #143127 0%, #0b1f19 100%)' }}
+          >
+            <div className="relative z-10 p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5 text-[15px] font-medium text-white">
+                  <span className="w-10 h-10 rounded-xl grid place-items-center [&_svg]:h-5 [&_svg]:w-5 text-[#8ee6b0]" style={{ background: 'rgba(142,230,176,0.15)', border: '0.5px solid rgba(142,230,176,0.3)' }}><Activity /></span>
+                  Rent collection pace
+                  <ArrowRight className="h-4 w-4 text-white/40 opacity-0 group-hover:opacity-100 transition-opacity" />
+                </div>
+                {collectionPace.hasData && (() => {
+                  const delta = collectionPace.thisToDate - collectionPace.lastSameDay;
+                  const ahead = delta >= 0;
+                  return (
+                    <div className="text-right">
+                      <div className="text-lg font-semibold text-white tnum">{formatCurrency(collectionPace.thisToDate)}</div>
+                      <div className="text-xs font-medium" style={{ color: ahead ? MINT : '#f3b0a8' }}>
+                        {ahead ? '▲' : '▼'} {formatCurrency(Math.abs(delta))} {ahead ? 'ahead of' : 'behind'} {collectionPace.lastLabel}{collectionPace.isCurrentMonth ? ' by this day' : ''}
+                      </div>
+                    </div>
+                  );
+                })()}
+              </div>
+              {/* Month stepper: walk back to compare any month with the one before it */}
+              <div className="flex items-center gap-1.5 mt-3" onClick={e => e.stopPropagation()}>
+                <button
+                  type="button"
+                  onClick={() => setPaceMonthsBack(b => b + 1)}
+                  className="p-1.5 rounded-lg text-white/70 hover:text-white hover:bg-white/10 transition-colors"
+                  title="Earlier month"
+                  aria-label="Earlier month"
+                ><ChevronLeft className="h-4 w-4" /></button>
+                <span className="text-sm font-medium text-white min-w-[120px] text-center tabular-nums">{collectionPace.thisLabel}</span>
+                <button
+                  type="button"
+                  onClick={() => setPaceMonthsBack(b => Math.max(0, b - 1))}
+                  disabled={collectionPace.monthsBack === 0}
+                  className="p-1.5 rounded-lg text-white/70 hover:text-white hover:bg-white/10 transition-colors disabled:opacity-30 disabled:hover:bg-transparent disabled:cursor-not-allowed"
+                  title="Later month"
+                  aria-label="Later month"
+                ><ChevronRight className="h-4 w-4" /></button>
+                {collectionPace.monthsBack > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setPaceMonthsBack(0)}
+                    className="ml-1 text-xs font-medium hover:underline"
+                    style={{ color: MINT }}
+                  >This month</button>
+                )}
+              </div>
+              <div className="mt-4">
+                {!collectionPace.hasData ? (
+                  <p className="text-center text-sm text-white/60 py-12">No rent collected in {collectionPace.thisLabel} or {collectionPace.lastLabel}. Step to another month, or the line fills in as payments come in.</p>
+                ) : (
+                  <>
+                    <div className="flex gap-4 mb-2 text-[11px] text-white/60">
+                      <span className="flex items-center gap-1.5"><span className="w-3 h-0.5 rounded-sm" style={{ background: MINT }} />{collectionPace.thisLabel}</span>
+                      <span className="flex items-center gap-1.5"><span className="w-3 border-t-2 border-dashed" style={{ borderColor: '#b0a99f' }} />{collectionPace.lastLabel}</span>
+                    </div>
+                    <ResponsiveContainer width="100%" height={240}>
+                      <LineChart data={collectionPace.rows} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
+                        <CartesianGrid {...DARK_GRID} />
+                        <XAxis dataKey="day" {...DARK_AXIS} tickFormatter={(v) => String(v)} interval="preserveStartEnd" minTickGap={16} />
+                        <YAxis tickFormatter={(value) => `$${Number(value) / 1000}k`} {...DARK_AXIS} />
+                        <Tooltip
+                          formatter={(value) => formatCurrency(Number(value))}
+                          labelFormatter={(label) => `Day ${label}`}
+                          cursor={{ stroke: 'rgba(255,255,255,0.2)' }}
+                          contentStyle={DARK_TOOLTIP}
+                          labelStyle={{ color: '#fff' }}
+                          itemStyle={{ color: '#fff' }}
+                        />
+                        <Line
+                          type="monotone"
+                          dataKey="lastMonth"
+                          name={collectionPace.lastLabel}
+                          stroke="#b0a99f"
+                          strokeWidth={2}
+                          strokeDasharray="4 4"
+                          dot={false}
+                          connectNulls
+                        />
+                        <Line
+                          type="monotone"
+                          dataKey="thisMonth"
+                          name={collectionPace.thisLabel}
+                          stroke={MINT}
+                          strokeWidth={2.5}
+                          dot={false}
+                          activeDot={{ r: 4 }}
+                          connectNulls={false}
+                        />
+                      </LineChart>
+                    </ResponsiveContainer>
+                  </>
+                )}
+              </div>
+            </div>
+          </div>
+
+      <div className="grid gap-3 md:grid-cols-[3fr_2fr]">
         {/* Income vs Expenses bar chart */}
-        <Card className="group cursor-pointer hover:border-line-strong hover:shadow-[0_4px_16px_rgba(27,26,23,0.08)] transition-all" onClick={() => navigate('/finances')}>
+        <Card style={GLASS_CARD_STYLE} className={`${GLASS_CARD} group cursor-pointer hover:-translate-y-0.5`} onClick={() => navigate('/finances')}>
           <CardHeader>
             <CardTitle className="flex items-center gap-2.5">
               <span className="w-10 h-10 rounded-xl bg-primary-soft text-primary grid place-items-center [&_svg]:h-[20px] [&_svg]:w-[20px] shadow-[inset_0_1px_0_rgba(255,255,255,0.5)]"><BarChart3 /></span>
@@ -814,7 +853,7 @@ export function Dashboard() {
         </Card>
 
         {/* Expenses by Category */}
-        <Card className="group cursor-pointer hover:border-line-strong hover:shadow-[0_4px_16px_rgba(27,26,23,0.08)] transition-all" onClick={() => navigate('/finances')}>
+        <Card style={GLASS_CARD_STYLE} className={`${GLASS_CARD} group cursor-pointer hover:-translate-y-0.5`} onClick={() => navigate('/finances')}>
           <CardHeader>
             <div className="flex items-center justify-between">
               <CardTitle className="flex items-center gap-2.5">
@@ -888,7 +927,7 @@ export function Dashboard() {
 
       {/* Upcoming Activities */}
       {upcomingActivities.length > 0 && (
-        <Card>
+        <Card style={GLASS_CARD_STYLE} className={GLASS_CARD}>
           <CardHeader>
             <CardTitle className="flex items-center gap-2.5">
               <span className="w-10 h-10 rounded-xl bg-primary-soft text-primary grid place-items-center [&_svg]:h-[20px] [&_svg]:w-[20px] shadow-[inset_0_1px_0_rgba(255,255,255,0.5)]"><CalendarDays /></span>
@@ -943,6 +982,8 @@ export function Dashboard() {
           </CardContent>
         </Card>
       )}
+        </div>
+      </div>
 
       {/* ================================================================
           ZONE 3: NEEDS ATTENTION — tab-free, ranked by severity. Money owed
