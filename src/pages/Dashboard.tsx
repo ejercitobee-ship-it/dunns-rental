@@ -15,6 +15,7 @@ import { CHART_TOOLTIP, CHART_AXIS, CHART_GRID, INCOME_COLOR, EXPENSE_COLOR } fr
 import { formatCurrency, getMonthName, yearOf, monthOf, todayLocalDate } from '../lib/utils';
 import { expenseCategoryLabel } from '../lib/financials';
 import { TransactionDrillDown } from '../components/TransactionDrillDown';
+import { TenantFlags, useTenantFlagMaps } from '../components/TenantFlags';
 import { useApp } from '../context/AppContext';
 import { useAuth } from '../context/AuthContext';
 import { calendarApi, depositReturnsApi } from '../lib/api';
@@ -86,6 +87,7 @@ export function Dashboard() {
   const [drillTitle, setDrillTitle] = useState('');
   const [drillExpenses, setDrillExpenses] = useState<Expense[]>([]);
   const [drillOpen, setDrillOpen] = useState(false);
+  const { flagsFor } = useTenantFlagMaps();
 
   const openDrill = (title: string, exps: Expense[]) => {
     setDrillTitle(title);
@@ -916,7 +918,7 @@ export function Dashboard() {
           ZONE 4: UPCOMING EVENTS + ACTION CENTER
           ================================================================ */}
       <div className="grid gap-4 lg:grid-cols-[3fr_2fr] items-start">
-        <Card className={`${PREMIUM_CLASS} overflow-hidden`} style={PREMIUM_STYLE}>
+        <Card className={`${PREMIUM_CLASS} overflow-hidden order-2`} style={PREMIUM_STYLE}>
           <CardHeader>
             <div className="flex items-center justify-between gap-2">
               <CardTitle className="flex items-center gap-2.5">
@@ -985,7 +987,7 @@ export function Dashboard() {
         </Card>
 
         {/* Action center: financial attention, operational attention, and a past-due escalation */}
-        <Card className={`${PREMIUM_CLASS} overflow-hidden`} style={PREMIUM_STYLE}>
+        <Card className={`${PREMIUM_CLASS} overflow-hidden order-1`} style={PREMIUM_STYLE}>
           <div className="flex items-center justify-between gap-3 px-5 py-3.5 border-b border-line">
             <div className="flex items-center gap-2.5">
               <span className="w-9 h-9 rounded-xl bg-danger-soft text-danger grid place-items-center [&_svg]:h-[18px] [&_svg]:w-[18px]"><AlertTriangle /></span>
@@ -1014,22 +1016,23 @@ export function Dashboard() {
                 <span className="text-faint">·</span>
                 <span className="text-muted">{vacantRows.length} vacant</span>
               </div>
-              <div className="divide-y divide-line max-h-[400px] overflow-y-auto">
+              <div className="p-3 space-y-2 max-h-[560px] overflow-y-auto">
                 {overdueList.map(row => (
                   <button
                     key={`money-${row.key}`}
                     type="button"
                     onClick={() => row.firstTenantId && navigate(`/tenants/${row.firstTenantId}`)}
-                    className="w-full flex items-center gap-3 px-4 py-2.5 text-left hover:bg-canvas/60 transition-colors"
+                    className="w-full flex items-center gap-3.5 rounded-xl border border-line bg-canvas/40 px-4 py-3.5 text-left transition-all hover:border-line-strong hover:bg-canvas/70 hover:shadow-[0_6px_16px_-10px_rgba(40,30,10,0.35)]"
                   >
-                    <span className="w-9 h-9 rounded-lg bg-danger-soft text-danger grid place-items-center flex-shrink-0 [&_svg]:h-[16px] [&_svg]:w-[16px]"><AlertTriangle /></span>
+                    <span className="w-11 h-11 rounded-xl bg-danger-soft text-danger grid place-items-center flex-shrink-0 [&_svg]:h-5 [&_svg]:w-5"><AlertTriangle /></span>
                     <div className="flex-1 min-w-0">
-                      <p className="text-[13px] font-medium text-ink truncate">{row.tenantNames}</p>
-                      <p className="text-[11px] text-muted truncate">{row.propertyName}{row.unitNumber ? ` · Unit ${row.unitNumber}` : ''}</p>
+                      <p className="text-[14px] font-medium text-ink truncate">{row.tenantNames}</p>
+                      <p className="text-[12px] text-muted truncate">{row.propertyName}{row.unitNumber ? ` · Unit ${row.unitNumber}` : ''}</p>
+                      <TenantFlags flags={flagsFor(row.firstTenantId)} className="mt-1.5" />
                     </div>
                     <div className="text-right flex-shrink-0">
-                      <p className="text-[13px] font-semibold text-danger tnum">{formatCurrency(row.total)}</p>
-                      <p className="text-[11px] text-muted">{row.months} {row.months === 1 ? 'month' : 'months'}</p>
+                      <p className="font-display text-[17px] font-semibold text-danger tnum leading-none">{formatCurrency(row.total)}</p>
+                      <p className="text-[11px] text-muted mt-1">{row.months} {row.months === 1 ? 'month' : 'months'} behind</p>
                     </div>
                   </button>
                 ))}
@@ -1039,18 +1042,18 @@ export function Dashboard() {
                     ? `${Math.abs(item.days)}d overdue`
                     : item.days === 0
                       ? (item.kind === 'deposit' ? 'Due today' : 'Expires today')
-                      : `${item.days}d`;
+                      : `${item.days}d left`;
                   return (
                     <button
                       key={`time-${item.id}`}
                       type="button"
                       onClick={() => item.tenantId && navigate(`/tenants/${item.tenantId}`)}
-                      className="w-full flex items-center gap-3 px-4 py-2.5 text-left hover:bg-canvas/60 transition-colors"
+                      className="w-full flex items-center gap-3.5 rounded-xl border border-line bg-canvas/40 px-4 py-3.5 text-left transition-all hover:border-line-strong hover:bg-canvas/70 hover:shadow-[0_6px_16px_-10px_rgba(40,30,10,0.35)]"
                     >
-                      <span className="w-9 h-9 rounded-lg bg-warning-soft text-warning grid place-items-center flex-shrink-0 [&_svg]:h-[16px] [&_svg]:w-[16px]"><CalendarDays /></span>
+                      <span className="w-11 h-11 rounded-xl bg-warning-soft text-warning grid place-items-center flex-shrink-0 [&_svg]:h-5 [&_svg]:w-5"><CalendarDays /></span>
                       <div className="flex-1 min-w-0">
-                        <p className="text-[13px] font-medium text-ink truncate">{item.name}</p>
-                        <p className="text-[11px] text-muted truncate">{item.kind === 'deposit' ? 'Deposit return' : 'Contract ending'}{item.place ? ` · ${item.place}` : ''}</p>
+                        <p className="text-[14px] font-medium text-ink truncate">{item.name}</p>
+                        <p className="text-[12px] text-muted truncate">{item.kind === 'deposit' ? 'Deposit return' : 'Contract ending'}{item.place ? ` · ${item.place}` : ''}</p>
                       </div>
                       <Badge variant={overdue ? 'destructive' : 'warning'} className="whitespace-nowrap flex-shrink-0">{label}</Badge>
                     </button>
@@ -1061,14 +1064,14 @@ export function Dashboard() {
                     key={`vac-${v.id}`}
                     type="button"
                     onClick={() => navigate('/properties')}
-                    className="w-full flex items-center gap-3 px-4 py-2.5 text-left hover:bg-canvas/60 transition-colors"
+                    className="w-full flex items-center gap-3.5 rounded-xl border border-line bg-canvas/40 px-4 py-3.5 text-left transition-all hover:border-line-strong hover:bg-canvas/70 hover:shadow-[0_6px_16px_-10px_rgba(40,30,10,0.35)]"
                   >
-                    <span className="w-9 h-9 rounded-lg bg-canvas text-muted grid place-items-center flex-shrink-0 [&_svg]:h-[16px] [&_svg]:w-[16px]"><Home /></span>
+                    <span className="w-11 h-11 rounded-xl bg-canvas text-muted grid place-items-center flex-shrink-0 [&_svg]:h-5 [&_svg]:w-5"><Home /></span>
                     <div className="flex-1 min-w-0">
-                      <p className="text-[13px] font-medium text-ink truncate">{v.propertyName}</p>
-                      <p className="text-[11px] text-muted truncate">Unit {v.unit.unitNumber} · vacant</p>
+                      <p className="text-[14px] font-medium text-ink truncate">{v.propertyName}</p>
+                      <p className="text-[12px] text-muted truncate">Unit {v.unit.unitNumber} · vacant</p>
                     </div>
-                    <span className="text-[13px] font-semibold text-primary tnum flex-shrink-0">{formatCurrency(v.unit.monthlyRent)}<span className="text-[10px] text-faint font-normal">/mo</span></span>
+                    <span className="font-display text-[16px] font-semibold text-primary tnum flex-shrink-0">{formatCurrency(v.unit.monthlyRent)}<span className="text-[10px] text-faint font-normal">/mo</span></span>
                   </button>
                 ))}
               </div>
