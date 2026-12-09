@@ -3972,7 +3972,7 @@ function AgentNotesCard({ tenantId }: { tenantId: string }) {
           className="w-full flex items-center justify-between"
         >
           <h3 className="font-semibold text-ink flex items-center gap-2">
-            <FileText className="h-4 w-4 text-faint" /> Agent Notes
+            <FileText className="h-4 w-4 text-faint" /> Internal Notes
             {!loading && notes.length > 0 && (
               <span className="text-xs font-normal text-muted bg-canvas border border-line rounded-full px-2 py-0.5">
                 {notes.length}
