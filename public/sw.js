@@ -49,7 +49,10 @@ self.addEventListener('notificationclick', (event) => {
 //   - Build assets (/assets/*): cache first, since their filenames are hashed
 //     and never change.
 //   - API and cross-origin requests: never touched.
-const CACHE = 'mhdunn-shell-v1';
+// Bump this version string whenever this file changes: the activate handler
+// deletes every cache that is not the current one, so bumping it forces each
+// client to drop the old cached assets and fetch the current build fresh.
+const CACHE = 'mhdunn-shell-v2';
 
 self.addEventListener('install', () => {
   self.skipWaiting();
