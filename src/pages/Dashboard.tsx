@@ -2,26 +2,23 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  DollarSign, ArrowUpRight, ArrowDownRight,
+  ArrowUpRight, ArrowDownRight,
   Activity, Building2, BarChart3, Users, AlertTriangle,
-  Clock, CalendarCheck, Home, ChevronLeft, ChevronRight,
+  Home, ChevronLeft, ChevronRight,
   CalendarDays, ArrowRight, PieChart as PieChartIcon, Check,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
 import { Skeleton, StatCardSkeleton } from '../components/ui/Skeleton';
-import { ContextCard } from '../components/ui/StatCard';
 import { NotificationBell } from '../components/NotificationBell';
 import { CHART_TOOLTIP, CHART_AXIS, CHART_GRID, INCOME_COLOR, EXPENSE_COLOR } from '../components/ui/chartConstants';
-import { formatCurrency, formatDate, getMonthName, yearOf, monthOf, todayLocalDate } from '../lib/utils';
+import { formatCurrency, getMonthName, yearOf, monthOf, todayLocalDate } from '../lib/utils';
 import { expenseCategoryLabel } from '../lib/financials';
 import { TransactionDrillDown } from '../components/TransactionDrillDown';
-import { TenantFlags, useTenantFlagMaps } from '../components/TenantFlags';
 import { useApp } from '../context/AppContext';
 import { useAuth } from '../context/AuthContext';
 import { calendarApi, depositReturnsApi } from '../lib/api';
 import { activeLeases, monthlyRevenue, settleMonthWithCredit, leasesOwingMonth, daysUntilLeaseEnd, vacancyLossForYear, leaseCoversMonth } from '../lib/rent';
-import { usePastDueMonths } from '../lib/usePastDueMonths';
 import type { DashboardStats, Expense, Unit, CalendarEvent, DepositReturn } from '../types';
 import {
   BarChart,
@@ -57,14 +54,23 @@ const DARK_TOOLTIP: CSSProperties = {
   fontSize: '13px',
 };
 
-// Frosted-glass surface for the body cards: translucent white over the Trends
-// backdrop glow, a soft lift, and a bright top edge. Kept opaque enough (0.62)
-// that charts and figures stay legible.
-const GLASS_CARD = 'relative overflow-hidden rounded-[14px] backdrop-blur-xl transition-all';
-const GLASS_CARD_STYLE: CSSProperties = {
-  background: 'rgba(255,255,255,0.62)',
-  border: '0.5px solid rgba(255,255,255,0.7)',
-  boxShadow: '0 10px 30px -18px rgba(16,51,42,0.3), inset 0 1px 0 rgba(255,255,255,0.8)',
+// Frosted premium surface for the cards: translucent warm cream, a blur, a
+// bright top edge, and a soft layered shadow so each card reads as a lifted
+// glass object. Kept ~0.8 opaque so numbers and charts stay legible over the
+// warm paper. Gold (#c9a96e family) is the metallic accent threaded back in.
+const GOLD = '#c9a96e';
+const GOLD_TILE = 'linear-gradient(135deg, #ecd6a4, #c2a05e)';
+const GREEN_TILE = 'linear-gradient(135deg, #9fc3b2, #2f5a48)';
+const PREMIUM_CLASS = 'rounded-2xl backdrop-blur-xl';
+const PREMIUM_STYLE: CSSProperties = {
+  background: 'linear-gradient(170deg, rgba(255,253,248,0.84), rgba(251,249,243,0.72))',
+  border: '0.5px solid rgba(236,228,211,0.9)',
+  boxShadow: '0 1px 2px rgba(40,30,10,0.04), 0 14px 30px -20px rgba(40,30,10,0.34), inset 0 1px 0 rgba(255,255,255,0.85)',
+};
+const STAT_STYLE: CSSProperties = {
+  background: 'linear-gradient(170deg, rgba(255,253,248,0.84), rgba(251,249,243,0.72))',
+  border: '0.5px solid rgba(236,228,211,0.9)',
+  boxShadow: '0 1px 2px rgba(40,30,10,0.04), 0 12px 28px -20px rgba(40,30,10,0.32), inset 0 1px 0 rgba(255,255,255,0.85)',
 };
 
 export function Dashboard() {
@@ -73,14 +79,13 @@ export function Dashboard() {
   const { user } = useAuth();
   const greetingHour = new Date().getHours();
   const greeting = greetingHour < 12 ? 'Good morning' : greetingHour < 18 ? 'Good afternoon' : 'Good evening';
-  const pastDueMonths = usePastDueMonths();
   const [expenseView, setExpenseView] = useState<'monthly' | 'annual'>('monthly');
+  const [upcomingTab, setUpcomingTab] = useState<'all' | 'week' | 'month'>('all');
   // Which month the collection-pace chart shows: 0 = this month, 1 = last month, …
   const [paceMonthsBack, setPaceMonthsBack] = useState(0);
   const [drillTitle, setDrillTitle] = useState('');
   const [drillExpenses, setDrillExpenses] = useState<Expense[]>([]);
   const [drillOpen, setDrillOpen] = useState(false);
-  const { flagsFor } = useTenantFlagMaps();
 
   const openDrill = (title: string, exps: Expense[]) => {
     setDrillTitle(title);
@@ -408,16 +413,6 @@ export function Dashboard() {
     return Array.from(groups.values()).sort((a, b) => a.name.localeCompare(b.name));
   }, [vacantUnits, properties]);
 
-  // Per-group "show more" state for the Needs attention stack.
-  const [showAllAtt, setShowAllAtt] = useState<Set<string>>(new Set());
-  const toggleAtt = (key: string) =>
-    setShowAllAtt(prev => {
-      const next = new Set(prev);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
-
   // Calendar
   const [calendarEvents, setCalendarEvents] = useState<CalendarEvent[]>([]);
   const loadCalendar = useCallback(() => {
@@ -500,7 +495,6 @@ export function Dashboard() {
     occupancy: vacantRows.length,
   };
   const totalAttention = attentionCounts.money + attentionCounts.timeSensitive + attentionCounts.occupancy;
-  const ATT_CAP = 6;
 
   // Projected rent for collection rate
   const projectedMonthlyRent = monthlyRevenue(leases);
@@ -530,218 +524,154 @@ export function Dashboard() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="relative space-y-6">
+      {/* Ambient warmth behind the frosted cards: faint evergreen + gold glows
+          so the glass has something to refract instead of flat paper. */}
+      <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
+        <span className="absolute rounded-full" style={{ top: 140, left: '-8%', width: 440, height: 440, background: 'radial-gradient(circle, rgba(142,230,176,0.12) 0%, transparent 70%)', filter: 'blur(44px)' }} />
+        <span className="absolute rounded-full" style={{ top: 520, right: '-10%', width: 480, height: 480, background: 'radial-gradient(circle, rgba(201,169,110,0.1) 0%, transparent 72%)', filter: 'blur(48px)' }} />
+        <span className="absolute rounded-full" style={{ bottom: 40, left: '28%', width: 420, height: 420, background: 'radial-gradient(circle, rgba(36,80,63,0.08) 0%, transparent 72%)', filter: 'blur(46px)' }} />
+      </div>
       {/* ================================================================
-          ZONE 1: GLASS HERO — deep green canvas with soft colored glows and
-          frosted-glass stat panels. One dominant Collected figure carries a
-          month-over-month delta; the three supporting stats sit in glass
-          beside it. Everything below the hero stays on warm paper.
+          ZONE 1: HEADER BAND + PORTFOLIO STATS — a slim green banner, then the
+          portfolio headline numbers with an occupancy ring. The Collected
+          figure now lives in the collection-pace card below.
           ================================================================ */}
       <section
-        className="relative overflow-hidden rounded-[18px] p-5 sm:p-6 shadow-[0_12px_32px_-14px_rgba(16,51,42,0.5)]"
+        className="relative overflow-hidden rounded-[18px] px-5 sm:px-7 py-5 shadow-[0_18px_40px_-20px_rgba(16,51,42,0.7)]"
         style={{ background: 'linear-gradient(160deg, #123026 0%, #0b1f19 100%)' }}
       >
-        {/* Colored glows the glass refracts */}
         <div aria-hidden className="pointer-events-none absolute inset-0 z-0">
-          <span className="absolute rounded-full" style={{ top: -70, right: -40, width: 280, height: 280, background: 'radial-gradient(circle, rgba(142,230,176,0.5) 0%, transparent 68%)', filter: 'blur(14px)' }} />
-          <span className="absolute rounded-full" style={{ bottom: -90, left: -50, width: 300, height: 300, background: 'radial-gradient(circle, rgba(45,160,140,0.45) 0%, transparent 70%)', filter: 'blur(18px)' }} />
-          <span className="absolute rounded-full" style={{ top: 40, left: '38%', width: 180, height: 180, background: 'radial-gradient(circle, rgba(201,169,110,0.28) 0%, transparent 70%)', filter: 'blur(20px)' }} />
+          <span className="absolute rounded-full" style={{ top: -70, right: -40, width: 280, height: 280, background: 'radial-gradient(circle, rgba(142,230,176,0.4) 0%, transparent 68%)', filter: 'blur(16px)' }} />
+          <span className="absolute rounded-full" style={{ top: 0, left: '34%', width: 220, height: 220, background: 'radial-gradient(circle, rgba(201,169,110,0.42) 0%, transparent 66%)', filter: 'blur(18px)' }} />
+          <span className="absolute rounded-full" style={{ bottom: -90, left: '10%', width: 300, height: 300, background: 'radial-gradient(circle, rgba(45,160,140,0.28) 0%, transparent 70%)', filter: 'blur(20px)' }} />
         </div>
-
-        {/* Header */}
-        <div className="relative z-10 flex items-center justify-between gap-4 mb-5">
+        <div className="relative z-10 flex items-center justify-between gap-4">
           <div className="min-w-0">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#aef0c9]">{greeting}</p>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#e8cf9a]">Executive dashboard</p>
             <h1 className="font-display text-[26px] sm:text-[32px] font-semibold text-white truncate leading-tight">
               {user ? `${user.firstName} ${user.lastName ?? ''}`.trim() : 'Dashboard'}
             </h1>
+            <p className="text-[13px] text-white/70 mt-0.5">{greeting}. Here is your portfolio overview for today.</p>
           </div>
           <div className="flex items-center gap-3 flex-shrink-0">
-            <div className="hidden sm:flex items-center gap-2 text-[13px] text-white/85 bg-white/10 border border-white/20 px-3 py-1.5 rounded-full backdrop-blur-md">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#8ee6b0]" />
-              {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })}
+            <div className="hidden sm:flex items-center gap-2 text-[13px] text-white/85 bg-white/10 border border-[#c9a96e]/40 px-3 py-1.5 rounded-full backdrop-blur-md">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#e8cf9a]" />
+              {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' })}
             </div>
             <div className="hidden lg:block"><NotificationBell tone="onDark" /></div>
           </div>
         </div>
-
-        {/* Bento: dominant Collected + three supporting glass panels */}
-        <div className="relative z-10 grid gap-3 lg:grid-cols-[1.3fr_1fr]">
-          {/* Collected — the star */}
-          <button
-            type="button"
-            onClick={() => navigate('/rents')}
-            className="text-left rounded-2xl p-5 flex flex-col justify-between gap-4 min-h-[188px] border border-white/20 backdrop-blur-xl transition-colors hover:border-white/40"
-            style={{ background: 'rgba(255,255,255,0.1)', boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.3), 0 10px 34px rgba(0,0,0,0.22)' }}
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <p className="text-[11px] uppercase tracking-[0.1em] text-white/70">Collected this month</p>
-                <p className="mt-1.5 font-display text-[40px] sm:text-[44px] leading-none font-semibold text-white tnum">{formatCurrency(stats.monthlyIncome)}</p>
-                <p className="mt-2 text-[12.5px] text-white/70">of {formatCurrency(projectedMonthlyRent)} projected</p>
-              </div>
-              <div
-                className="relative w-[60px] h-[60px] rounded-full grid place-items-center flex-shrink-0"
-                style={{ background: `conic-gradient(#8ee6b0 ${collectionRate}%, rgba(255,255,255,0.18) ${collectionRate}%)` }}
-              >
-                <div className="w-[45px] h-[45px] rounded-full grid place-items-center text-[13.5px] font-semibold text-[#aef0c9] backdrop-blur-sm" style={{ background: 'rgba(16,42,33,0.6)' }}>{collectionRate}%</div>
-              </div>
-            </div>
-            {heroDeltas.incomePct !== null && (
-              <div className="flex items-center gap-1 text-[13px] font-medium" style={{ color: heroDeltas.incomePct >= 0 ? '#aef0c9' : '#f3b0a8' }}>
-                {heroDeltas.incomePct >= 0 ? <ArrowUpRight className="h-[15px] w-[15px]" /> : <ArrowDownRight className="h-[15px] w-[15px]" />}
-                {Math.abs(heroDeltas.incomePct).toFixed(1)}% vs {heroDeltas.prevName}
-              </div>
-            )}
-          </button>
-
-          {/* Three supporting glass panels */}
-          <div className="grid grid-rows-3 gap-3">
-            <button
-              type="button"
-              onClick={() => navigate('/finances')}
-              className="text-left rounded-xl px-4 py-2.5 flex items-center justify-between gap-2 border border-white/[0.18] backdrop-blur-lg transition-colors hover:border-white/[0.32]"
-              style={{ background: 'rgba(255,255,255,0.08)', boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.25)' }}
-            >
-              <div className="min-w-0">
-                <p className="text-[10px] uppercase tracking-[0.1em] text-white/65">Net cash flow</p>
-                <p className="mt-0.5 text-[20px] font-semibold text-white leading-none tnum">{stats.netIncome >= 0 ? '+' : ''}{formatCurrency(stats.netIncome)}</p>
-              </div>
-              {heroDeltas.netPct !== null && (
-                <span className="flex items-center gap-0.5 text-[12px] font-medium flex-shrink-0" style={{ color: heroDeltas.netPct >= 0 ? '#aef0c9' : '#f3b0a8' }}>
-                  {heroDeltas.netPct >= 0 ? <ArrowUpRight className="h-3.5 w-3.5" /> : <ArrowDownRight className="h-3.5 w-3.5" />}{Math.abs(heroDeltas.netPct).toFixed(0)}%
-                </span>
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => navigate('/finances')}
-              className="text-left rounded-xl px-4 py-2.5 flex items-center justify-between gap-2 border border-white/[0.18] backdrop-blur-lg transition-colors hover:border-white/[0.32]"
-              style={{ background: 'rgba(255,255,255,0.08)', boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.25)' }}
-            >
-              <div className="min-w-0">
-                <p className="text-[10px] uppercase tracking-[0.1em] text-white/65">Expenses</p>
-                <p className="mt-0.5 text-[20px] font-semibold text-white leading-none tnum">{formatCurrency(stats.monthlyExpenses)}</p>
-              </div>
-              {heroDeltas.expenseDiff !== null && heroDeltas.expenseDiff !== 0 && (
-                <span className="flex items-center gap-0.5 text-[12px] text-white/60 flex-shrink-0">
-                  {heroDeltas.expenseDiff > 0 ? <ArrowUpRight className="h-3.5 w-3.5" /> : <ArrowDownRight className="h-3.5 w-3.5" />}{formatCurrency(Math.abs(heroDeltas.expenseDiff))}
-                </span>
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => navigate('/rents')}
-              className="text-left rounded-xl px-4 py-2.5 flex items-center justify-between gap-2 border border-white/[0.18] backdrop-blur-lg transition-colors hover:border-white/[0.32]"
-              style={{ background: 'rgba(255,255,255,0.08)', boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.25)' }}
-            >
-              <div className="min-w-0">
-                <p className="text-[10px] uppercase tracking-[0.1em] text-white/65">Collection rate</p>
-                <p className="mt-0.5 text-[20px] font-semibold text-white leading-none tnum">{collectionRate}%</p>
-              </div>
-              <span className="text-[11.5px] text-white/60 flex-shrink-0">{unitsPaid.paid} of {unitsPaid.total}</span>
-            </button>
-          </div>
-        </div>
       </section>
 
-      {/* Portfolio strip: at a glance, on warm paper */}
-      <div>
-        <div className="flex items-center gap-2 mb-2.5">
-          <span className="eyebrow !text-[11px]">Portfolio</span>
-          <span className="flex-1 h-px bg-line" />
-        </div>
-        <div className="grid gap-3 grid-cols-2 lg:grid-cols-4">
-          <ContextCard icon={<Building2 />} label="Properties" value={stats.totalProperties} onClick={() => navigate('/properties')} />
-          <ContextCard icon={<Home />} label="Units" value={stats.totalUnits} onClick={() => navigate('/properties')} />
-          <ContextCard icon={<Users />} label="Active tenants" value={stats.totalTenants} onClick={() => navigate('/tenants')} />
-          <ContextCard icon={<BarChart3 />} label="Occupancy" value={`${stats.occupancyRate.toFixed(0)}%`} onClick={() => navigate('/properties')} />
-        </div>
+      {/* Portfolio headline numbers */}
+      <div className="grid gap-3 grid-cols-2 lg:grid-cols-4">
+        <button type="button" onClick={() => navigate('/properties')} style={STAT_STYLE} className={`${PREMIUM_CLASS} group text-left p-4 flex items-center justify-between gap-3 transition-all hover:-translate-y-0.5`}>
+          <div className="min-w-0">
+            <p className="eyebrow !text-[10.5px]">Properties</p>
+            <p className="font-display text-[28px] font-semibold text-ink leading-tight">{stats.totalProperties}</p>
+          </div>
+          {(() => { const img = properties.find(p => p.image)?.image; return (
+            <div className="w-14 h-14 rounded-[13px] bg-cover bg-center grid place-items-center flex-shrink-0 [&_svg]:h-6 [&_svg]:w-6" style={img ? { backgroundImage: `url("${img}")`, boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.4), 0 4px 10px -4px rgba(150,110,40,0.5)' } : { background: GOLD_TILE, color: '#4a3718', boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.6), 0 4px 10px -4px rgba(150,110,40,0.5)' }}>
+              {!img && <Building2 />}
+            </div>
+          ); })()}
+        </button>
+        <button type="button" onClick={() => navigate('/properties')} style={STAT_STYLE} className={`${PREMIUM_CLASS} group text-left p-4 flex items-center justify-between gap-3 transition-all hover:-translate-y-0.5`}>
+          <div className="min-w-0">
+            <p className="eyebrow !text-[10.5px]">Total units</p>
+            <p className="font-display text-[28px] font-semibold text-ink leading-tight">{stats.totalUnits}</p>
+          </div>
+          {(() => { const img = properties.filter(p => p.image)[1]?.image ?? properties.find(p => p.image)?.image; return (
+            <div className="w-14 h-14 rounded-[13px] bg-cover bg-center grid place-items-center flex-shrink-0 [&_svg]:h-6 [&_svg]:w-6" style={img ? { backgroundImage: `url("${img}")`, boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.4), 0 4px 10px -4px rgba(20,49,39,0.5)' } : { background: GREEN_TILE, color: '#eaf5ef', boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.3), 0 4px 10px -4px rgba(20,49,39,0.5)' }}>
+              {!img && <Home />}
+            </div>
+          ); })()}
+        </button>
+        <button type="button" onClick={() => navigate('/tenants')} style={STAT_STYLE} className={`${PREMIUM_CLASS} group text-left p-4 flex items-center justify-between gap-3 transition-all hover:-translate-y-0.5`}>
+          <div className="min-w-0">
+            <p className="eyebrow !text-[10.5px]">Active tenants</p>
+            <p className="font-display text-[28px] font-semibold text-ink leading-tight">{stats.totalTenants}</p>
+          </div>
+          <span className="w-14 h-14 rounded-[13px] grid place-items-center flex-shrink-0 [&_svg]:h-6 [&_svg]:w-6" style={{ background: GREEN_TILE, color: '#eaf5ef', boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.3), 0 4px 10px -4px rgba(20,49,39,0.5)' }}><Users /></span>
+        </button>
+        <button type="button" onClick={() => navigate('/properties')} style={STAT_STYLE} className={`${PREMIUM_CLASS} group text-left p-4 flex items-center justify-between gap-3 transition-all hover:-translate-y-0.5`}>
+          <div className="min-w-0">
+            <p className="eyebrow !text-[10.5px]">Occupancy</p>
+            <p className="text-[12px] text-muted mt-1.5">{vacantUnits.length} vacant {vacantUnits.length === 1 ? 'unit' : 'units'}</p>
+          </div>
+          <div className="relative w-14 h-14 rounded-full grid place-items-center flex-shrink-0" style={{ background: `conic-gradient(#2c7a58 ${stats.occupancyRate}%, #e7dfcf ${stats.occupancyRate}%)`, boxShadow: '0 4px 10px -4px rgba(20,49,39,0.4)' }}>
+            <div className="w-[42px] h-[42px] rounded-full grid place-items-center text-[12px] font-semibold text-primary" style={{ background: 'linear-gradient(170deg,#fffdf8,#fbf9f3)' }}>{stats.occupancyRate.toFixed(0)}%</div>
+          </div>
+        </button>
       </div>
 
-      {/* Vacancy loss banner: only visible when there is vacancy */}
-      {(stats.vacancyLossThisMonth > 0 || stats.vacancyLossYTD > 0) && (
-        <Card className="border-amber-200 bg-amber-50/40">
-          <div className="px-5 py-4 flex flex-col gap-3">
-            <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-6">
-              <div className="flex items-center gap-2.5 flex-shrink-0">
-                <span className="w-10 h-10 rounded-xl bg-amber-100 text-amber-600 grid place-items-center [&_svg]:h-[20px] [&_svg]:w-[20px] shadow-[inset_0_1px_0_rgba(255,255,255,0.5)]">
-                  <AlertTriangle />
-                </span>
-                <span className="text-sm font-medium text-ink">Vacancy loss</span>
+      {/* ================================================================
+          ZONE 2: VACANCY OVERVIEW + COLLECTION PACE
+          ================================================================ */}
+      <div className="grid gap-4 lg:grid-cols-[2fr_3fr] items-stretch">
+        {/* Portfolio vacancy overview */}
+        <Card className={`${PREMIUM_CLASS} overflow-hidden relative`} style={PREMIUM_STYLE}>
+          <div aria-hidden className="absolute top-0 inset-x-0 h-[3px]" style={{ background: 'linear-gradient(90deg, #e8cf9a, #c2a05e)' }} />
+          <div className="px-5 py-4 h-full flex flex-col">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-[15px] font-medium text-ink flex items-center gap-2.5">
+                <span className="w-9 h-9 rounded-xl grid place-items-center [&_svg]:h-[18px] [&_svg]:w-[18px]" style={{ background: GOLD_TILE, color: '#4a3718', boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.5)' }}><AlertTriangle /></span>
+                Portfolio vacancy overview
+              </h3>
+              <button type="button" onClick={() => navigate('/properties')} className="text-xs font-medium hover:underline flex items-center gap-0.5 flex-shrink-0" style={{ color: '#97671c' }}>Review details <ArrowRight className="h-3.5 w-3.5" /></button>
+            </div>
+            <div className="grid grid-cols-3 gap-3 mt-5">
+              <div>
+                <p className="font-display text-[22px] font-semibold text-danger tnum leading-tight">{formatCurrency(stats.vacancyLossYTD)}</p>
+                <p className="eyebrow !text-[10px] mt-1">YTD vacancy loss</p>
               </div>
-              <div className="flex items-center gap-6 flex-1 flex-wrap">
-                {stats.vacancyLossThisMonth > 0 && (
-                  <div>
-                    <p className="eyebrow !text-[10px] text-amber-700">This month</p>
-                    <p className="text-[17px] font-medium text-amber-800 tnum">{formatCurrency(stats.vacancyLossThisMonth)}</p>
-                  </div>
-                )}
-                <div>
-                  <p className="eyebrow !text-[10px] text-amber-700">Year to date</p>
-                  <p className="text-[17px] font-medium text-amber-800 tnum">{formatCurrency(stats.vacancyLossYTD)}</p>
-                </div>
-                {stats.vacancyRate > 0 && (
-                  <div>
-                    <p className="eyebrow !text-[10px] text-amber-700">Vacancy rate</p>
-                    <p className="text-[17px] font-medium text-amber-800 tnum">{stats.vacancyRate.toFixed(1)}%</p>
-                  </div>
-                )}
+              <div>
+                <p className="font-display text-[22px] font-semibold text-ink tnum leading-tight">{stats.vacancyRate.toFixed(1)}%</p>
+                <p className="eyebrow !text-[10px] mt-1">Vacancy rate</p>
+              </div>
+              <div>
+                <p className="font-display text-[22px] font-semibold text-ink tnum leading-tight">{vacantUnits.length}</p>
+                <p className="eyebrow !text-[10px] mt-1">Vacant {vacantUnits.length === 1 ? 'unit' : 'units'}</p>
               </div>
             </div>
-            <div className="flex items-center gap-4 text-xs text-amber-700 border-t border-amber-200/60 pt-2.5">
-              <span>{vacantUnits.length} vacant {vacantUnits.length === 1 ? 'unit' : 'units'}</span>
-              {futureLeaseUnitIds.size > 0 && (
-                <span>{futureLeaseUnitIds.size} leased (not available) · {vacantUnits.length - futureLeaseUnitIds.size} available</span>
-              )}
-              {stats.grossPotentialRentMonth > 0 && (
-                <span className="ml-auto hidden sm:block">Gross potential: {formatCurrency(stats.grossPotentialRentMonth)}/mo</span>
-              )}
+            <div className="mt-auto pt-4 flex items-center justify-between border-t border-line text-sm">
+              <span className="text-muted">Gross potential monthly rent</span>
+              <span className="font-semibold tnum" style={{ color: '#97671c' }}>{formatCurrency(stats.grossPotentialRentMonth)}</span>
             </div>
           </div>
         </Card>
-      )}
 
-      {/* ================================================================
-          ZONE 2: TRENDS
-          ================================================================ */}
-      <h2 className="section-heading mt-2">Trends</h2>
-
-      <div className="relative">
-        {/* Soft evergreen backdrop so the frosted glass cards have light to refract */}
-        <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden rounded-[20px]">
-          <span className="absolute rounded-full" style={{ top: -40, left: '8%', width: 320, height: 320, background: 'radial-gradient(circle, rgba(142,230,176,0.3) 0%, transparent 70%)', filter: 'blur(26px)' }} />
-          <span className="absolute rounded-full" style={{ bottom: -60, right: '4%', width: 340, height: 340, background: 'radial-gradient(circle, rgba(36,80,63,0.16) 0%, transparent 72%)', filter: 'blur(30px)' }} />
-        </div>
-
-        <div className="relative space-y-3">
-          {/* Rent collection pace — dark glass feature card that echoes the hero */}
-          <div
-            onClick={() => navigate('/rents')}
-            className="group relative overflow-hidden rounded-[18px] cursor-pointer shadow-[0_12px_32px_-16px_rgba(16,51,42,0.6)]"
-            style={{ background: 'radial-gradient(120% 160% at 0% 0%, #1f5240 0%, transparent 55%), linear-gradient(160deg, #143127 0%, #0b1f19 100%)' }}
-          >
+        {/* Rent collection pace — dark feature card, now carrying the Collected figure */}
+        <div
+          onClick={() => navigate('/rents')}
+          className="group relative overflow-hidden rounded-[18px] cursor-pointer h-full shadow-[0_18px_38px_-20px_rgba(16,51,42,0.75)]"
+          style={{ background: 'radial-gradient(130% 150% at 100% 0%, rgba(201,169,110,0.22) 0%, transparent 45%), radial-gradient(120% 160% at 0% 0%, #1f5240 0%, transparent 55%), linear-gradient(160deg, #143127 0%, #0b1f19 100%)' }}
+        >
             <div className="relative z-10 p-5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2.5 text-[15px] font-medium text-white">
-                  <span className="w-10 h-10 rounded-xl grid place-items-center [&_svg]:h-5 [&_svg]:w-5 text-[#8ee6b0]" style={{ background: 'rgba(142,230,176,0.15)', border: '0.5px solid rgba(142,230,176,0.3)' }}><Activity /></span>
-                  Rent collection pace
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="flex items-end gap-6">
+                  <div>
+                    <p className="text-[11px] uppercase tracking-[0.1em] text-white/60">Collected this month</p>
+                    <p className="font-display text-[30px] leading-none font-semibold text-white tnum mt-1">{formatCurrency(stats.monthlyIncome)}</p>
+                    {heroDeltas.incomePct !== null && (
+                      <p className="flex items-center gap-1 text-[12px] font-medium mt-1.5" style={{ color: heroDeltas.incomePct >= 0 ? MINT : '#f3b0a8' }}>
+                        {heroDeltas.incomePct >= 0 ? <ArrowUpRight className="h-3.5 w-3.5" /> : <ArrowDownRight className="h-3.5 w-3.5" />}
+                        {Math.abs(heroDeltas.incomePct).toFixed(1)}% vs {heroDeltas.prevName}
+                      </p>
+                    )}
+                  </div>
+                  <div className="pb-0.5">
+                    <p className="text-[11px] uppercase tracking-[0.1em] text-white/60">Collection rate</p>
+                    <p className="text-[22px] leading-none font-semibold tnum mt-1" style={{ color: '#e8cf9a' }}>{collectionRate}%</p>
+                    <p className="text-[11px] text-white/50 mt-1.5">{unitsPaid.paid} of {unitsPaid.total} paid</p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 text-[13px] font-medium text-white/80">
+                  <span className="w-8 h-8 rounded-lg grid place-items-center [&_svg]:h-4 [&_svg]:w-4 text-[#8ee6b0]" style={{ background: 'rgba(142,230,176,0.15)', border: '0.5px solid rgba(142,230,176,0.3)' }}><Activity /></span>
+                  Collection pace
                   <ArrowRight className="h-4 w-4 text-white/40 opacity-0 group-hover:opacity-100 transition-opacity" />
                 </div>
-                {collectionPace.hasData && (() => {
-                  const delta = collectionPace.thisToDate - collectionPace.lastSameDay;
-                  const ahead = delta >= 0;
-                  return (
-                    <div className="text-right">
-                      <div className="text-lg font-semibold text-white tnum">{formatCurrency(collectionPace.thisToDate)}</div>
-                      <div className="text-xs font-medium" style={{ color: ahead ? MINT : '#f3b0a8' }}>
-                        {ahead ? '▲' : '▼'} {formatCurrency(Math.abs(delta))} {ahead ? 'ahead of' : 'behind'} {collectionPace.lastLabel}{collectionPace.isCurrentMonth ? ' by this day' : ''}
-                      </div>
-                    </div>
-                  );
-                })()}
               </div>
               {/* Month stepper: walk back to compare any month with the one before it */}
               <div className="flex items-center gap-1.5 mt-3" onClick={e => e.stopPropagation()}>
@@ -777,7 +707,7 @@ export function Dashboard() {
                   <>
                     <div className="flex gap-4 mb-2 text-[11px] text-white/60">
                       <span className="flex items-center gap-1.5"><span className="w-3 h-0.5 rounded-sm" style={{ background: MINT }} />{collectionPace.thisLabel}</span>
-                      <span className="flex items-center gap-1.5"><span className="w-3 border-t-2 border-dashed" style={{ borderColor: '#b0a99f' }} />{collectionPace.lastLabel}</span>
+                      <span className="flex items-center gap-1.5"><span className="w-3 border-t-2 border-dashed" style={{ borderColor: GOLD }} />{collectionPace.lastLabel}</span>
                     </div>
                     <ResponsiveContainer width="100%" height={240}>
                       <LineChart data={collectionPace.rows} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
@@ -796,7 +726,7 @@ export function Dashboard() {
                           type="monotone"
                           dataKey="lastMonth"
                           name={collectionPace.lastLabel}
-                          stroke="#b0a99f"
+                          stroke={GOLD}
                           strokeWidth={2}
                           strokeDasharray="4 4"
                           dot={false}
@@ -818,17 +748,28 @@ export function Dashboard() {
                 )}
               </div>
             </div>
-          </div>
+        </div>
+      </div>
 
-      <div className="grid gap-3 md:grid-cols-[3fr_2fr]">
+      {/* ================================================================
+          ZONE 3: INCOME VS EXPENSES + EXPENSE BREAKDOWN
+          ================================================================ */}
+      <div className="grid gap-4 md:grid-cols-[3fr_2fr]">
         {/* Income vs Expenses bar chart */}
-        <Card style={GLASS_CARD_STYLE} className={`${GLASS_CARD} group cursor-pointer hover:-translate-y-0.5`} onClick={() => navigate('/finances')}>
+        <Card className={`${PREMIUM_CLASS} group cursor-pointer transition-all hover:-translate-y-0.5`} style={PREMIUM_STYLE} onClick={() => navigate('/finances')}>
           <CardHeader>
-            <CardTitle className="flex items-center gap-2.5">
-              <span className="w-10 h-10 rounded-xl bg-primary-soft text-primary grid place-items-center [&_svg]:h-[20px] [&_svg]:w-[20px] shadow-[inset_0_1px_0_rgba(255,255,255,0.5)]"><BarChart3 /></span>
-              Income vs expenses
-              <ArrowRight className="h-4 w-4 text-faint ml-auto opacity-0 group-hover:opacity-100 transition-opacity" />
-            </CardTitle>
+            <div className="flex items-start justify-between gap-2">
+              <CardTitle className="flex items-center gap-2.5">
+                <span className="w-10 h-10 rounded-xl bg-primary-soft text-primary grid place-items-center [&_svg]:h-[20px] [&_svg]:w-[20px] shadow-[inset_0_1px_0_rgba(255,255,255,0.5)]"><BarChart3 /></span>
+                Income vs expenses
+              </CardTitle>
+              <div className="text-right flex-shrink-0">
+                <p className="eyebrow !text-[10px]">Net income, year</p>
+                {(() => { const net = monthlyData.reduce((s, m) => s + m.net, 0); return (
+                  <p className={`text-[17px] font-semibold tnum leading-none mt-0.5 ${net >= 0 ? 'text-positive' : 'text-danger'}`}>{net >= 0 ? '+' : ''}{formatCurrency(net)}</p>
+                ); })()}
+              </div>
+            </div>
           </CardHeader>
           <CardContent>
             <div className="flex gap-4 mb-2 text-[11px] text-muted">
@@ -852,13 +793,13 @@ export function Dashboard() {
           </CardContent>
         </Card>
 
-        {/* Expenses by Category */}
-        <Card style={GLASS_CARD_STYLE} className={`${GLASS_CARD} group cursor-pointer hover:-translate-y-0.5`} onClick={() => navigate('/finances')}>
+        {/* Expense breakdown */}
+        <Card className={`${PREMIUM_CLASS} group cursor-pointer transition-all hover:-translate-y-0.5`} style={PREMIUM_STYLE} onClick={() => navigate('/finances')}>
           <CardHeader>
             <div className="flex items-center justify-between">
               <CardTitle className="flex items-center gap-2.5">
                 <span className="w-10 h-10 rounded-xl bg-primary-soft text-primary grid place-items-center [&_svg]:h-[20px] [&_svg]:w-[20px] shadow-[inset_0_1px_0_rgba(255,255,255,0.5)]"><PieChartIcon /></span>
-                By category
+                Expense breakdown
               </CardTitle>
               <div
                 className="flex rounded-lg border border-line overflow-hidden text-xs"
@@ -880,6 +821,7 @@ export function Dashboard() {
               <p className="text-center text-sm text-muted py-8">No expenses this {expenseView === 'monthly' ? 'month' : 'year'}</p>
             ) : (
               <>
+                <div className="relative">
                 <ResponsiveContainer width="100%" height={180}>
                   <PieChart>
                     <Pie
@@ -898,6 +840,11 @@ export function Dashboard() {
                     <Tooltip formatter={(value) => formatCurrency(Number(value))} contentStyle={CHART_TOOLTIP} />
                   </PieChart>
                 </ResponsiveContainer>
+                  <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                    <span className="text-[10px] uppercase tracking-wide text-faint">Total</span>
+                    <span className="font-display text-[18px] font-semibold text-ink tnum">{formatCurrency(expenseByCategory.reduce((s, c) => s + c.value, 0))}</span>
+                  </div>
+                </div>
                 <div className="space-y-1.5 mt-2 max-h-48 overflow-y-auto">
                   {expenseByCategory.map((cat, idx) => (
                     <button
@@ -915,7 +862,7 @@ export function Dashboard() {
                         <div className="w-2.5 h-2.5 rounded-full flex-shrink-0" style={{ backgroundColor: COLORS[idx % COLORS.length] }} />
                         <span className="text-muted text-[12px]">{expenseCategoryLabel(cat.name)}</span>
                       </div>
-                      <span className="font-semibold text-ink tnum text-[13px]">{formatCurrency(cat.value)}</span>
+                      <span className="font-semibold text-ink tnum text-[13px]">{formatCurrency(cat.value)} <span className="text-faint font-normal">{Math.round((cat.value / expenseByCategory.reduce((s, c) => s + c.value, 0)) * 100)}%</span></span>
                     </button>
                   ))}
                 </div>
@@ -925,26 +872,41 @@ export function Dashboard() {
         </Card>
       </div>
 
-      {/* Upcoming Activities */}
-      {upcomingActivities.length > 0 && (
-        <Card style={GLASS_CARD_STYLE} className={GLASS_CARD}>
+      {/* ================================================================
+          ZONE 4: UPCOMING EVENTS + ACTION CENTER
+          ================================================================ */}
+      <div className="grid gap-4 lg:grid-cols-[3fr_2fr] items-start">
+        <Card className={`${PREMIUM_CLASS} overflow-hidden`} style={PREMIUM_STYLE}>
           <CardHeader>
-            <CardTitle className="flex items-center gap-2.5">
-              <span className="w-10 h-10 rounded-xl bg-primary-soft text-primary grid place-items-center [&_svg]:h-[20px] [&_svg]:w-[20px] shadow-[inset_0_1px_0_rgba(255,255,255,0.5)]"><CalendarDays /></span>
-              Upcoming ({upcomingActivities.length})
-              <button
-                type="button"
-                onClick={() => navigate('/calendar')}
-                title="Open Calendar"
-                className="ml-auto text-faint hover:text-ink transition-colors"
-              >
-                <ArrowRight className="h-4 w-4" />
-              </button>
-            </CardTitle>
+            <div className="flex items-center justify-between gap-2">
+              <CardTitle className="flex items-center gap-2.5">
+                <span className="w-10 h-10 rounded-xl bg-primary-soft text-primary grid place-items-center [&_svg]:h-[20px] [&_svg]:w-[20px] shadow-[inset_0_1px_0_rgba(255,255,255,0.5)]"><CalendarDays /></span>
+                Upcoming events
+              </CardTitle>
+              <button type="button" onClick={() => navigate('/calendar')} className="text-xs font-medium text-primary hover:underline flex items-center gap-0.5 flex-shrink-0">View calendar <ArrowRight className="h-3.5 w-3.5" /></button>
+            </div>
+            <div className="flex gap-1 mt-2">
+              {(() => {
+                const t = todayLocalDate();
+                const dleft = (d: string) => Math.round((new Date(d + 'T00:00:00').getTime() - new Date(t + 'T00:00:00').getTime()) / 86400000);
+                const counts = {
+                  all: upcomingActivities.length,
+                  week: upcomingActivities.filter(e => dleft(e.eventDate) <= 7).length,
+                  month: upcomingActivities.filter(e => dleft(e.eventDate) <= 30).length,
+                };
+                return ([['all', `All (${counts.all})`], ['week', `This week (${counts.week})`], ['month', `Next 30 days (${counts.month})`]] as const).map(([key, label]) => (
+                  <button key={key} type="button" onClick={() => setUpcomingTab(key)} className={`px-2.5 py-1 rounded-lg text-[11.5px] font-medium transition-colors ${upcomingTab === key ? 'bg-primary text-white' : 'text-muted hover:bg-canvas'}`}>{label}</button>
+                ));
+              })()}
+            </div>
           </CardHeader>
           <CardContent className="p-0">
             <div className="border-t border-line divide-y divide-line">
-              {upcomingActivities.map(event => {
+              {upcomingActivities.filter(event => {
+                const t = todayLocalDate();
+                const d = Math.round((new Date(event.eventDate + 'T00:00:00').getTime() - new Date(t + 'T00:00:00').getTime()) / 86400000);
+                return upcomingTab === 'all' ? true : upcomingTab === 'week' ? d <= 7 : d <= 30;
+              }).map(event => {
                 const t = todayLocalDate();
                 const diffMs = new Date(event.eventDate + 'T00:00:00').getTime() - new Date(t + 'T00:00:00').getTime();
                 const daysLeft = Math.round(diffMs / 86400000);
@@ -981,143 +943,60 @@ export function Dashboard() {
             </div>
           </CardContent>
         </Card>
-      )}
-        </div>
+
+        {/* Action center: financial attention, operational attention, and a past-due escalation */}
+        <Card className={`${PREMIUM_CLASS} overflow-hidden`} style={PREMIUM_STYLE}>
+          <div className="flex items-center justify-between gap-3 px-5 py-3.5 border-b border-line">
+            <div className="flex items-center gap-2.5">
+              <span className="w-9 h-9 rounded-xl bg-danger-soft text-danger grid place-items-center [&_svg]:h-[18px] [&_svg]:w-[18px]"><AlertTriangle /></span>
+              <span className="text-[15px] font-medium text-ink">Action center</span>
+            </div>
+            <div className="flex items-center gap-2">
+              {totalAttention > 0 && <span className="text-[11px] font-medium text-danger bg-danger-soft px-2.5 py-0.5 rounded-full">{totalAttention} items</span>}
+              <button type="button" onClick={() => navigate('/rents')} className="text-xs font-medium text-primary hover:underline flex items-center gap-0.5">View all <ArrowRight className="h-3.5 w-3.5" /></button>
+            </div>
+          </div>
+          {totalAttention === 0 ? (
+            <div className="py-10 text-center">
+              <span className="w-10 h-10 rounded-full bg-positive-soft text-positive inline-flex items-center justify-center mb-3">
+                <Check className="h-5 w-5" />
+              </span>
+              <p className="font-medium text-ink">Everything is running smoothly</p>
+              <p className="text-sm text-muted mt-1">No overdue payments, no deadlines, no vacant units.</p>
+            </div>
+          ) : (
+            <>
+              <div className="p-4 grid grid-cols-2 gap-3">
+                <button type="button" onClick={() => navigate('/rents')} className="text-left rounded-xl border border-line p-3.5 hover:border-line-strong hover:bg-canvas/60 transition-all">
+                  <p className="eyebrow !text-[10px] text-danger">Financial attention</p>
+                  <p className="font-display text-[26px] font-semibold text-ink leading-tight mt-1.5">{overdueList.length}</p>
+                  <p className="text-[11px] text-muted">outstanding {overdueList.length === 1 ? 'item' : 'items'}</p>
+                  <p className="text-[13px] font-semibold text-danger tnum mt-2">{formatCurrency(stats.totalOwed)} <span className="text-[11px] text-muted font-normal">due</span></p>
+                </button>
+                <button type="button" onClick={() => navigate('/calendar')} className="text-left rounded-xl border border-line p-3.5 hover:border-line-strong hover:bg-canvas/60 transition-all">
+                  <p className="eyebrow !text-[10px] text-warning">Operational attention</p>
+                  <div className="mt-2 space-y-1.5">
+                    <div className="flex items-center justify-between text-[13px]"><span className="text-muted">Time sensitive</span><span className="font-semibold text-ink tnum">{timeSensitive.length}</span></div>
+                    <div className="flex items-center justify-between text-[13px]"><span className="text-muted">Vacant units</span><span className="font-semibold text-ink tnum">{vacantRows.length}</span></div>
+                  </div>
+                </button>
+              </div>
+              {(() => {
+                const worst = overdueList.reduce((m, r) => Math.max(m, r.months), 0);
+                const severe = overdueList.filter(r => r.months >= 3).length;
+                if (severe === 0) return null;
+                return (
+                  <div className="flex items-start gap-2.5 px-5 py-3 border-t border-line text-[12.5px] text-danger" style={{ background: 'rgba(162,52,41,0.06)' }}>
+                    <AlertTriangle className="h-4 w-4 flex-shrink-0 mt-0.5" />
+                    <span>{severe} {severe === 1 ? 'account is' : 'accounts are'} up to {worst} {worst === 1 ? 'month' : 'months'} past due and may require immediate attention.</span>
+                  </div>
+                );
+              })()}
+            </>
+          )}
+        </Card>
       </div>
 
-      {/* ================================================================
-          ZONE 3: NEEDS ATTENTION — tab-free, ranked by severity. Money owed
-          sits on top (red), then time-sensitive deadlines (amber), then
-          occupancy (grey). Each group caps at ATT_CAP with a "show more".
-          ================================================================ */}
-      <h2 className="section-heading mt-2">Needs attention</h2>
-      <Card>
-        {/* Header with always-visible counts */}
-        <div className="flex items-center justify-between gap-3 px-4 py-3.5 border-b border-line">
-          <div className="flex items-center gap-2.5">
-            <span className="w-8 h-8 rounded-lg bg-danger-soft text-danger grid place-items-center [&_svg]:h-4 [&_svg]:w-4"><AlertTriangle /></span>
-            <span className="text-[15px] font-medium text-ink">Needs attention</span>
-          </div>
-          {totalAttention > 0 && (
-            <div className="flex items-center gap-1.5 flex-wrap justify-end">
-              {attentionCounts.money > 0 && <span className="text-[11.5px] font-medium text-danger bg-danger-soft px-2.5 py-0.5 rounded-full">{attentionCounts.money} money</span>}
-              {attentionCounts.timeSensitive > 0 && <span className="text-[11.5px] font-medium text-warning bg-warning-soft px-2.5 py-0.5 rounded-full">{attentionCounts.timeSensitive} time sensitive</span>}
-              {attentionCounts.occupancy > 0 && <span className="text-[11.5px] font-medium text-muted bg-canvas px-2.5 py-0.5 rounded-full">{attentionCounts.occupancy} vacant</span>}
-            </div>
-          )}
-        </div>
-
-        {totalAttention === 0 ? (
-          <div className="py-10 text-center">
-            <span className="w-10 h-10 rounded-full bg-positive-soft text-positive inline-flex items-center justify-center mb-3">
-              <Check className="h-5 w-5" />
-            </span>
-            <p className="font-medium text-ink">Everything is running smoothly</p>
-            <p className="text-sm text-muted mt-1">No overdue payments, no expiring leases, no vacant units.</p>
-          </div>
-        ) : (
-          <div className="p-3 space-y-2.5">
-            {/* Money owed (red) */}
-            {overdueList.length > 0 && (
-              <AttentionGroup label="Money owed" color="danger" tint="#fdf6f5"
-                total={overdueList.length} shown={showAllAtt.has('money') ? overdueList.length : Math.min(overdueList.length, ATT_CAP)}
-                expanded={showAllAtt.has('money')} onToggle={() => toggleAtt('money')}>
-                {(showAllAtt.has('money') ? overdueList : overdueList.slice(0, ATT_CAP)).map(row => {
-                  const past = row.months >= pastDueMonths;
-                  return (
-                    <button
-                      key={row.key}
-                      type="button"
-                      onClick={() => row.firstTenantId && navigate(`/tenants/${row.firstTenantId}`)}
-                      className="w-full flex items-center gap-3 px-3 py-2.5 text-left transition-colors border-t border-black/[0.05] first:border-t-0 hover:bg-black/[0.03]"
-                    >
-                      <span className="w-[30px] h-[30px] rounded-lg bg-danger-soft text-danger grid place-items-center flex-shrink-0">
-                        {past ? <AlertTriangle className="h-[15px] w-[15px]" /> : <Clock className="h-[15px] w-[15px]" />}
-                      </span>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-[13px] font-medium text-ink truncate">{row.tenantNames}</p>
-                        <p className="text-[11px] text-muted truncate">{row.propertyName}{row.unitNumber ? ` · Unit ${row.unitNumber}` : ''}</p>
-                        <TenantFlags flags={flagsFor(row.firstTenantId)} className="mt-1" />
-                      </div>
-                      <Badge variant="destructive" className="whitespace-nowrap">
-                        {row.months} {row.months === 1 ? 'month' : 'months'}{past ? ' past due' : ''}
-                      </Badge>
-                      <span className="text-[13px] font-semibold text-danger tnum flex-shrink-0">{formatCurrency(row.total)}</span>
-                      <ChevronRight className="h-3.5 w-3.5 text-faint flex-shrink-0" />
-                    </button>
-                  );
-                })}
-              </AttentionGroup>
-            )}
-
-            {/* Time sensitive (amber): deposits + contracts */}
-            {timeSensitive.length > 0 && (
-              <AttentionGroup label="Time sensitive" color="warning" tint="#fdfaf2"
-                total={timeSensitive.length} shown={showAllAtt.has('time') ? timeSensitive.length : Math.min(timeSensitive.length, ATT_CAP)}
-                expanded={showAllAtt.has('time')} onToggle={() => toggleAtt('time')}>
-                {(showAllAtt.has('time') ? timeSensitive : timeSensitive.slice(0, ATT_CAP)).map(item => {
-                  const overdue = item.days < 0;
-                  const label = overdue
-                    ? `${Math.abs(item.days)} days overdue`
-                    : item.days === 0
-                      ? (item.kind === 'deposit' ? 'Due today' : 'Expires today')
-                      : `${item.days} day${item.days === 1 ? '' : 's'}${item.kind === 'deposit' ? ' left' : ''}`;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => item.tenantId && navigate(`/tenants/${item.tenantId}`)}
-                      className="w-full flex items-center gap-3 px-3 py-2.5 text-left transition-colors border-t border-black/[0.05] first:border-t-0 hover:bg-black/[0.03]"
-                    >
-                      <span className="w-[30px] h-[30px] rounded-lg bg-warning-soft text-warning grid place-items-center flex-shrink-0">
-                        {item.kind === 'deposit' ? <DollarSign className="h-[15px] w-[15px]" /> : <CalendarCheck className="h-[15px] w-[15px]" />}
-                      </span>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-[13px] font-medium text-ink truncate">{item.name} · {item.kind === 'deposit' ? 'deposit return' : 'contract ending'}</p>
-                        {item.place && <p className="text-[11px] text-muted truncate">{item.place}</p>}
-                      </div>
-                      <Badge variant={overdue ? 'destructive' : 'warning'} className="whitespace-nowrap">{label}</Badge>
-                      {item.kind === 'deposit' && item.amount != null ? (
-                        <span className="text-[13px] font-semibold text-ink tnum flex-shrink-0">{formatCurrency(item.amount)}</span>
-                      ) : item.endDate ? (
-                        <span className="text-xs text-faint flex-shrink-0 hidden sm:block">{formatDate(item.endDate)}</span>
-                      ) : null}
-                      <ChevronRight className="h-3.5 w-3.5 text-faint flex-shrink-0" />
-                    </button>
-                  );
-                })}
-              </AttentionGroup>
-            )}
-
-            {/* Occupancy (grey): vacant units */}
-            {vacantRows.length > 0 && (
-              <AttentionGroup label="Occupancy" color="muted" tint="#faf9f6"
-                total={vacantRows.length} shown={showAllAtt.has('vacant') ? vacantRows.length : Math.min(vacantRows.length, ATT_CAP)}
-                expanded={showAllAtt.has('vacant')} onToggle={() => toggleAtt('vacant')}>
-                {(showAllAtt.has('vacant') ? vacantRows : vacantRows.slice(0, ATT_CAP)).map(v => (
-                  <button
-                    key={v.id}
-                    type="button"
-                    onClick={() => navigate('/properties')}
-                    className="w-full flex items-center gap-3 px-3 py-2.5 text-left transition-colors border-t border-black/[0.05] first:border-t-0 hover:bg-black/[0.03]"
-                  >
-                    <span className="w-[30px] h-[30px] rounded-lg bg-canvas text-muted grid place-items-center flex-shrink-0">
-                      <Home className="h-[15px] w-[15px]" />
-                    </span>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-[13px] font-medium text-ink truncate">{v.propertyName}</p>
-                      <p className="text-[11px] text-muted truncate">Unit {v.unit.unitNumber} · {v.unit.bedrooms} bd · {v.unit.bathrooms} ba</p>
-                    </div>
-                    <Badge variant={v.leased ? 'default' : 'warning'} className="whitespace-nowrap">{v.leased ? 'Leased' : 'Available'}</Badge>
-                    <span className="text-[13px] font-semibold text-primary tnum flex-shrink-0">{formatCurrency(v.unit.monthlyRent)}<span className="text-xs text-faint font-normal">/mo</span></span>
-                    <ChevronRight className="h-3.5 w-3.5 text-faint flex-shrink-0" />
-                  </button>
-                ))}
-              </AttentionGroup>
-            )}
-          </div>
-        )}
-      </Card>
 
       {/* Drill-down modal for expense categories */}
       <TransactionDrillDown
@@ -1129,39 +1008,6 @@ export function Dashboard() {
         units={units}
         forceTab="expenses"
       />
-    </div>
-  );
-}
-
-/* A severity group in the Needs attention stack: a colored left rail, a label,
-   its rows, and a "show more" when the group is capped. */
-function AttentionGroup({
-  label, color, tint, total, shown, expanded, onToggle, children,
-}: {
-  label: string;
-  color: 'danger' | 'warning' | 'muted';
-  tint: string;
-  total: number;
-  shown: number;
-  expanded: boolean;
-  onToggle: () => void;
-  children: React.ReactNode;
-}) {
-  const text = color === 'danger' ? 'text-danger' : color === 'warning' ? 'text-warning' : 'text-muted';
-  const rail = color === 'danger' ? 'var(--color-danger)' : color === 'warning' ? 'var(--color-warning)' : 'var(--color-line-strong)';
-  return (
-    <div className="overflow-hidden" style={{ borderLeft: `3px solid ${rail}`, background: tint }}>
-      <p className={`px-3 pt-2.5 pb-1 text-[10.5px] font-semibold uppercase tracking-[0.1em] ${text}`}>{label}</p>
-      {children}
-      {total > shown && (
-        <button
-          type="button"
-          onClick={onToggle}
-          className="w-full text-left px-3 py-2 text-[12px] font-medium text-muted hover:text-ink transition-colors border-t border-black/[0.05]"
-        >
-          {expanded ? 'Show less' : `Show ${total - shown} more`}
-        </button>
-      )}
     </div>
   );
 }
