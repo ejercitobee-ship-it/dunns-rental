@@ -635,6 +635,46 @@ export function Dashboard() {
                 <p className="eyebrow !text-[10px] mt-1">Vacant {vacantUnits.length === 1 ? 'unit' : 'units'}</p>
               </div>
             </div>
+            {/* Fill the body: a portfolio occupancy bar, then either the vacant
+                units themselves or an all-occupied note. */}
+            <div className="flex-1 flex flex-col justify-center gap-3 mt-5">
+              <div>
+                <div className="flex items-center justify-between text-[12px] mb-1.5">
+                  <span className="text-muted">Portfolio occupancy</span>
+                  <span className="font-semibold text-ink tnum">{stats.occupancyRate.toFixed(0)}%</span>
+                </div>
+                <div className="h-2.5 rounded-full overflow-hidden" style={{ background: '#ece4d3' }}>
+                  <div className="h-full rounded-full" style={{ width: `${stats.occupancyRate}%`, background: 'linear-gradient(90deg, #2c7a58, #24503f)' }} />
+                </div>
+                <div className="flex items-center justify-between text-[11px] text-muted mt-1.5">
+                  <span>{stats.totalUnits - vacantUnits.length} occupied</span>
+                  <span>{vacantUnits.length} available</span>
+                </div>
+              </div>
+              {vacantRows.length > 0 ? (
+                <div className="space-y-1.5">
+                  {vacantRows.slice(0, 3).map(v => (
+                    <button key={v.id} type="button" onClick={() => navigate('/properties')} className="w-full flex items-center gap-2.5 text-left rounded-lg px-2 py-1.5 -mx-2 hover:bg-canvas/60 transition-colors">
+                      <span className="w-7 h-7 rounded-lg bg-canvas text-muted grid place-items-center flex-shrink-0 [&_svg]:h-[14px] [&_svg]:w-[14px]"><Home /></span>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-[12.5px] font-medium text-ink truncate">{v.propertyName}</p>
+                        <p className="text-[11px] text-muted truncate">Unit {v.unit.unitNumber}</p>
+                      </div>
+                      <span className="text-[12.5px] font-semibold text-primary tnum flex-shrink-0">{formatCurrency(v.unit.monthlyRent)}<span className="text-[10px] text-faint font-normal">/mo</span></span>
+                    </button>
+                  ))}
+                  {vacantRows.length > 3 && <p className="text-[11px] text-muted text-center">+{vacantRows.length - 3} more</p>}
+                </div>
+              ) : (
+                <div className="flex items-center gap-2.5 rounded-xl px-3 py-2.5" style={{ background: 'rgba(44,122,88,0.07)' }}>
+                  <span className="w-8 h-8 rounded-full bg-positive-soft text-positive grid place-items-center flex-shrink-0 [&_svg]:h-[16px] [&_svg]:w-[16px]"><Check /></span>
+                  <div>
+                    <p className="text-[13px] font-medium text-ink">All units occupied</p>
+                    <p className="text-[11px] text-muted">No vacancy loss is accruing right now.</p>
+                  </div>
+                </div>
+              )}
+            </div>
             <div className="mt-auto pt-4 flex items-center justify-between border-t border-line text-sm">
               <span className="text-muted">Gross potential monthly rent</span>
               <span className="font-semibold tnum" style={{ color: '#97671c' }}>{formatCurrency(stats.grossPotentialRentMonth)}</span>
@@ -966,20 +1006,71 @@ export function Dashboard() {
             </div>
           ) : (
             <>
-              <div className="p-4 grid grid-cols-2 gap-3">
-                <button type="button" onClick={() => navigate('/rents')} className="text-left rounded-xl border border-line p-3.5 hover:border-line-strong hover:bg-canvas/60 transition-all">
-                  <p className="eyebrow !text-[10px] text-danger">Financial attention</p>
-                  <p className="font-display text-[26px] font-semibold text-ink leading-tight mt-1.5">{overdueList.length}</p>
-                  <p className="text-[11px] text-muted">outstanding {overdueList.length === 1 ? 'item' : 'items'}</p>
-                  <p className="text-[13px] font-semibold text-danger tnum mt-2">{formatCurrency(stats.totalOwed)} <span className="text-[11px] text-muted font-normal">due</span></p>
-                </button>
-                <button type="button" onClick={() => navigate('/calendar')} className="text-left rounded-xl border border-line p-3.5 hover:border-line-strong hover:bg-canvas/60 transition-all">
-                  <p className="eyebrow !text-[10px] text-warning">Operational attention</p>
-                  <div className="mt-2 space-y-1.5">
-                    <div className="flex items-center justify-between text-[13px]"><span className="text-muted">Time sensitive</span><span className="font-semibold text-ink tnum">{timeSensitive.length}</span></div>
-                    <div className="flex items-center justify-between text-[13px]"><span className="text-muted">Vacant units</span><span className="font-semibold text-ink tnum">{vacantRows.length}</span></div>
-                  </div>
-                </button>
+              {/* Compact summary, then the named items themselves. */}
+              <div className="flex items-center gap-2.5 px-4 py-2.5 border-b border-line text-[12px] flex-wrap">
+                <span className="font-semibold text-danger tnum">{formatCurrency(stats.totalOwed)} <span className="text-muted font-normal">due</span></span>
+                <span className="text-faint">·</span>
+                <span className="text-muted">{timeSensitive.length} time sensitive</span>
+                <span className="text-faint">·</span>
+                <span className="text-muted">{vacantRows.length} vacant</span>
+              </div>
+              <div className="divide-y divide-line max-h-[400px] overflow-y-auto">
+                {overdueList.map(row => (
+                  <button
+                    key={`money-${row.key}`}
+                    type="button"
+                    onClick={() => row.firstTenantId && navigate(`/tenants/${row.firstTenantId}`)}
+                    className="w-full flex items-center gap-3 px-4 py-2.5 text-left hover:bg-canvas/60 transition-colors"
+                  >
+                    <span className="w-9 h-9 rounded-lg bg-danger-soft text-danger grid place-items-center flex-shrink-0 [&_svg]:h-[16px] [&_svg]:w-[16px]"><AlertTriangle /></span>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-[13px] font-medium text-ink truncate">{row.tenantNames}</p>
+                      <p className="text-[11px] text-muted truncate">{row.propertyName}{row.unitNumber ? ` · Unit ${row.unitNumber}` : ''}</p>
+                    </div>
+                    <div className="text-right flex-shrink-0">
+                      <p className="text-[13px] font-semibold text-danger tnum">{formatCurrency(row.total)}</p>
+                      <p className="text-[11px] text-muted">{row.months} {row.months === 1 ? 'month' : 'months'}</p>
+                    </div>
+                  </button>
+                ))}
+                {timeSensitive.map(item => {
+                  const overdue = item.days < 0;
+                  const label = overdue
+                    ? `${Math.abs(item.days)}d overdue`
+                    : item.days === 0
+                      ? (item.kind === 'deposit' ? 'Due today' : 'Expires today')
+                      : `${item.days}d`;
+                  return (
+                    <button
+                      key={`time-${item.id}`}
+                      type="button"
+                      onClick={() => item.tenantId && navigate(`/tenants/${item.tenantId}`)}
+                      className="w-full flex items-center gap-3 px-4 py-2.5 text-left hover:bg-canvas/60 transition-colors"
+                    >
+                      <span className="w-9 h-9 rounded-lg bg-warning-soft text-warning grid place-items-center flex-shrink-0 [&_svg]:h-[16px] [&_svg]:w-[16px]"><CalendarDays /></span>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-[13px] font-medium text-ink truncate">{item.name}</p>
+                        <p className="text-[11px] text-muted truncate">{item.kind === 'deposit' ? 'Deposit return' : 'Contract ending'}{item.place ? ` · ${item.place}` : ''}</p>
+                      </div>
+                      <Badge variant={overdue ? 'destructive' : 'warning'} className="whitespace-nowrap flex-shrink-0">{label}</Badge>
+                    </button>
+                  );
+                })}
+                {vacantRows.map(v => (
+                  <button
+                    key={`vac-${v.id}`}
+                    type="button"
+                    onClick={() => navigate('/properties')}
+                    className="w-full flex items-center gap-3 px-4 py-2.5 text-left hover:bg-canvas/60 transition-colors"
+                  >
+                    <span className="w-9 h-9 rounded-lg bg-canvas text-muted grid place-items-center flex-shrink-0 [&_svg]:h-[16px] [&_svg]:w-[16px]"><Home /></span>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-[13px] font-medium text-ink truncate">{v.propertyName}</p>
+                      <p className="text-[11px] text-muted truncate">Unit {v.unit.unitNumber} · vacant</p>
+                    </div>
+                    <span className="text-[13px] font-semibold text-primary tnum flex-shrink-0">{formatCurrency(v.unit.monthlyRent)}<span className="text-[10px] text-faint font-normal">/mo</span></span>
+                  </button>
+                ))}
               </div>
               {(() => {
                 const worst = overdueList.reduce((m, r) => Math.max(m, r.months), 0);
