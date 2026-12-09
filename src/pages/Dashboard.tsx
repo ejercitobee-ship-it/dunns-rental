@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import {
   DollarSign, ArrowUpRight, ArrowDownRight,
   Activity, Building2, BarChart3, Users, AlertTriangle,
-  Clock, CalendarCheck, Home, ChevronLeft, ChevronRight, ChevronDown,
+  Clock, CalendarCheck, Home, ChevronLeft, ChevronRight,
   CalendarDays, ArrowRight, PieChart as PieChartIcon, Check,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card';
@@ -19,7 +19,7 @@ import { TenantFlags, useTenantFlagMaps } from '../components/TenantFlags';
 import { useApp } from '../context/AppContext';
 import { useAuth } from '../context/AuthContext';
 import { calendarApi, depositReturnsApi } from '../lib/api';
-import { activeLeases, monthlyRevenue, settleMonthWithCredit, leasesOwingMonth, monthsBehind, daysUntilLeaseEnd, vacancyLossForYear, leaseCoversMonth } from '../lib/rent';
+import { activeLeases, monthlyRevenue, settleMonthWithCredit, leasesOwingMonth, daysUntilLeaseEnd, vacancyLossForYear, leaseCoversMonth } from '../lib/rent';
 import { usePastDueMonths } from '../lib/usePastDueMonths';
 import type { DashboardStats, Expense, Unit, CalendarEvent, DepositReturn } from '../types';
 import {
@@ -43,11 +43,6 @@ const COLORS = [
   '#2e8b8b', '#b5651d', '#5f7a3a', '#9b3a5f', '#4a7a9b',
 ];
 
-// ---------------------------------------------------------------------------
-// Attention tab types
-// ---------------------------------------------------------------------------
-type AttentionTab = 'pastDue' | 'overdue' | 'expiring' | 'vacant' | 'deposits';
-
 export function Dashboard() {
   const navigate = useNavigate();
   const { properties, units, leases, rentPayments, expenses, incomes, paymentAllocations, getUnitLease, getLeaseTenants, isLoading, error } = useApp();
@@ -61,7 +56,6 @@ export function Dashboard() {
   const [drillTitle, setDrillTitle] = useState('');
   const [drillExpenses, setDrillExpenses] = useState<Expense[]>([]);
   const [drillOpen, setDrillOpen] = useState(false);
-  const [attentionTab, setAttentionTab] = useState<AttentionTab>('pastDue');
   const { flagsFor } = useTenantFlagMaps();
 
   const openDrill = (title: string, exps: Expense[]) => {
@@ -278,23 +272,6 @@ export function Dashboard() {
     };
   }, [expenses, expenseView]);
 
-  // Tenancies that owe two or more months of rent.
-  const pastDue = useMemo(() => {
-    const now = new Date();
-    const month = now.getMonth() + 1;
-    const year = now.getFullYear();
-    return activeLeases(leases)
-      .map(lease => ({ lease, ...monthsBehind(lease, rentPayments, month, year, leases, paymentAllocations) }))
-      .filter(x => x.months >= pastDueMonths)
-      .map(x => ({
-        ...x,
-        property: x.lease.propertyId ? properties.find(p => p.id === x.lease.propertyId) : undefined,
-        unit: x.lease.unitId ? units.find(u => u.id === x.lease.unitId) : undefined,
-        occupants: getLeaseTenants(x.lease.id),
-      }))
-      .sort((a, b) => b.months - a.months || b.balance - a.balance);
-  }, [leases, rentPayments, paymentAllocations, properties, units, getLeaseTenants, pastDueMonths]);
-
   // Overdue rent as a flat list: one row per overdue tenancy, most owed first.
   interface OverdueUnit {
     key: string; unitNumber: string; tenantNames: string; firstTenantId?: string;
@@ -407,9 +384,10 @@ export function Dashboard() {
     return Array.from(groups.values()).sort((a, b) => a.name.localeCompare(b.name));
   }, [vacantUnits, properties]);
 
-  const [expandedVacant, setExpandedVacant] = useState<Set<string>>(new Set());
-  const toggleVacant = (key: string) =>
-    setExpandedVacant(prev => {
+  // Per-group "show more" state for the Needs attention stack.
+  const [showAllAtt, setShowAllAtt] = useState<Set<string>>(new Set());
+  const toggleAtt = (key: string) =>
+    setShowAllAtt(prev => {
       const next = new Set(prev);
       if (next.has(key)) next.delete(key);
       else next.add(key);
@@ -444,6 +422,43 @@ export function Dashboard() {
       .sort((a, b) => a.deadlineDate.localeCompare(b.deadlineDate));
   }, [pendingDeposits]);
 
+  // Time-sensitive items for the attention stack: deposit deadlines (within 14
+  // days) and contracts ending within ~90 days, merged and sorted by how soon
+  // each is due so the most urgent sits on top.
+  const timeSensitive = useMemo(() => {
+    const today = todayLocalDate();
+    const deposits = urgentDeposits.map(dr => ({
+      id: `dep-${dr.id}`,
+      kind: 'deposit' as const,
+      name: dr.tenantName || 'Tenant',
+      place: `${dr.propertyName}${dr.unitNumber ? ` · Unit ${dr.unitNumber}` : ''}`,
+      days: Math.ceil((new Date(dr.deadlineDate + 'T00:00:00').getTime() - new Date(today + 'T00:00:00').getTime()) / 86400000),
+      amount: dr.depositAmount,
+      tenantId: dr.tenantId,
+      endDate: undefined as string | undefined,
+    }));
+    const contracts = expiringSoon
+      .filter(r => r.days <= 90)
+      .map(r => ({
+        id: `con-${r.lease.id}`,
+        kind: 'contract' as const,
+        name: r.occupants.map(t => `${t.firstName} ${t.lastName}`).join(', ') || 'Tenant',
+        place: [r.property?.name ?? r.property?.address, r.unit ? `Unit ${r.unit.unitNumber}` : null].filter(Boolean).join(' · '),
+        days: r.days,
+        amount: undefined as number | undefined,
+        tenantId: r.occupants[0]?.id,
+        endDate: r.lease.endDate,
+      }));
+    return [...deposits, ...contracts].sort((a, b) => a.days - b.days);
+  }, [urgentDeposits, expiringSoon]);
+
+  // Vacant units flattened to rows, available ones first.
+  const vacantRows = useMemo(() =>
+    vacantByProperty
+      .flatMap(g => g.units.map(u => ({ id: u.id, propertyName: g.name, unit: u, leased: futureLeaseUnitIds.has(u.id) })))
+      .sort((a, b) => Number(a.leased) - Number(b.leased)),
+  [vacantByProperty, futureLeaseUnitIds]);
+
   const upcomingActivities = useMemo(() => {
     const t = todayLocalDate();
     return calendarEvents
@@ -452,26 +467,16 @@ export function Dashboard() {
       .slice(0, 8);
   }, [calendarEvents]);
 
-  // Auto-select the first non-empty attention tab
-  const attentionCounts = useMemo(() => ({
-    pastDue: pastDue.length,
-    overdue: overdueList.length,
-    expiring: expiringSoon.length,
-    vacant: vacantUnits.length,
-    deposits: urgentDeposits.length,
-  }), [pastDue, overdueList, expiringSoon, vacantUnits, urgentDeposits]);
-
-  const totalAttention = attentionCounts.pastDue + attentionCounts.overdue + attentionCounts.expiring + attentionCounts.vacant + attentionCounts.deposits;
-
-  // On first render, pick the tab with the most items
-  useEffect(() => {
-    if (attentionCounts.pastDue > 0) setAttentionTab('pastDue');
-    else if (attentionCounts.overdue > 0) setAttentionTab('overdue');
-    else if (attentionCounts.deposits > 0) setAttentionTab('deposits');
-    else if (attentionCounts.expiring > 0) setAttentionTab('expiring');
-    else if (attentionCounts.vacant > 0) setAttentionTab('vacant');
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  // Needs attention, grouped by severity: money owed, then time-sensitive,
+  // then occupancy. All groups are shown at once, ranked, instead of hidden
+  // behind tabs.
+  const attentionCounts = {
+    money: overdueList.length,
+    timeSensitive: timeSensitive.length,
+    occupancy: vacantRows.length,
+  };
+  const totalAttention = attentionCounts.money + attentionCounts.timeSensitive + attentionCounts.occupancy;
+  const ATT_CAP = 6;
 
   // Projected rent for collection rate
   const projectedMonthlyRent = monthlyRevenue(leases);
@@ -940,48 +945,28 @@ export function Dashboard() {
       )}
 
       {/* ================================================================
-          ZONE 3: NEEDS ATTENTION (bottom)
+          ZONE 3: NEEDS ATTENTION — tab-free, ranked by severity. Money owed
+          sits on top (red), then time-sensitive deadlines (amber), then
+          occupancy (grey). Each group caps at ATT_CAP with a "show more".
           ================================================================ */}
       <h2 className="section-heading mt-2">Needs attention</h2>
       <Card>
-        {/* Tab bar */}
-        <div className="flex border-b border-line bg-canvas/50 rounded-t-xl overflow-x-auto">
-          {([
-            { key: 'pastDue' as const, label: 'Past due', icon: <AlertTriangle className="h-3.5 w-3.5" />, count: attentionCounts.pastDue, color: 'danger' },
-            { key: 'overdue' as const, label: 'Overdue', icon: <Clock className="h-3.5 w-3.5" />, count: attentionCounts.overdue, color: 'danger' },
-            { key: 'deposits' as const, label: 'Deposits', icon: <DollarSign className="h-3.5 w-3.5" />, count: attentionCounts.deposits, color: 'warning' },
-            { key: 'expiring' as const, label: 'Contracts', icon: <CalendarCheck className="h-3.5 w-3.5" />, count: attentionCounts.expiring, color: 'warning' },
-            { key: 'vacant' as const, label: 'Vacant', icon: <Home className="h-3.5 w-3.5" />, count: attentionCounts.vacant, color: 'muted' },
-          ]).map(tab => (
-            <button
-              key={tab.key}
-              type="button"
-              onClick={() => setAttentionTab(tab.key)}
-              className={`flex-1 flex items-center justify-center gap-1.5 py-3.5 px-3 text-xs font-semibold transition-colors relative whitespace-nowrap ${
-                attentionTab === tab.key ? 'text-ink' : 'text-faint hover:text-muted hover:bg-black/[0.02]'
-              }`}
-            >
-              {tab.icon}
-              <span className="hidden sm:inline">{tab.label}</span>
-              <span className={`inline-flex items-center justify-center text-[10px] font-semibold min-w-[18px] h-[18px] px-1 rounded-full ${
-                tab.count === 0
-                  ? 'bg-positive-soft text-positive'
-                  : tab.color === 'danger'
-                    ? 'bg-danger-soft text-danger'
-                    : tab.color === 'warning'
-                      ? 'bg-warning-soft text-warning'
-                      : 'bg-canvas text-muted'
-              }`}>{tab.count}</span>
-              {attentionTab === tab.key && (
-                <span className="absolute bottom-0 left-2 right-2 h-0.5 bg-primary rounded-t" />
-              )}
-            </button>
-          ))}
+        {/* Header with always-visible counts */}
+        <div className="flex items-center justify-between gap-3 px-4 py-3.5 border-b border-line">
+          <div className="flex items-center gap-2.5">
+            <span className="w-8 h-8 rounded-lg bg-danger-soft text-danger grid place-items-center [&_svg]:h-4 [&_svg]:w-4"><AlertTriangle /></span>
+            <span className="text-[15px] font-medium text-ink">Needs attention</span>
+          </div>
+          {totalAttention > 0 && (
+            <div className="flex items-center gap-1.5 flex-wrap justify-end">
+              {attentionCounts.money > 0 && <span className="text-[11.5px] font-medium text-danger bg-danger-soft px-2.5 py-0.5 rounded-full">{attentionCounts.money} money</span>}
+              {attentionCounts.timeSensitive > 0 && <span className="text-[11.5px] font-medium text-warning bg-warning-soft px-2.5 py-0.5 rounded-full">{attentionCounts.timeSensitive} time sensitive</span>}
+              {attentionCounts.occupancy > 0 && <span className="text-[11.5px] font-medium text-muted bg-canvas px-2.5 py-0.5 rounded-full">{attentionCounts.occupancy} vacant</span>}
+            </div>
+          )}
         </div>
 
-        {/* Tab content */}
         {totalAttention === 0 ? (
-          // All clear state
           <div className="py-10 text-center">
             <span className="w-10 h-10 rounded-full bg-positive-soft text-positive inline-flex items-center justify-center mb-3">
               <Check className="h-5 w-5" />
@@ -990,191 +975,106 @@ export function Dashboard() {
             <p className="text-sm text-muted mt-1">No overdue payments, no expiring leases, no vacant units.</p>
           </div>
         ) : (
-          <CardContent className="p-0">
-            <div className="divide-y divide-line">
-              {/* Past due tab */}
-              {attentionTab === 'pastDue' && (pastDue.length === 0 ? (
-                <p className="text-center text-sm text-muted py-8">No tenancies are {pastDueMonths}+ months past due.</p>
-              ) : pastDue.map(row => {
-                const names = row.occupants.map(t => `${t.firstName} ${t.lastName}`).join(', ') || 'Tenant';
-                const place = [row.property?.name, row.unit ? `Unit ${row.unit.unitNumber}` : null].filter(Boolean).join(' · ');
-                const firstTenant = row.occupants[0];
-                return (
-                  <button
-                    key={row.lease.id}
-                    type="button"
-                    onClick={() => firstTenant && navigate(`/tenants/${firstTenant.id}`)}
-                    className="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-canvas/60 transition-colors"
-                  >
-                    <span className="w-[30px] h-[30px] rounded-lg bg-danger-soft text-danger grid place-items-center flex-shrink-0">
-                      <AlertTriangle className="h-[15px] w-[15px]" />
-                    </span>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-[13px] font-medium text-ink truncate">{names}</p>
-                      {place && <p className="text-[11px] text-muted truncate">{place}</p>}
-                      <TenantFlags flags={flagsFor(firstTenant?.id, row.lease)} className="mt-1" />
-                    </div>
-                    <Badge variant="destructive" className="whitespace-nowrap">{row.months} months</Badge>
-                    <span className="text-[13px] font-semibold text-danger tnum flex-shrink-0">{formatCurrency(row.balance)}</span>
-                    <ChevronRight className="h-3.5 w-3.5 text-faint flex-shrink-0" />
-                  </button>
-                );
-              }))}
-
-              {/* Overdue tab */}
-              {attentionTab === 'overdue' && (overdueList.length === 0 ? (
-                <p className="text-center text-sm text-muted py-8">No overdue payments.</p>
-              ) : overdueList.map(row => (
-                <button
-                  key={row.key}
-                  type="button"
-                  onClick={() => row.firstTenantId && navigate(`/tenants/${row.firstTenantId}`)}
-                  className="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-canvas/60 transition-colors"
-                >
-                  <span className="w-[30px] h-[30px] rounded-lg bg-danger-soft text-danger grid place-items-center flex-shrink-0">
-                    <Clock className="h-[15px] w-[15px]" />
-                  </span>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-[13px] font-medium text-ink truncate">{row.tenantNames}</p>
-                    <p className="text-[11px] text-muted truncate">{row.propertyName}{row.unitNumber ? ` · Unit ${row.unitNumber}` : ''}</p>
-                    <TenantFlags flags={flagsFor(row.firstTenantId)} className="mt-1" />
-                  </div>
-                  <Badge variant="destructive" className="whitespace-nowrap">
-                    {row.months} {row.months === 1 ? 'month' : 'months'}
-                  </Badge>
-                  <span className="text-[13px] font-semibold text-danger tnum flex-shrink-0">{formatCurrency(row.total)}</span>
-                  <ChevronRight className="h-3.5 w-3.5 text-faint flex-shrink-0" />
-                </button>
-              )))}
-
-              {/* Contracts tab: fixed-term leases, soonest expiry first */}
-              {attentionTab === 'expiring' && (expiringSoon.length === 0 ? (
-                <p className="text-center text-sm text-muted py-8">No active fixed-term contracts. Month-to-month tenants have no end date.</p>
-              ) : expiringSoon.map(row => {
-                const names = row.occupants.map(t => `${t.firstName} ${t.lastName}`).join(', ') || 'Tenant';
-                const where = [row.property?.name ?? row.property?.address, row.unit ? `Unit ${row.unit.unitNumber}` : null]
-                  .filter(Boolean).join(' · ');
-                return (
-                  <button
-                    key={row.lease.id}
-                    type="button"
-                    onClick={() => row.occupants[0] && navigate(`/tenants/${row.occupants[0].id}`)}
-                    className="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-canvas/60 transition-colors"
-                  >
-                    <span className="w-[30px] h-[30px] rounded-lg bg-warning-soft text-warning grid place-items-center flex-shrink-0">
-                      <CalendarCheck className="h-[15px] w-[15px]" />
-                    </span>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-[13px] font-medium text-ink truncate">{names}</p>
-                      {where && <p className="text-[11px] text-muted truncate">{where}</p>}
-                      <TenantFlags flags={flagsFor(row.occupants[0]?.id, row.lease)} className="mt-1" />
-                    </div>
-                    {(() => {
-                      const soon = row.days <= 90;
-                      const label = row.days === 0 ? 'Expires today'
-                        : row.days <= 60 ? `${row.days} day${row.days === 1 ? '' : 's'}`
-                        : `~${Math.round(row.days / 30)} months`;
-                      return (
-                        <span className={`text-[11px] font-medium px-2 py-0.5 rounded-full whitespace-nowrap flex-shrink-0 ${soon ? 'bg-warning-soft text-warning' : 'bg-canvas text-muted'}`}>
-                          {label}
-                        </span>
-                      );
-                    })()}
-                    {row.lease.endDate && (
-                      <span className="text-xs text-faint flex-shrink-0 hidden sm:block">{formatDate(row.lease.endDate)}</span>
-                    )}
-                    <ChevronRight className="h-3.5 w-3.5 text-faint flex-shrink-0" />
-                  </button>
-                );
-              }))}
-
-              {/* Deposits tab */}
-              {attentionTab === 'deposits' && (urgentDeposits.length === 0 ? (
-                <p className="text-center text-sm text-muted py-8">No deposit returns approaching deadline.</p>
-              ) : urgentDeposits.map(dr => {
-                const daysLeft = Math.ceil(
-                  (new Date(dr.deadlineDate + 'T00:00:00').getTime() - new Date(todayLocalDate() + 'T00:00:00').getTime()) / (1000 * 60 * 60 * 24)
-                );
-                const overdue = daysLeft < 0;
-                return (
-                  <button
-                    key={dr.id}
-                    type="button"
-                    onClick={() => dr.tenantId && navigate(`/tenants/${dr.tenantId}`)}
-                    className="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-canvas/60 transition-colors"
-                  >
-                    <span className={`w-[30px] h-[30px] rounded-lg grid place-items-center flex-shrink-0 ${
-                      overdue ? 'bg-danger-soft text-danger' : 'bg-warning-soft text-warning'
-                    }`}>
-                      <DollarSign className="h-[15px] w-[15px]" />
-                    </span>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-[13px] font-medium text-ink truncate">{dr.tenantName || 'Tenant'}</p>
-                      <p className="text-[11px] text-muted truncate">
-                        {dr.propertyName}{dr.unitNumber ? ` · Unit ${dr.unitNumber}` : ''}
-                      </p>
-                    </div>
-                    <Badge variant={overdue ? 'destructive' : 'warning'} className="whitespace-nowrap">
-                      {overdue ? `${Math.abs(daysLeft)} days overdue` : `${daysLeft} day${daysLeft === 1 ? '' : 's'} left`}
-                    </Badge>
-                    <span className="text-[13px] font-semibold text-ink tnum flex-shrink-0">{formatCurrency(dr.depositAmount)}</span>
-                    <ChevronRight className="h-3.5 w-3.5 text-faint flex-shrink-0" />
-                  </button>
-                );
-              }))}
-
-              {/* Vacant tab */}
-              {attentionTab === 'vacant' && (vacantUnits.length === 0 ? (
-                <p className="text-center text-sm text-muted py-8">No vacant units.</p>
-              ) : vacantByProperty.map(group => {
-                const isOpen = expandedVacant.has(group.key);
-                return (
-                  <div key={group.key}>
+          <div className="p-3 space-y-2.5">
+            {/* Money owed (red) */}
+            {overdueList.length > 0 && (
+              <AttentionGroup label="Money owed" color="danger" tint="#fdf6f5"
+                total={overdueList.length} shown={showAllAtt.has('money') ? overdueList.length : Math.min(overdueList.length, ATT_CAP)}
+                expanded={showAllAtt.has('money')} onToggle={() => toggleAtt('money')}>
+                {(showAllAtt.has('money') ? overdueList : overdueList.slice(0, ATT_CAP)).map(row => {
+                  const past = row.months >= pastDueMonths;
+                  return (
                     <button
+                      key={row.key}
                       type="button"
-                      onClick={() => toggleVacant(group.key)}
-                      aria-expanded={isOpen}
-                      className="w-full flex items-center gap-3 px-4 py-3 hover:bg-canvas/60 text-left transition-colors"
+                      onClick={() => row.firstTenantId && navigate(`/tenants/${row.firstTenantId}`)}
+                      className="w-full flex items-center gap-3 px-3 py-2.5 text-left transition-colors border-t border-black/[0.05] first:border-t-0 hover:bg-black/[0.03]"
                     >
-                      <span className="w-[30px] h-[30px] rounded-lg bg-canvas text-muted grid place-items-center flex-shrink-0">
-                        <Home className="h-[15px] w-[15px]" />
+                      <span className="w-[30px] h-[30px] rounded-lg bg-danger-soft text-danger grid place-items-center flex-shrink-0">
+                        {past ? <AlertTriangle className="h-[15px] w-[15px]" /> : <Clock className="h-[15px] w-[15px]" />}
                       </span>
-                      <span className="text-[13px] font-medium text-ink flex-1 truncate">{group.name}</span>
-                      <Badge variant="warning" className="whitespace-nowrap">
-                        {group.units.length} {group.units.length === 1 ? 'unit' : 'units'}
-                      </Badge>
-                      {isOpen
-                        ? <ChevronDown className="h-3.5 w-3.5 text-faint flex-shrink-0" />
-                        : <ChevronRight className="h-3.5 w-3.5 text-faint flex-shrink-0" />}
-                    </button>
-                    {isOpen && (
-                      <div className="bg-canvas px-4 sm:px-6 pb-2">
-                        {group.units.map(unit => (
-                          <div
-                            key={unit.id}
-                            className="flex items-center gap-3 py-2.5 border-b border-line last:border-0 cursor-pointer hover:bg-black/[0.03]"
-                            onClick={() => navigate('/properties')}
-                          >
-                            <Home className="h-4 w-4 text-faint flex-shrink-0" />
-                            <span className="text-sm text-ink w-24 sm:w-32 flex-shrink-0 truncate">Unit {unit.unitNumber}</span>
-                            {futureLeaseUnitIds.has(unit.id) ? (
-                              <Badge variant="default" className="text-[10px] flex-shrink-0">Leased</Badge>
-                            ) : (
-                              <Badge variant="warning" className="text-[10px] flex-shrink-0">Available</Badge>
-                            )}
-                            <span className="text-sm text-muted flex-1">{unit.bedrooms} bd · {unit.bathrooms} ba</span>
-                            <span className="text-sm font-semibold text-primary tnum">
-                              {formatCurrency(unit.monthlyRent)}<span className="text-xs text-faint font-normal">/mo</span>
-                            </span>
-                          </div>
-                        ))}
+                      <div className="flex-1 min-w-0">
+                        <p className="text-[13px] font-medium text-ink truncate">{row.tenantNames}</p>
+                        <p className="text-[11px] text-muted truncate">{row.propertyName}{row.unitNumber ? ` · Unit ${row.unitNumber}` : ''}</p>
+                        <TenantFlags flags={flagsFor(row.firstTenantId)} className="mt-1" />
                       </div>
-                    )}
-                  </div>
-                );
-              }))}
-            </div>
-          </CardContent>
+                      <Badge variant="destructive" className="whitespace-nowrap">
+                        {row.months} {row.months === 1 ? 'month' : 'months'}{past ? ' past due' : ''}
+                      </Badge>
+                      <span className="text-[13px] font-semibold text-danger tnum flex-shrink-0">{formatCurrency(row.total)}</span>
+                      <ChevronRight className="h-3.5 w-3.5 text-faint flex-shrink-0" />
+                    </button>
+                  );
+                })}
+              </AttentionGroup>
+            )}
+
+            {/* Time sensitive (amber): deposits + contracts */}
+            {timeSensitive.length > 0 && (
+              <AttentionGroup label="Time sensitive" color="warning" tint="#fdfaf2"
+                total={timeSensitive.length} shown={showAllAtt.has('time') ? timeSensitive.length : Math.min(timeSensitive.length, ATT_CAP)}
+                expanded={showAllAtt.has('time')} onToggle={() => toggleAtt('time')}>
+                {(showAllAtt.has('time') ? timeSensitive : timeSensitive.slice(0, ATT_CAP)).map(item => {
+                  const overdue = item.days < 0;
+                  const label = overdue
+                    ? `${Math.abs(item.days)} days overdue`
+                    : item.days === 0
+                      ? (item.kind === 'deposit' ? 'Due today' : 'Expires today')
+                      : `${item.days} day${item.days === 1 ? '' : 's'}${item.kind === 'deposit' ? ' left' : ''}`;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => item.tenantId && navigate(`/tenants/${item.tenantId}`)}
+                      className="w-full flex items-center gap-3 px-3 py-2.5 text-left transition-colors border-t border-black/[0.05] first:border-t-0 hover:bg-black/[0.03]"
+                    >
+                      <span className="w-[30px] h-[30px] rounded-lg bg-warning-soft text-warning grid place-items-center flex-shrink-0">
+                        {item.kind === 'deposit' ? <DollarSign className="h-[15px] w-[15px]" /> : <CalendarCheck className="h-[15px] w-[15px]" />}
+                      </span>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-[13px] font-medium text-ink truncate">{item.name} · {item.kind === 'deposit' ? 'deposit return' : 'contract ending'}</p>
+                        {item.place && <p className="text-[11px] text-muted truncate">{item.place}</p>}
+                      </div>
+                      <Badge variant={overdue ? 'destructive' : 'warning'} className="whitespace-nowrap">{label}</Badge>
+                      {item.kind === 'deposit' && item.amount != null ? (
+                        <span className="text-[13px] font-semibold text-ink tnum flex-shrink-0">{formatCurrency(item.amount)}</span>
+                      ) : item.endDate ? (
+                        <span className="text-xs text-faint flex-shrink-0 hidden sm:block">{formatDate(item.endDate)}</span>
+                      ) : null}
+                      <ChevronRight className="h-3.5 w-3.5 text-faint flex-shrink-0" />
+                    </button>
+                  );
+                })}
+              </AttentionGroup>
+            )}
+
+            {/* Occupancy (grey): vacant units */}
+            {vacantRows.length > 0 && (
+              <AttentionGroup label="Occupancy" color="muted" tint="#faf9f6"
+                total={vacantRows.length} shown={showAllAtt.has('vacant') ? vacantRows.length : Math.min(vacantRows.length, ATT_CAP)}
+                expanded={showAllAtt.has('vacant')} onToggle={() => toggleAtt('vacant')}>
+                {(showAllAtt.has('vacant') ? vacantRows : vacantRows.slice(0, ATT_CAP)).map(v => (
+                  <button
+                    key={v.id}
+                    type="button"
+                    onClick={() => navigate('/properties')}
+                    className="w-full flex items-center gap-3 px-3 py-2.5 text-left transition-colors border-t border-black/[0.05] first:border-t-0 hover:bg-black/[0.03]"
+                  >
+                    <span className="w-[30px] h-[30px] rounded-lg bg-canvas text-muted grid place-items-center flex-shrink-0">
+                      <Home className="h-[15px] w-[15px]" />
+                    </span>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-[13px] font-medium text-ink truncate">{v.propertyName}</p>
+                      <p className="text-[11px] text-muted truncate">Unit {v.unit.unitNumber} · {v.unit.bedrooms} bd · {v.unit.bathrooms} ba</p>
+                    </div>
+                    <Badge variant={v.leased ? 'default' : 'warning'} className="whitespace-nowrap">{v.leased ? 'Leased' : 'Available'}</Badge>
+                    <span className="text-[13px] font-semibold text-primary tnum flex-shrink-0">{formatCurrency(v.unit.monthlyRent)}<span className="text-xs text-faint font-normal">/mo</span></span>
+                    <ChevronRight className="h-3.5 w-3.5 text-faint flex-shrink-0" />
+                  </button>
+                ))}
+              </AttentionGroup>
+            )}
+          </div>
         )}
       </Card>
 
@@ -1188,6 +1088,39 @@ export function Dashboard() {
         units={units}
         forceTab="expenses"
       />
+    </div>
+  );
+}
+
+/* A severity group in the Needs attention stack: a colored left rail, a label,
+   its rows, and a "show more" when the group is capped. */
+function AttentionGroup({
+  label, color, tint, total, shown, expanded, onToggle, children,
+}: {
+  label: string;
+  color: 'danger' | 'warning' | 'muted';
+  tint: string;
+  total: number;
+  shown: number;
+  expanded: boolean;
+  onToggle: () => void;
+  children: React.ReactNode;
+}) {
+  const text = color === 'danger' ? 'text-danger' : color === 'warning' ? 'text-warning' : 'text-muted';
+  const rail = color === 'danger' ? 'var(--color-danger)' : color === 'warning' ? 'var(--color-warning)' : 'var(--color-line-strong)';
+  return (
+    <div className="overflow-hidden" style={{ borderLeft: `3px solid ${rail}`, background: tint }}>
+      <p className={`px-3 pt-2.5 pb-1 text-[10.5px] font-semibold uppercase tracking-[0.1em] ${text}`}>{label}</p>
+      {children}
+      {total > shown && (
+        <button
+          type="button"
+          onClick={onToggle}
+          className="w-full text-left px-3 py-2 text-[12px] font-medium text-muted hover:text-ink transition-colors border-t border-black/[0.05]"
+        >
+          {expanded ? 'Show less' : `Show ${total - shown} more`}
+        </button>
+      )}
     </div>
   );
 }
