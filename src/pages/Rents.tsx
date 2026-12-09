@@ -1,11 +1,11 @@
 import { useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   DollarSign, Calendar, CheckCircle, XCircle, Clock, AlertCircle,
   Search, Download, Upload,
   TrendingUp, TrendingDown, FileText, ChevronRight, ChevronDown,
   Wallet, Trash2, Edit2, AlertTriangle, Send,
-  FileWarning,
+  FileWarning, Home, CalendarDays, Check,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
@@ -24,6 +24,7 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { activeLeases, settleMonthWithCredit, leasesOwingMonth, rentIncomeForMonthsAccrual, groupLeaseMonthRows, unsettledMonths, vacancyLossForYear, type MonthSettlement, type TenantRentGroup } from '../lib/rent';
 import { usePastDueMonths } from '../lib/usePastDueMonths';
+import { useAttentionItems } from '../lib/useAttentionItems';
 import type { Lease, RentPayment, LateFee, PaymentMethod, Tenant } from '../types';
 import { SendPaymentLinkModal } from '../components/SendPaymentLinkModal';
 import { RecordPaymentModal, paymentMethodConfig, type LeaseMonthRow } from '../components/RecordPaymentModal';
@@ -104,9 +105,14 @@ export function Rents() {
   const { showToast } = useToast();
   const { flagsFor } = useTenantFlagMaps();
   const pastDueThreshold = usePastDueMonths();
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const attention = useAttentionItems();
   const [searchTerm, setSearchTerm] = useState('');
   const [yearFilter, setYearFilter] = useState(new Date().getFullYear().toString());
-  const [view, setView] = useState<'payments' | 'annual' | 'tax' | 'late_fees'>('payments');
+  const [view, setView] = useState<'payments' | 'annual' | 'tax' | 'late_fees' | 'needs_attention'>(
+    searchParams.get('tab') === 'needs_attention' ? 'needs_attention' : 'payments'
+  );
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [importData, setImportData] = useState('');
   const [isImporting, setIsImporting] = useState(false);
@@ -1185,7 +1191,7 @@ ${companyPhone}`;
 
       {/* View Toggle */}
       <div className="rounded-xl border border-line bg-surface p-1 inline-flex overflow-x-auto">
-        {([['payments', 'Payments'], ['annual', 'Annual Overview'], ['tax', 'Tax Report'], ['late_fees', 'Late Fees']] as const).map(([key, label]) => (
+        {([['payments', 'Payments'], ['annual', 'Annual Overview'], ['tax', 'Tax Report'], ['late_fees', 'Late Fees'], ['needs_attention', 'Needs Attention']] as const).map(([key, label]) => (
           <button
             key={key}
             className={`px-4 py-2 rounded-lg text-sm font-medium transition-all whitespace-nowrap ${
@@ -1200,28 +1206,139 @@ ${companyPhone}`;
         ))}
       </div>
 
-      {/* Year Filter */}
-      <div className="flex items-center gap-4">
-        <label className="text-sm font-medium text-ink">Year:</label>
-        <select
-          className="px-4 py-2 border border-line rounded-lg bg-surface focus:outline-none focus:ring-2 focus:ring-primary/10"
-          value={yearFilter}
-          onChange={(e) => setYearFilter(e.target.value)}
-        >
-          <option value="2030">2030</option>
-          <option value="2029">2029</option>
-          <option value="2028">2028</option>
-          <option value="2027">2027</option>
-          <option value="2026">2026</option>
-          <option value="2025">2025</option>
-          <option value="2024">2024</option>
-          <option value="2023">2023</option>
-          <option value="2022">2022</option>
-          <option value="2021">2021</option>
-          <option value="2020">2020</option>
-          <option value="2019">2019</option>
-        </select>
-      </div>
+      {/* Year Filter (not relevant to the live "Needs attention" view) */}
+      {view !== 'needs_attention' && (
+        <div className="flex items-center gap-4">
+          <label className="text-sm font-medium text-ink">Year:</label>
+          <select
+            className="px-4 py-2 border border-line rounded-lg bg-surface focus:outline-none focus:ring-2 focus:ring-primary/10"
+            value={yearFilter}
+            onChange={(e) => setYearFilter(e.target.value)}
+          >
+            <option value="2030">2030</option>
+            <option value="2029">2029</option>
+            <option value="2028">2028</option>
+            <option value="2027">2027</option>
+            <option value="2026">2026</option>
+            <option value="2025">2025</option>
+            <option value="2024">2024</option>
+            <option value="2023">2023</option>
+            <option value="2022">2022</option>
+            <option value="2021">2021</option>
+            <option value="2020">2020</option>
+            <option value="2019">2019</option>
+          </select>
+        </div>
+      )}
+
+      {view === 'needs_attention' && (() => {
+        const { overdueList, timeSensitive, vacantRows, totalAttention } = attention;
+        const totalOwed = overdueList.reduce((s, r) => s + r.total, 0);
+        if (totalAttention === 0) {
+          return (
+            <Card>
+              <CardContent className="py-16 text-center">
+                <span className="w-12 h-12 rounded-full bg-positive-soft text-positive inline-flex items-center justify-center mb-3">
+                  <Check className="h-6 w-6" />
+                </span>
+                <p className="font-medium text-ink">Everything is running smoothly</p>
+                <p className="text-sm text-muted mt-1">No overdue payments, no deadlines, and no vacant units.</p>
+              </CardContent>
+            </Card>
+          );
+        }
+        return (
+          <div className="space-y-4">
+            {overdueList.length > 0 && (
+              <Card>
+                <div className="flex items-center justify-between px-5 pt-5 pb-3">
+                  <h3 className="font-semibold text-ink flex items-center gap-2"><AlertTriangle className="h-4 w-4 text-danger" /> Money owed</h3>
+                  <span className="text-sm font-semibold text-danger tnum">{formatCurrency(totalOwed)} · {overdueList.length} {overdueList.length === 1 ? 'tenant' : 'tenants'}</span>
+                </div>
+                <div className="px-3 pb-3 space-y-2">
+                  {overdueList.map(row => (
+                    <button
+                      key={`money-${row.key}`}
+                      type="button"
+                      onClick={() => row.firstTenantId && navigate(`/tenants/${row.firstTenantId}`)}
+                      className="w-full flex items-center gap-3.5 rounded-xl border border-line bg-canvas/40 px-4 py-3.5 text-left transition-all hover:border-line-strong hover:bg-canvas/70 hover:shadow-[0_6px_16px_-10px_rgba(40,30,10,0.35)]"
+                    >
+                      <span className="w-11 h-11 rounded-xl bg-danger-soft text-danger grid place-items-center flex-shrink-0 [&_svg]:h-5 [&_svg]:w-5"><AlertTriangle /></span>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-[14px] font-medium text-ink truncate">{row.tenantNames}</p>
+                        <p className="text-[12px] text-muted truncate">{row.propertyName}{row.unitNumber ? ` · Unit ${row.unitNumber}` : ''}</p>
+                        <TenantFlags flags={flagsFor(row.firstTenantId)} className="mt-1.5" />
+                      </div>
+                      <div className="text-right flex-shrink-0">
+                        <p className="font-display text-[17px] font-semibold text-danger tnum leading-none">{formatCurrency(row.total)}</p>
+                        <p className="text-[11px] text-muted mt-1">{row.months} {row.months === 1 ? 'month' : 'months'} behind</p>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </Card>
+            )}
+            {timeSensitive.length > 0 && (
+              <Card>
+                <div className="flex items-center justify-between px-5 pt-5 pb-3">
+                  <h3 className="font-semibold text-ink flex items-center gap-2"><CalendarDays className="h-4 w-4 text-warning" /> Time sensitive</h3>
+                  <span className="text-sm text-muted">{timeSensitive.length}</span>
+                </div>
+                <div className="px-3 pb-3 space-y-2">
+                  {timeSensitive.map(item => {
+                    const overdue = item.days < 0;
+                    const label = overdue
+                      ? `${Math.abs(item.days)}d overdue`
+                      : item.days === 0
+                        ? (item.kind === 'deposit' ? 'Due today' : 'Expires today')
+                        : `${item.days}d left`;
+                    return (
+                      <button
+                        key={`time-${item.id}`}
+                        type="button"
+                        onClick={() => item.tenantId && navigate(`/tenants/${item.tenantId}`)}
+                        className="w-full flex items-center gap-3.5 rounded-xl border border-line bg-canvas/40 px-4 py-3.5 text-left transition-all hover:border-line-strong hover:bg-canvas/70 hover:shadow-[0_6px_16px_-10px_rgba(40,30,10,0.35)]"
+                      >
+                        <span className="w-11 h-11 rounded-xl bg-warning-soft text-warning grid place-items-center flex-shrink-0 [&_svg]:h-5 [&_svg]:w-5"><CalendarDays /></span>
+                        <div className="flex-1 min-w-0">
+                          <p className="text-[14px] font-medium text-ink truncate">{item.name}</p>
+                          <p className="text-[12px] text-muted truncate">{item.kind === 'deposit' ? 'Deposit return' : 'Contract ending'}{item.place ? ` · ${item.place}` : ''}</p>
+                        </div>
+                        <Badge variant={overdue ? 'destructive' : 'warning'} className="whitespace-nowrap flex-shrink-0">{label}</Badge>
+                      </button>
+                    );
+                  })}
+                </div>
+              </Card>
+            )}
+            {vacantRows.length > 0 && (
+              <Card>
+                <div className="flex items-center justify-between px-5 pt-5 pb-3">
+                  <h3 className="font-semibold text-ink flex items-center gap-2"><Home className="h-4 w-4 text-muted" /> Vacant units</h3>
+                  <span className="text-sm text-muted">{vacantRows.length}</span>
+                </div>
+                <div className="px-3 pb-3 space-y-2">
+                  {vacantRows.map(v => (
+                    <button
+                      key={`vac-${v.id}`}
+                      type="button"
+                      onClick={() => v.unit.propertyId ? navigate(`/properties/${v.unit.propertyId}`) : navigate('/properties')}
+                      className="w-full flex items-center gap-3.5 rounded-xl border border-line bg-canvas/40 px-4 py-3.5 text-left transition-all hover:border-line-strong hover:bg-canvas/70 hover:shadow-[0_6px_16px_-10px_rgba(40,30,10,0.35)]"
+                    >
+                      <span className="w-11 h-11 rounded-xl bg-canvas text-muted grid place-items-center flex-shrink-0 [&_svg]:h-5 [&_svg]:w-5"><Home /></span>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-[14px] font-medium text-ink truncate">{v.propertyName}</p>
+                        <p className="text-[12px] text-muted truncate">Unit {v.unit.unitNumber} · {v.leased ? 'future lease starts soon' : 'available'}</p>
+                      </div>
+                      <span className="font-display text-[16px] font-semibold text-primary tnum flex-shrink-0">{formatCurrency(v.unit.monthlyRent)}<span className="text-[10px] text-faint font-normal">/mo</span></span>
+                    </button>
+                  ))}
+                </div>
+              </Card>
+            )}
+          </div>
+        );
+      })()}
 
       {view === 'payments' && (
         <>
