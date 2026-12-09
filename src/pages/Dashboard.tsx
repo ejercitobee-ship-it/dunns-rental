@@ -18,9 +18,10 @@ import { TransactionDrillDown } from '../components/TransactionDrillDown';
 import { TenantFlags, useTenantFlagMaps } from '../components/TenantFlags';
 import { useApp } from '../context/AppContext';
 import { useAuth } from '../context/AuthContext';
-import { calendarApi, depositReturnsApi } from '../lib/api';
-import { activeLeases, monthlyRevenue, settleMonthWithCredit, leasesOwingMonth, daysUntilLeaseEnd, vacancyLossForYear, leaseCoversMonth } from '../lib/rent';
-import type { DashboardStats, Expense, Unit, CalendarEvent, DepositReturn } from '../types';
+import { calendarApi } from '../lib/api';
+import { activeLeases, monthlyRevenue, settleMonthWithCredit, leasesOwingMonth, vacancyLossForYear } from '../lib/rent';
+import { useAttentionItems } from '../lib/useAttentionItems';
+import type { DashboardStats, Expense, CalendarEvent } from '../types';
 import {
   BarChart,
   Bar,
@@ -76,7 +77,7 @@ const STAT_STYLE: CSSProperties = {
 
 export function Dashboard() {
   const navigate = useNavigate();
-  const { properties, units, leases, rentPayments, expenses, incomes, paymentAllocations, getUnitLease, getLeaseTenants, isLoading, error } = useApp();
+  const { properties, units, leases, rentPayments, expenses, incomes, paymentAllocations, getUnitLease, isLoading, error } = useApp();
   const { user } = useAuth();
   const greetingHour = new Date().getHours();
   const greeting = greetingHour < 12 ? 'Good morning' : greetingHour < 18 ? 'Good afternoon' : 'Good evening';
@@ -303,117 +304,10 @@ export function Dashboard() {
     };
   }, [expenses, expenseView]);
 
-  // Overdue rent as a flat list: one row per overdue tenancy, most owed first.
-  interface OverdueUnit {
-    key: string; unitNumber: string; tenantNames: string; firstTenantId?: string;
-    monthlyRent: number; months: number; total: number; propertyName: string;
-  }
-  const overdueList = useMemo<OverdueUnit[]>(() => {
-    const now = new Date();
-    const currentMonth = now.getMonth() + 1;
-    const currentYear = now.getFullYear();
-    const elapsed = Array.from({ length: currentMonth }, (_, i) => i + 1);
-    const perLease = new Map<string, { lease: ReturnType<typeof leasesOwingMonth>[number]; months: number; total: number }>();
-    for (const month of elapsed) {
-      for (const lease of leasesOwingMonth(leases, month, currentYear)) {
-        if (lease.status === 'ended') continue;
-        const s = settleMonthWithCredit(lease, rentPayments, month, currentYear, leases, paymentAllocations);
-        if (s.status === 'paid') continue;
-        let e = perLease.get(lease.id);
-        if (!e) { e = { lease, months: 0, total: 0 }; perLease.set(lease.id, e); }
-        e.months += 1;
-        e.total = Math.round((e.total + s.balance) * 100) / 100;
-      }
-    }
-
-    const rows: OverdueUnit[] = [];
-    for (const { lease, months, total } of perLease.values()) {
-      const property = lease.propertyId ? properties.find(p => p.id === lease.propertyId) : undefined;
-      const unit = lease.unitId ? units.find(u => u.id === lease.unitId) : undefined;
-      const occupants = getLeaseTenants(lease.id);
-      rows.push({
-        key: lease.id,
-        unitNumber: unit?.unitNumber ?? '',
-        tenantNames: occupants.map(t => `${t.firstName} ${t.lastName}`).join(', ') || 'Tenant',
-        firstTenantId: occupants[0]?.id,
-        monthlyRent: lease.monthlyRent || 0,
-        months,
-        total,
-        propertyName: property?.name ?? property?.address ?? 'Unassigned',
-      });
-    }
-    return rows.sort((a, b) => b.total - a.total);
-  }, [leases, rentPayments, paymentAllocations, properties, units, getLeaseTenants]);
-
-  // Active fixed-term (contract) leases, soonest expiry first. Month-to-month
-  // leases carry no end date and are excluded. Shows the whole contract roster
-  // so the office can see who is on a contract and who renews next; the ones
-  // ending within ~90 days are flagged as expiring soon in the list.
-  const expiringSoon = useMemo(() => {
-    const today = todayLocalDate();
-    return activeLeases(leases)
-      .filter(lease => {
-        const d = daysUntilLeaseEnd(lease, today);
-        return d !== null && d >= 0;
-      })
-      .map(lease => ({
-        lease,
-        days: daysUntilLeaseEnd(lease, today) ?? 0,
-        property: lease.propertyId ? properties.find(p => p.id === lease.propertyId) : undefined,
-        unit: lease.unitId ? units.find(u => u.id === lease.unitId) : undefined,
-        occupants: getLeaseTenants(lease.id),
-      }))
-      .sort((a, b) => a.days - b.days);
-  }, [leases, properties, units, getLeaseTenants]);
-
-  // Vacant units: no lease covers the current month (even if a future lease
-  // exists). Units under maintenance are excluded from the listing concern but
-  // vacancy loss still counted them above.
-  const currentMonth = new Date().getMonth() + 1;
-  const currentYear = new Date().getFullYear();
-
-  const vacantUnits = useMemo(() => {
-    return units
-      .filter(u => u.status !== 'maintenance' && u.status !== 'renovation'
-        && u.status !== 'owner_hold' && u.status !== 'unrentable')
-      .filter(u => {
-        // Only non-ended leases matter: an ended lease means the unit is
-        // vacant now even if its date range still includes this month.
-        const unitLeases = leases.filter(l => l.unitId === u.id && l.status !== 'ended');
-        return !unitLeases.some(l => leaseCoversMonth(l, currentMonth, currentYear));
-      });
-  }, [units, leases, currentMonth, currentYear]);
-
-  /** Units that are vacant now but have a lease starting in the future (not
-   *  available for new listings). */
-  const futureLeaseUnitIds = useMemo(() => {
-    const ids = new Set<string>();
-    const target = currentYear * 12 + currentMonth;
-    for (const u of vacantUnits) {
-      const hasUpcoming = leases.some(l =>
-        l.unitId === u.id && l.status !== 'ended' && !l.needsReview
-        && l.renewalStatus !== 'pending' && l.renewalStatus !== 'rejected'
-        && l.renewalStatus !== 'draft' && l.renewalStatus !== 'cancelled'
-        && l.startDate && (() => {
-          const [y, m] = l.startDate!.split('-').map(Number);
-          return y * 12 + m > target;
-        })()
-      );
-      if (hasUpcoming) ids.add(u.id);
-    }
-    return ids;
-  }, [vacantUnits, leases, currentMonth, currentYear]);
-
-  const vacantByProperty = useMemo(() => {
-    const groups = new Map<string, { key: string; name: string; units: Unit[] }>();
-    for (const u of vacantUnits) {
-      const key = u.propertyId ?? 'unassigned';
-      const name = properties.find(p => p.id === u.propertyId)?.name ?? 'Unassigned';
-      if (!groups.has(key)) groups.set(key, { key, name, units: [] });
-      groups.get(key)!.units.push(u);
-    }
-    return Array.from(groups.values()).sort((a, b) => a.name.localeCompare(b.name));
-  }, [vacantUnits, properties]);
+  // Everything that needs attention (money owed, time-sensitive deadlines, and
+  // vacant units) comes from one shared hook, so the Action Center below and the
+  // Rent Management "Needs attention" tab can never drift apart.
+  const { overdueList, timeSensitive, vacantRows, vacantUnits, totalAttention } = useAttentionItems();
 
   // Calendar
   const [calendarEvents, setCalendarEvents] = useState<CalendarEvent[]>([]);
@@ -422,64 +316,6 @@ export function Dashboard() {
   }, []);
   useEffect(() => { loadCalendar(); }, [loadCalendar]);
 
-  // Deposit returns approaching deadline
-  const [pendingDeposits, setPendingDeposits] = useState<DepositReturn[]>([]);
-  useEffect(() => {
-    depositReturnsApi.getAll({ status: 'pending' }).then(setPendingDeposits).catch(() => {});
-    depositReturnsApi.getAll({ status: 'processing' }).then(more => {
-      setPendingDeposits(prev => [...prev, ...more]);
-    }).catch(() => {});
-  }, []);
-
-  const urgentDeposits = useMemo(() => {
-    const today = todayLocalDate();
-    return pendingDeposits
-      .filter(dr => {
-        const daysLeft = Math.ceil(
-          (new Date(dr.deadlineDate + 'T00:00:00').getTime() - new Date(today + 'T00:00:00').getTime()) / (1000 * 60 * 60 * 24)
-        );
-        return daysLeft <= 14; // Show deposits due within 14 days or overdue
-      })
-      .sort((a, b) => a.deadlineDate.localeCompare(b.deadlineDate));
-  }, [pendingDeposits]);
-
-  // Time-sensitive items for the attention stack: deposit deadlines (within 14
-  // days) and contracts ending within ~90 days, merged and sorted by how soon
-  // each is due so the most urgent sits on top.
-  const timeSensitive = useMemo(() => {
-    const today = todayLocalDate();
-    const deposits = urgentDeposits.map(dr => ({
-      id: `dep-${dr.id}`,
-      kind: 'deposit' as const,
-      name: dr.tenantName || 'Tenant',
-      place: `${dr.propertyName}${dr.unitNumber ? ` · Unit ${dr.unitNumber}` : ''}`,
-      days: Math.ceil((new Date(dr.deadlineDate + 'T00:00:00').getTime() - new Date(today + 'T00:00:00').getTime()) / 86400000),
-      amount: dr.depositAmount,
-      tenantId: dr.tenantId,
-      endDate: undefined as string | undefined,
-    }));
-    const contracts = expiringSoon
-      .filter(r => r.days <= 90)
-      .map(r => ({
-        id: `con-${r.lease.id}`,
-        kind: 'contract' as const,
-        name: r.occupants.map(t => `${t.firstName} ${t.lastName}`).join(', ') || 'Tenant',
-        place: [r.property?.name ?? r.property?.address, r.unit ? `Unit ${r.unit.unitNumber}` : null].filter(Boolean).join(' · '),
-        days: r.days,
-        amount: undefined as number | undefined,
-        tenantId: r.occupants[0]?.id,
-        endDate: r.lease.endDate,
-      }));
-    return [...deposits, ...contracts].sort((a, b) => a.days - b.days);
-  }, [urgentDeposits, expiringSoon]);
-
-  // Vacant units flattened to rows, available ones first.
-  const vacantRows = useMemo(() =>
-    vacantByProperty
-      .flatMap(g => g.units.map(u => ({ id: u.id, propertyName: g.name, unit: u, leased: futureLeaseUnitIds.has(u.id) })))
-      .sort((a, b) => Number(a.leased) - Number(b.leased)),
-  [vacantByProperty, futureLeaseUnitIds]);
-
   const upcomingActivities = useMemo(() => {
     const t = todayLocalDate();
     return calendarEvents
@@ -487,16 +323,6 @@ export function Dashboard() {
       .sort((a, b) => a.eventDate.localeCompare(b.eventDate))
       .slice(0, 8);
   }, [calendarEvents]);
-
-  // Needs attention, grouped by severity: money owed, then time-sensitive,
-  // then occupancy. All groups are shown at once, ranked, instead of hidden
-  // behind tabs.
-  const attentionCounts = {
-    money: overdueList.length,
-    timeSensitive: timeSensitive.length,
-    occupancy: vacantRows.length,
-  };
-  const totalAttention = attentionCounts.money + attentionCounts.timeSensitive + attentionCounts.occupancy;
 
   // Projected rent for collection rate
   const projectedMonthlyRent = monthlyRevenue(leases);
@@ -995,7 +821,7 @@ export function Dashboard() {
             </div>
             <div className="flex items-center gap-2">
               {totalAttention > 0 && <span className="text-[11px] font-medium text-danger bg-danger-soft px-2.5 py-0.5 rounded-full">{totalAttention} items</span>}
-              <button type="button" onClick={() => navigate('/rents')} className="text-xs font-medium text-primary hover:underline flex items-center gap-0.5">View all <ArrowRight className="h-3.5 w-3.5" /></button>
+              <button type="button" onClick={() => navigate('/rents?tab=needs_attention')} className="text-xs font-medium text-primary hover:underline flex items-center gap-0.5">View all <ArrowRight className="h-3.5 w-3.5" /></button>
             </div>
           </div>
           {totalAttention === 0 ? (
