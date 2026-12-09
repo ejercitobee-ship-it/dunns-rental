@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  DollarSign, CreditCard, TrendingUp,
+  DollarSign, ArrowUpRight, ArrowDownRight,
   Activity, Building2, BarChart3, Users, AlertTriangle,
   Clock, CalendarCheck, Home, ChevronLeft, ChevronRight, ChevronDown,
   CalendarDays, ArrowRight, PieChart as PieChartIcon, Check,
@@ -9,7 +9,7 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
 import { Skeleton, StatCardSkeleton } from '../components/ui/Skeleton';
-import { StatCard, ContextCard } from '../components/ui/StatCard';
+import { ContextCard } from '../components/ui/StatCard';
 import { NotificationBell } from '../components/NotificationBell';
 import { CHART_TOOLTIP, CHART_AXIS, CHART_GRID, INCOME_COLOR, EXPENSE_COLOR } from '../components/ui/chartConstants';
 import { formatCurrency, formatDate, getMonthName, yearOf, monthOf, todayLocalDate } from '../lib/utils';
@@ -151,6 +151,23 @@ export function Dashboard() {
     });
   }, [rentPayments, incomes, expenses]);
 
+  // Month-over-month deltas for the hero cards. Compared against the previous
+  // calendar month in this year; hidden in January (no prior month to compare).
+  // Percent guards on a positive prior value so a sign flip never shows a
+  // misleading figure.
+  const heroDeltas = useMemo(() => {
+    const curIdx = new Date().getMonth(); // 0-based
+    const cur = monthlyData[curIdx];
+    const prev = curIdx > 0 ? monthlyData[curIdx - 1] : null;
+    const pct = (c: number, p: number) => (p > 0 ? ((c - p) / p) * 100 : null);
+    return {
+      prevName: prev?.name ?? '',
+      incomePct: prev ? pct(cur.income, prev.income) : null,
+      netPct: prev ? pct(cur.net, prev.net) : null,
+      expenseDiff: prev ? cur.expenses - prev.expenses : null,
+    };
+  }, [monthlyData]);
+
   // Rent collection pace: cumulative rent collected by day of month for a chosen
   // month vs the month before it. Rent counts toward the month it is FOR (so the
   // line's end matches the dashboard's Collected figure) and is plotted on the
@@ -260,12 +277,6 @@ export function Dashboard() {
       filteredDashExpenses: filtered,
     };
   }, [expenses, expenseView]);
-
-  // Monthly expense count for subtitle
-  const monthlyExpenseCount = useMemo(() => {
-    const now = new Date();
-    return expenses.filter(e => monthOf(e.date) === now.getMonth() + 1 && yearOf(e.date) === now.getFullYear()).length;
-  }, [expenses]);
 
   // Tenancies that owe two or more months of rent.
   const pastDue = useMemo(() => {
@@ -492,71 +503,133 @@ export function Dashboard() {
   return (
     <div className="space-y-6">
       {/* ================================================================
-          ZONE 1: EVERGREEN HERO — greeting + this-month KPI cards on the
-          portal gradient (the only green on the admin side; other pages and
-          the rest of the dashboard sit on warm paper).
+          ZONE 1: GLASS HERO — deep green canvas with soft colored glows and
+          frosted-glass stat panels. One dominant Collected figure carries a
+          month-over-month delta; the three supporting stats sit in glass
+          beside it. Everything below the hero stays on warm paper.
           ================================================================ */}
       <section
-        className="rounded-2xl px-5 py-5 sm:px-7 sm:py-6 shadow-[0_12px_32px_-14px_rgba(16,51,42,0.5)]"
-        style={{ background: 'radial-gradient(130% 150% at 100% 0%, #2f6350 0%, transparent 55%), linear-gradient(158deg, #24503f 0%, #16332a 100%)' }}
+        className="relative overflow-hidden rounded-[18px] p-5 sm:p-6 shadow-[0_12px_32px_-14px_rgba(16,51,42,0.5)]"
+        style={{ background: 'linear-gradient(160deg, #123026 0%, #0b1f19 100%)' }}
       >
-        <div className="flex items-center justify-between gap-4 mb-5">
+        {/* Colored glows the glass refracts */}
+        <div aria-hidden className="pointer-events-none absolute inset-0 z-0">
+          <span className="absolute rounded-full" style={{ top: -70, right: -40, width: 280, height: 280, background: 'radial-gradient(circle, rgba(142,230,176,0.5) 0%, transparent 68%)', filter: 'blur(14px)' }} />
+          <span className="absolute rounded-full" style={{ bottom: -90, left: -50, width: 300, height: 300, background: 'radial-gradient(circle, rgba(45,160,140,0.45) 0%, transparent 70%)', filter: 'blur(18px)' }} />
+          <span className="absolute rounded-full" style={{ top: 40, left: '38%', width: 180, height: 180, background: 'radial-gradient(circle, rgba(201,169,110,0.28) 0%, transparent 70%)', filter: 'blur(20px)' }} />
+        </div>
+
+        {/* Header */}
+        <div className="relative z-10 flex items-center justify-between gap-4 mb-5">
           <div className="min-w-0">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#c9a96e]">{greeting}</p>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#aef0c9]">{greeting}</p>
             <h1 className="font-display text-[26px] sm:text-[32px] font-semibold text-white truncate leading-tight">
               {user ? `${user.firstName} ${user.lastName ?? ''}`.trim() : 'Dashboard'}
             </h1>
           </div>
           <div className="flex items-center gap-3 flex-shrink-0">
-            <div className="hidden sm:flex items-center gap-2 text-[13px] text-white/80 bg-white/[0.08] border border-white/[0.14] px-3 py-1.5 rounded-full">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#a9e0c3]" />
+            <div className="hidden sm:flex items-center gap-2 text-[13px] text-white/85 bg-white/10 border border-white/20 px-3 py-1.5 rounded-full backdrop-blur-md">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#8ee6b0]" />
               {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })}
             </div>
             <div className="hidden lg:block"><NotificationBell tone="onDark" /></div>
           </div>
         </div>
-        <div className="grid gap-3 sm:gap-4 grid-cols-2 lg:grid-cols-4">
-          <StatCard
-            title="Collected"
-            value={formatCurrency(stats.monthlyIncome)}
-            subtitle={`of ${formatCurrency(projectedMonthlyRent)} projected`}
-            icon={<DollarSign />}
-            progress={projectedMonthlyRent > 0 ? Math.round((stats.monthlyIncome / projectedMonthlyRent) * 100) : 0}
+
+        {/* Bento: dominant Collected + three supporting glass panels */}
+        <div className="relative z-10 grid gap-3 lg:grid-cols-[1.3fr_1fr]">
+          {/* Collected — the star */}
+          <button
+            type="button"
             onClick={() => navigate('/rents')}
-          />
-          <StatCard
-            title="Expenses"
-            value={formatCurrency(stats.monthlyExpenses)}
-            subtitle={`${monthlyExpenseCount} transaction${monthlyExpenseCount !== 1 ? 's' : ''}`}
-            icon={<CreditCard />}
-            iconBg="bg-warning-soft text-warning"
-            onClick={() => navigate('/finances')}
-          />
-          <StatCard
-            title="Net cash flow"
-            value={`${stats.netIncome >= 0 ? '+' : ''}${formatCurrency(stats.netIncome)}`}
-            subtitle="Income minus expenses"
-            icon={<TrendingUp />}
-            valueColor={stats.netIncome >= 0 ? 'text-positive' : 'text-danger'}
-            onClick={() => navigate('/finances')}
-          />
-          <StatCard
-            title="Collection rate"
-            value={`${collectionRate}%`}
-            subtitle={`${unitsPaid.paid} of ${unitsPaid.total} units paid`}
-            icon={<Activity />}
-            ring={Number(collectionRate) || 0}
-            onClick={() => navigate('/rents')}
-          />
+            className="text-left rounded-2xl p-5 flex flex-col justify-between gap-4 min-h-[188px] border border-white/20 backdrop-blur-xl transition-colors hover:border-white/40"
+            style={{ background: 'rgba(255,255,255,0.1)', boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.3), 0 10px 34px rgba(0,0,0,0.22)' }}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-[11px] uppercase tracking-[0.1em] text-white/70">Collected this month</p>
+                <p className="mt-1.5 font-display text-[40px] sm:text-[44px] leading-none font-semibold text-white tnum">{formatCurrency(stats.monthlyIncome)}</p>
+                <p className="mt-2 text-[12.5px] text-white/70">of {formatCurrency(projectedMonthlyRent)} projected</p>
+              </div>
+              <div
+                className="relative w-[60px] h-[60px] rounded-full grid place-items-center flex-shrink-0"
+                style={{ background: `conic-gradient(#8ee6b0 ${collectionRate}%, rgba(255,255,255,0.18) ${collectionRate}%)` }}
+              >
+                <div className="w-[45px] h-[45px] rounded-full grid place-items-center text-[13.5px] font-semibold text-[#aef0c9] backdrop-blur-sm" style={{ background: 'rgba(16,42,33,0.6)' }}>{collectionRate}%</div>
+              </div>
+            </div>
+            {heroDeltas.incomePct !== null && (
+              <div className="flex items-center gap-1 text-[13px] font-medium" style={{ color: heroDeltas.incomePct >= 0 ? '#aef0c9' : '#f3b0a8' }}>
+                {heroDeltas.incomePct >= 0 ? <ArrowUpRight className="h-[15px] w-[15px]" /> : <ArrowDownRight className="h-[15px] w-[15px]" />}
+                {Math.abs(heroDeltas.incomePct).toFixed(1)}% vs {heroDeltas.prevName}
+              </div>
+            )}
+          </button>
+
+          {/* Three supporting glass panels */}
+          <div className="grid grid-rows-3 gap-3">
+            <button
+              type="button"
+              onClick={() => navigate('/finances')}
+              className="text-left rounded-xl px-4 py-2.5 flex items-center justify-between gap-2 border border-white/[0.18] backdrop-blur-lg transition-colors hover:border-white/[0.32]"
+              style={{ background: 'rgba(255,255,255,0.08)', boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.25)' }}
+            >
+              <div className="min-w-0">
+                <p className="text-[10px] uppercase tracking-[0.1em] text-white/65">Net cash flow</p>
+                <p className="mt-0.5 text-[20px] font-semibold text-white leading-none tnum">{stats.netIncome >= 0 ? '+' : ''}{formatCurrency(stats.netIncome)}</p>
+              </div>
+              {heroDeltas.netPct !== null && (
+                <span className="flex items-center gap-0.5 text-[12px] font-medium flex-shrink-0" style={{ color: heroDeltas.netPct >= 0 ? '#aef0c9' : '#f3b0a8' }}>
+                  {heroDeltas.netPct >= 0 ? <ArrowUpRight className="h-3.5 w-3.5" /> : <ArrowDownRight className="h-3.5 w-3.5" />}{Math.abs(heroDeltas.netPct).toFixed(0)}%
+                </span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => navigate('/finances')}
+              className="text-left rounded-xl px-4 py-2.5 flex items-center justify-between gap-2 border border-white/[0.18] backdrop-blur-lg transition-colors hover:border-white/[0.32]"
+              style={{ background: 'rgba(255,255,255,0.08)', boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.25)' }}
+            >
+              <div className="min-w-0">
+                <p className="text-[10px] uppercase tracking-[0.1em] text-white/65">Expenses</p>
+                <p className="mt-0.5 text-[20px] font-semibold text-white leading-none tnum">{formatCurrency(stats.monthlyExpenses)}</p>
+              </div>
+              {heroDeltas.expenseDiff !== null && heroDeltas.expenseDiff !== 0 && (
+                <span className="flex items-center gap-0.5 text-[12px] text-white/60 flex-shrink-0">
+                  {heroDeltas.expenseDiff > 0 ? <ArrowUpRight className="h-3.5 w-3.5" /> : <ArrowDownRight className="h-3.5 w-3.5" />}{formatCurrency(Math.abs(heroDeltas.expenseDiff))}
+                </span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => navigate('/rents')}
+              className="text-left rounded-xl px-4 py-2.5 flex items-center justify-between gap-2 border border-white/[0.18] backdrop-blur-lg transition-colors hover:border-white/[0.32]"
+              style={{ background: 'rgba(255,255,255,0.08)', boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.25)' }}
+            >
+              <div className="min-w-0">
+                <p className="text-[10px] uppercase tracking-[0.1em] text-white/65">Collection rate</p>
+                <p className="mt-0.5 text-[20px] font-semibold text-white leading-none tnum">{collectionRate}%</p>
+              </div>
+              <span className="text-[11.5px] text-white/60 flex-shrink-0">{unitsPaid.paid} of {unitsPaid.total}</span>
+            </button>
+          </div>
         </div>
       </section>
 
-      {/* Context row: portfolio at a glance */}
-      <div className="grid gap-3 grid-cols-2 lg:grid-cols-4">
-        <ContextCard icon={<Building2 />} label="Properties" value={stats.totalProperties} onClick={() => navigate('/properties')} />
-        <ContextCard icon={<Home />} label="Units" value={stats.totalUnits} onClick={() => navigate('/properties')} />
-        <ContextCard icon={<Users />} label="Active tenants" value={stats.totalTenants} onClick={() => navigate('/tenants')} />
-        <ContextCard icon={<BarChart3 />} label="Occupancy" value={`${stats.occupancyRate.toFixed(0)}%`} onClick={() => navigate('/properties')} />
+      {/* Portfolio strip: at a glance, on warm paper */}
+      <div>
+        <div className="flex items-center gap-2 mb-2.5">
+          <span className="eyebrow !text-[11px]">Portfolio</span>
+          <span className="flex-1 h-px bg-line" />
+        </div>
+        <div className="grid gap-3 grid-cols-2 lg:grid-cols-4">
+          <ContextCard icon={<Building2 />} label="Properties" value={stats.totalProperties} onClick={() => navigate('/properties')} />
+          <ContextCard icon={<Home />} label="Units" value={stats.totalUnits} onClick={() => navigate('/properties')} />
+          <ContextCard icon={<Users />} label="Active tenants" value={stats.totalTenants} onClick={() => navigate('/tenants')} />
+          <ContextCard icon={<BarChart3 />} label="Occupancy" value={`${stats.occupancyRate.toFixed(0)}%`} onClick={() => navigate('/properties')} />
+        </div>
       </div>
 
       {/* Vacancy loss banner: only visible when there is vacancy */}
