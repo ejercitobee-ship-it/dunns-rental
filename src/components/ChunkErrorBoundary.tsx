@@ -10,14 +10,38 @@ interface State {
 }
 
 /**
+ * Drop the service worker's cached build assets before reloading. The service
+ * worker serves `/assets/*` cache first, so a plain reload can keep handing
+ * back the same stale files and the error screen just reappears. Clearing the
+ * caches and pulling the latest worker guarantees the reload fetches fresh
+ * code. Best effort: any failure falls through to the reload anyway. The
+ * worker itself is not unregistered, so push subscriptions survive.
+ */
+async function clearStaleAppCache(): Promise<void> {
+  try {
+    if ('caches' in window) {
+      const keys = await caches.keys();
+      await Promise.all(keys.map((k) => caches.delete(k)));
+    }
+    if ('serviceWorker' in navigator) {
+      const regs = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(regs.map((r) => r.update()));
+    }
+  } catch {
+    /* best effort; reload regardless */
+  }
+}
+
+/**
  * Catches chunk-load failures caused by Cloudflare deploying new JS bundles
  * while the browser still has old HTML cached (the old chunk filenames no
- * longer exist). On error, it shows a brief message and reloads the page
+ * longer exist). On error, it clears the cached assets and reloads the page
  * so the browser fetches the new HTML with the correct chunk references.
  *
  * The reload uses a sessionStorage flag to avoid an infinite reload loop:
  * if the page has already been reloaded once in this session for this
- * reason, it shows a manual "Reload" button instead.
+ * reason, it shows a manual "Reload" button instead. That button also clears
+ * the cache, so it can never loop on the same stale files.
  */
 export class ChunkErrorBoundary extends Component<Props, State> {
   constructor(props: Props) {
@@ -40,7 +64,7 @@ export class ChunkErrorBoundary extends Component<Props, State> {
       const key = 'chunk-reload-attempted';
       if (!sessionStorage.getItem(key)) {
         sessionStorage.setItem(key, '1');
-        window.location.reload();
+        clearStaleAppCache().finally(() => window.location.reload());
         return;
       }
     }
@@ -60,7 +84,7 @@ export class ChunkErrorBoundary extends Component<Props, State> {
             <button
               onClick={() => {
                 sessionStorage.removeItem('chunk-reload-attempted');
-                window.location.reload();
+                clearStaleAppCache().finally(() => window.location.reload());
               }}
               className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-white text-sm font-medium hover:bg-primary/90 transition-colors"
             >
