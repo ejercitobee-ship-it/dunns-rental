@@ -54,6 +54,25 @@ const DARK_TOOLTIP: CSSProperties = {
   fontSize: '13px',
 };
 
+// Frosted premium surface for the cards: translucent warm cream, a blur, a
+// bright top edge, and a soft layered shadow so each card reads as a lifted
+// glass object. Kept ~0.8 opaque so numbers and charts stay legible over the
+// warm paper. Gold (#c9a96e family) is the metallic accent threaded back in.
+const GOLD = '#c9a96e';
+const GOLD_TILE = 'linear-gradient(135deg, #ecd6a4, #c2a05e)';
+const GREEN_TILE = 'linear-gradient(135deg, #9fc3b2, #2f5a48)';
+const PREMIUM_CLASS = 'rounded-2xl backdrop-blur-xl';
+const PREMIUM_STYLE: CSSProperties = {
+  background: 'linear-gradient(170deg, rgba(255,253,248,0.84), rgba(251,249,243,0.72))',
+  border: '0.5px solid rgba(236,228,211,0.9)',
+  boxShadow: '0 1px 2px rgba(40,30,10,0.04), 0 14px 30px -20px rgba(40,30,10,0.34), inset 0 1px 0 rgba(255,255,255,0.85)',
+};
+const STAT_STYLE: CSSProperties = {
+  background: 'linear-gradient(170deg, rgba(255,253,248,0.84), rgba(251,249,243,0.72))',
+  border: '0.5px solid rgba(236,228,211,0.9)',
+  boxShadow: '0 1px 2px rgba(40,30,10,0.04), 0 12px 28px -20px rgba(40,30,10,0.32), inset 0 1px 0 rgba(255,255,255,0.85)',
+};
+
 export function Dashboard() {
   const navigate = useNavigate();
   const { properties, units, leases, rentPayments, expenses, incomes, paymentAllocations, getUnitLease, getLeaseTenants, isLoading, error } = useApp();
@@ -505,31 +524,39 @@ export function Dashboard() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="relative space-y-6">
+      {/* Ambient warmth behind the frosted cards: faint evergreen + gold glows
+          so the glass has something to refract instead of flat paper. */}
+      <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
+        <span className="absolute rounded-full" style={{ top: 140, left: '-8%', width: 440, height: 440, background: 'radial-gradient(circle, rgba(142,230,176,0.12) 0%, transparent 70%)', filter: 'blur(44px)' }} />
+        <span className="absolute rounded-full" style={{ top: 520, right: '-10%', width: 480, height: 480, background: 'radial-gradient(circle, rgba(201,169,110,0.1) 0%, transparent 72%)', filter: 'blur(48px)' }} />
+        <span className="absolute rounded-full" style={{ bottom: 40, left: '28%', width: 420, height: 420, background: 'radial-gradient(circle, rgba(36,80,63,0.08) 0%, transparent 72%)', filter: 'blur(46px)' }} />
+      </div>
       {/* ================================================================
           ZONE 1: HEADER BAND + PORTFOLIO STATS — a slim green banner, then the
           portfolio headline numbers with an occupancy ring. The Collected
           figure now lives in the collection-pace card below.
           ================================================================ */}
       <section
-        className="relative overflow-hidden rounded-[18px] px-5 sm:px-7 py-5 shadow-[0_12px_32px_-14px_rgba(16,51,42,0.5)]"
+        className="relative overflow-hidden rounded-[18px] px-5 sm:px-7 py-5 shadow-[0_18px_40px_-20px_rgba(16,51,42,0.7)]"
         style={{ background: 'linear-gradient(160deg, #123026 0%, #0b1f19 100%)' }}
       >
         <div aria-hidden className="pointer-events-none absolute inset-0 z-0">
-          <span className="absolute rounded-full" style={{ top: -70, right: -40, width: 280, height: 280, background: 'radial-gradient(circle, rgba(142,230,176,0.42) 0%, transparent 68%)', filter: 'blur(16px)' }} />
-          <span className="absolute rounded-full" style={{ bottom: -90, left: '32%', width: 300, height: 300, background: 'radial-gradient(circle, rgba(45,160,140,0.3) 0%, transparent 70%)', filter: 'blur(20px)' }} />
+          <span className="absolute rounded-full" style={{ top: -70, right: -40, width: 280, height: 280, background: 'radial-gradient(circle, rgba(142,230,176,0.4) 0%, transparent 68%)', filter: 'blur(16px)' }} />
+          <span className="absolute rounded-full" style={{ top: 0, left: '34%', width: 220, height: 220, background: 'radial-gradient(circle, rgba(201,169,110,0.42) 0%, transparent 66%)', filter: 'blur(18px)' }} />
+          <span className="absolute rounded-full" style={{ bottom: -90, left: '10%', width: 300, height: 300, background: 'radial-gradient(circle, rgba(45,160,140,0.28) 0%, transparent 70%)', filter: 'blur(20px)' }} />
         </div>
         <div className="relative z-10 flex items-center justify-between gap-4">
           <div className="min-w-0">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#aef0c9]">Executive dashboard</p>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#e8cf9a]">Executive dashboard</p>
             <h1 className="font-display text-[26px] sm:text-[32px] font-semibold text-white truncate leading-tight">
               {user ? `${user.firstName} ${user.lastName ?? ''}`.trim() : 'Dashboard'}
             </h1>
             <p className="text-[13px] text-white/70 mt-0.5">{greeting}. Here is your portfolio overview for today.</p>
           </div>
           <div className="flex items-center gap-3 flex-shrink-0">
-            <div className="hidden sm:flex items-center gap-2 text-[13px] text-white/85 bg-white/10 border border-white/20 px-3 py-1.5 rounded-full backdrop-blur-md">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#8ee6b0]" />
+            <div className="hidden sm:flex items-center gap-2 text-[13px] text-white/85 bg-white/10 border border-[#c9a96e]/40 px-3 py-1.5 rounded-full backdrop-blur-md">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#e8cf9a]" />
               {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' })}
             </div>
             <div className="hidden lg:block"><NotificationBell tone="onDark" /></div>
@@ -539,40 +566,42 @@ export function Dashboard() {
 
       {/* Portfolio headline numbers */}
       <div className="grid gap-3 grid-cols-2 lg:grid-cols-4">
-        <button type="button" onClick={() => navigate('/properties')} className="group text-left rounded-[14px] border border-line bg-surface p-4 flex items-center justify-between gap-3 hover:border-line-strong hover:shadow-[0_4px_16px_rgba(27,26,23,0.06)] transition-all">
+        <button type="button" onClick={() => navigate('/properties')} style={STAT_STYLE} className={`${PREMIUM_CLASS} group text-left p-4 flex items-center justify-between gap-3 transition-all hover:-translate-y-0.5`}>
           <div className="min-w-0">
             <p className="eyebrow !text-[10.5px]">Properties</p>
             <p className="font-display text-[28px] font-semibold text-ink leading-tight">{stats.totalProperties}</p>
           </div>
-          <div className="w-14 h-14 rounded-xl bg-primary-soft bg-cover bg-center grid place-items-center text-primary flex-shrink-0 [&_svg]:h-6 [&_svg]:w-6" style={properties.find(p => p.image) ? { backgroundImage: `url("${properties.find(p => p.image)!.image}")` } : undefined}>
-            {!properties.find(p => p.image) && <Building2 />}
-          </div>
+          {(() => { const img = properties.find(p => p.image)?.image; return (
+            <div className="w-14 h-14 rounded-[13px] bg-cover bg-center grid place-items-center flex-shrink-0 [&_svg]:h-6 [&_svg]:w-6" style={img ? { backgroundImage: `url("${img}")`, boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.4), 0 4px 10px -4px rgba(150,110,40,0.5)' } : { background: GOLD_TILE, color: '#4a3718', boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.6), 0 4px 10px -4px rgba(150,110,40,0.5)' }}>
+              {!img && <Building2 />}
+            </div>
+          ); })()}
         </button>
-        <button type="button" onClick={() => navigate('/properties')} className="group text-left rounded-[14px] border border-line bg-surface p-4 flex items-center justify-between gap-3 hover:border-line-strong hover:shadow-[0_4px_16px_rgba(27,26,23,0.06)] transition-all">
+        <button type="button" onClick={() => navigate('/properties')} style={STAT_STYLE} className={`${PREMIUM_CLASS} group text-left p-4 flex items-center justify-between gap-3 transition-all hover:-translate-y-0.5`}>
           <div className="min-w-0">
             <p className="eyebrow !text-[10.5px]">Total units</p>
             <p className="font-display text-[28px] font-semibold text-ink leading-tight">{stats.totalUnits}</p>
           </div>
           {(() => { const img = properties.filter(p => p.image)[1]?.image ?? properties.find(p => p.image)?.image; return (
-            <div className="w-14 h-14 rounded-xl bg-primary-soft bg-cover bg-center grid place-items-center text-primary flex-shrink-0 [&_svg]:h-6 [&_svg]:w-6" style={img ? { backgroundImage: `url("${img}")` } : undefined}>
+            <div className="w-14 h-14 rounded-[13px] bg-cover bg-center grid place-items-center flex-shrink-0 [&_svg]:h-6 [&_svg]:w-6" style={img ? { backgroundImage: `url("${img}")`, boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.4), 0 4px 10px -4px rgba(20,49,39,0.5)' } : { background: GREEN_TILE, color: '#eaf5ef', boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.3), 0 4px 10px -4px rgba(20,49,39,0.5)' }}>
               {!img && <Home />}
             </div>
           ); })()}
         </button>
-        <button type="button" onClick={() => navigate('/tenants')} className="group text-left rounded-[14px] border border-line bg-surface p-4 flex items-center justify-between gap-3 hover:border-line-strong hover:shadow-[0_4px_16px_rgba(27,26,23,0.06)] transition-all">
+        <button type="button" onClick={() => navigate('/tenants')} style={STAT_STYLE} className={`${PREMIUM_CLASS} group text-left p-4 flex items-center justify-between gap-3 transition-all hover:-translate-y-0.5`}>
           <div className="min-w-0">
             <p className="eyebrow !text-[10.5px]">Active tenants</p>
             <p className="font-display text-[28px] font-semibold text-ink leading-tight">{stats.totalTenants}</p>
           </div>
-          <span className="w-14 h-14 rounded-xl bg-primary-soft text-primary grid place-items-center flex-shrink-0 [&_svg]:h-6 [&_svg]:w-6"><Users /></span>
+          <span className="w-14 h-14 rounded-[13px] grid place-items-center flex-shrink-0 [&_svg]:h-6 [&_svg]:w-6" style={{ background: GREEN_TILE, color: '#eaf5ef', boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.3), 0 4px 10px -4px rgba(20,49,39,0.5)' }}><Users /></span>
         </button>
-        <button type="button" onClick={() => navigate('/properties')} className="group text-left rounded-[14px] border border-line bg-surface p-4 flex items-center justify-between gap-3 hover:border-line-strong hover:shadow-[0_4px_16px_rgba(27,26,23,0.06)] transition-all">
+        <button type="button" onClick={() => navigate('/properties')} style={STAT_STYLE} className={`${PREMIUM_CLASS} group text-left p-4 flex items-center justify-between gap-3 transition-all hover:-translate-y-0.5`}>
           <div className="min-w-0">
             <p className="eyebrow !text-[10.5px]">Occupancy</p>
             <p className="text-[12px] text-muted mt-1.5">{vacantUnits.length} vacant {vacantUnits.length === 1 ? 'unit' : 'units'}</p>
           </div>
-          <div className="relative w-14 h-14 rounded-full grid place-items-center flex-shrink-0" style={{ background: `conic-gradient(#2c7a58 ${stats.occupancyRate}%, var(--color-line) ${stats.occupancyRate}%)` }}>
-            <div className="w-[42px] h-[42px] rounded-full bg-surface grid place-items-center text-[12px] font-semibold text-primary">{stats.occupancyRate.toFixed(0)}%</div>
+          <div className="relative w-14 h-14 rounded-full grid place-items-center flex-shrink-0" style={{ background: `conic-gradient(#2c7a58 ${stats.occupancyRate}%, #e7dfcf ${stats.occupancyRate}%)`, boxShadow: '0 4px 10px -4px rgba(20,49,39,0.4)' }}>
+            <div className="w-[42px] h-[42px] rounded-full grid place-items-center text-[12px] font-semibold text-primary" style={{ background: 'linear-gradient(170deg,#fffdf8,#fbf9f3)' }}>{stats.occupancyRate.toFixed(0)}%</div>
           </div>
         </button>
       </div>
@@ -582,14 +611,15 @@ export function Dashboard() {
           ================================================================ */}
       <div className="grid gap-4 lg:grid-cols-[2fr_3fr] items-stretch">
         {/* Portfolio vacancy overview */}
-        <Card className="overflow-hidden">
+        <Card className={`${PREMIUM_CLASS} overflow-hidden relative`} style={PREMIUM_STYLE}>
+          <div aria-hidden className="absolute top-0 inset-x-0 h-[3px]" style={{ background: 'linear-gradient(90deg, #e8cf9a, #c2a05e)' }} />
           <div className="px-5 py-4 h-full flex flex-col">
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-[15px] font-medium text-ink flex items-center gap-2.5">
-                <span className="w-9 h-9 rounded-xl bg-warning-soft text-warning grid place-items-center [&_svg]:h-[18px] [&_svg]:w-[18px]"><AlertTriangle /></span>
+                <span className="w-9 h-9 rounded-xl grid place-items-center [&_svg]:h-[18px] [&_svg]:w-[18px]" style={{ background: GOLD_TILE, color: '#4a3718', boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.5)' }}><AlertTriangle /></span>
                 Portfolio vacancy overview
               </h3>
-              <button type="button" onClick={() => navigate('/properties')} className="text-xs font-medium text-primary hover:underline flex items-center gap-0.5 flex-shrink-0">Review details <ArrowRight className="h-3.5 w-3.5" /></button>
+              <button type="button" onClick={() => navigate('/properties')} className="text-xs font-medium hover:underline flex items-center gap-0.5 flex-shrink-0" style={{ color: '#97671c' }}>Review details <ArrowRight className="h-3.5 w-3.5" /></button>
             </div>
             <div className="grid grid-cols-3 gap-3 mt-5">
               <div>
@@ -607,7 +637,7 @@ export function Dashboard() {
             </div>
             <div className="mt-auto pt-4 flex items-center justify-between border-t border-line text-sm">
               <span className="text-muted">Gross potential monthly rent</span>
-              <span className="font-semibold text-ink tnum">{formatCurrency(stats.grossPotentialRentMonth)}</span>
+              <span className="font-semibold tnum" style={{ color: '#97671c' }}>{formatCurrency(stats.grossPotentialRentMonth)}</span>
             </div>
           </div>
         </Card>
@@ -615,8 +645,8 @@ export function Dashboard() {
         {/* Rent collection pace — dark feature card, now carrying the Collected figure */}
         <div
           onClick={() => navigate('/rents')}
-          className="group relative overflow-hidden rounded-[18px] cursor-pointer h-full shadow-[0_12px_32px_-16px_rgba(16,51,42,0.6)]"
-          style={{ background: 'radial-gradient(120% 160% at 0% 0%, #1f5240 0%, transparent 55%), linear-gradient(160deg, #143127 0%, #0b1f19 100%)' }}
+          className="group relative overflow-hidden rounded-[18px] cursor-pointer h-full shadow-[0_18px_38px_-20px_rgba(16,51,42,0.75)]"
+          style={{ background: 'radial-gradient(130% 150% at 100% 0%, rgba(201,169,110,0.22) 0%, transparent 45%), radial-gradient(120% 160% at 0% 0%, #1f5240 0%, transparent 55%), linear-gradient(160deg, #143127 0%, #0b1f19 100%)' }}
         >
             <div className="relative z-10 p-5">
               <div className="flex flex-wrap items-start justify-between gap-3">
@@ -633,7 +663,7 @@ export function Dashboard() {
                   </div>
                   <div className="pb-0.5">
                     <p className="text-[11px] uppercase tracking-[0.1em] text-white/60">Collection rate</p>
-                    <p className="text-[22px] leading-none font-semibold text-white tnum mt-1">{collectionRate}%</p>
+                    <p className="text-[22px] leading-none font-semibold tnum mt-1" style={{ color: '#e8cf9a' }}>{collectionRate}%</p>
                     <p className="text-[11px] text-white/50 mt-1.5">{unitsPaid.paid} of {unitsPaid.total} paid</p>
                   </div>
                 </div>
@@ -677,7 +707,7 @@ export function Dashboard() {
                   <>
                     <div className="flex gap-4 mb-2 text-[11px] text-white/60">
                       <span className="flex items-center gap-1.5"><span className="w-3 h-0.5 rounded-sm" style={{ background: MINT }} />{collectionPace.thisLabel}</span>
-                      <span className="flex items-center gap-1.5"><span className="w-3 border-t-2 border-dashed" style={{ borderColor: '#b0a99f' }} />{collectionPace.lastLabel}</span>
+                      <span className="flex items-center gap-1.5"><span className="w-3 border-t-2 border-dashed" style={{ borderColor: GOLD }} />{collectionPace.lastLabel}</span>
                     </div>
                     <ResponsiveContainer width="100%" height={240}>
                       <LineChart data={collectionPace.rows} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
@@ -696,7 +726,7 @@ export function Dashboard() {
                           type="monotone"
                           dataKey="lastMonth"
                           name={collectionPace.lastLabel}
-                          stroke="#b0a99f"
+                          stroke={GOLD}
                           strokeWidth={2}
                           strokeDasharray="4 4"
                           dot={false}
@@ -726,7 +756,7 @@ export function Dashboard() {
           ================================================================ */}
       <div className="grid gap-4 md:grid-cols-[3fr_2fr]">
         {/* Income vs Expenses bar chart */}
-        <Card className="group cursor-pointer hover:border-line-strong hover:shadow-[0_4px_16px_rgba(27,26,23,0.08)] transition-all" onClick={() => navigate('/finances')}>
+        <Card className={`${PREMIUM_CLASS} group cursor-pointer transition-all hover:-translate-y-0.5`} style={PREMIUM_STYLE} onClick={() => navigate('/finances')}>
           <CardHeader>
             <div className="flex items-start justify-between gap-2">
               <CardTitle className="flex items-center gap-2.5">
@@ -764,7 +794,7 @@ export function Dashboard() {
         </Card>
 
         {/* Expense breakdown */}
-        <Card className="group cursor-pointer hover:border-line-strong hover:shadow-[0_4px_16px_rgba(27,26,23,0.08)] transition-all" onClick={() => navigate('/finances')}>
+        <Card className={`${PREMIUM_CLASS} group cursor-pointer transition-all hover:-translate-y-0.5`} style={PREMIUM_STYLE} onClick={() => navigate('/finances')}>
           <CardHeader>
             <div className="flex items-center justify-between">
               <CardTitle className="flex items-center gap-2.5">
@@ -846,7 +876,7 @@ export function Dashboard() {
           ZONE 4: UPCOMING EVENTS + ACTION CENTER
           ================================================================ */}
       <div className="grid gap-4 lg:grid-cols-[3fr_2fr] items-start">
-        <Card className="overflow-hidden">
+        <Card className={`${PREMIUM_CLASS} overflow-hidden`} style={PREMIUM_STYLE}>
           <CardHeader>
             <div className="flex items-center justify-between gap-2">
               <CardTitle className="flex items-center gap-2.5">
@@ -915,7 +945,7 @@ export function Dashboard() {
         </Card>
 
         {/* Action center: financial attention, operational attention, and a past-due escalation */}
-        <Card className="overflow-hidden">
+        <Card className={`${PREMIUM_CLASS} overflow-hidden`} style={PREMIUM_STYLE}>
           <div className="flex items-center justify-between gap-3 px-5 py-3.5 border-b border-line">
             <div className="flex items-center gap-2.5">
               <span className="w-9 h-9 rounded-xl bg-danger-soft text-danger grid place-items-center [&_svg]:h-[18px] [&_svg]:w-[18px]"><AlertTriangle /></span>
