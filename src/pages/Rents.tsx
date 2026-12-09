@@ -22,7 +22,7 @@ import { rentSheetApi, documentsApi, leasesApi, noticesApi, settingsApi, type Ap
 import { useApp } from '../context/AppContext';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
-import { activeLeases, settleMonthWithCredit, leasesOwingMonth, rentIncomeForMonthsAccrual, groupLeaseMonthRows, unsettledMonths, vacancyLossForYear, type MonthSettlement, type TenantRentGroup } from '../lib/rent';
+import { activeLeases, settleMonthWithCredit, leasesOwingMonth, groupLeaseMonthRows, unsettledMonths, vacancyLossForYear, type MonthSettlement, type TenantRentGroup } from '../lib/rent';
 import { usePastDueMonths } from '../lib/usePastDueMonths';
 import { useAttentionItems } from '../lib/useAttentionItems';
 import type { Lease, RentPayment, LateFee, PaymentMethod, Tenant } from '../types';
@@ -110,7 +110,7 @@ export function Rents() {
   const attention = useAttentionItems();
   const [searchTerm, setSearchTerm] = useState('');
   const [yearFilter, setYearFilter] = useState(new Date().getFullYear().toString());
-  const [view, setView] = useState<'payments' | 'annual' | 'tax' | 'late_fees' | 'needs_attention'>(
+  const [view, setView] = useState<'payments' | 'annual' | 'late_fees' | 'needs_attention'>(
     searchParams.get('tab') === 'needs_attention' ? 'needs_attention' : 'payments'
   );
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
@@ -295,58 +295,10 @@ export function Rents() {
     });
   }, [leases, rentPayments, paymentAllocations, yearFilter]);
 
-  // Tax summary data. "Expected" and "Outstanding" still walk leasesOwingMonth
-  // like annualData above, because those answer what was owed against the
-  // lease calendar. "Total Rent Income" does not: it calls rentIncomeForYear,
-  // the same function the Tax Report page uses, so the two pages report the
-  // same taxable income even for a payment recorded outside any lease's owed
-  // months (for example, one entered after a lease's endDate).
-  const taxData = useMemo(() => {
-    const year = parseInt(yearFilter, 10);
-
-    const quarters = [
-      { name: 'Q1', months: [1, 2, 3] },
-      { name: 'Q2', months: [4, 5, 6] },
-      { name: 'Q3', months: [7, 8, 9] },
-      { name: 'Q4', months: [10, 11, 12] },
-    ];
-
-    const quarterlyData = quarters.map(q => {
-      // Expected is what the leases owed for those months. Collected is money
-      // received in them, the same definition the total above uses, so the
-      // four quarters add up to it rather than falling short of it.
-      let qExpected = 0;
-      for (const month of q.months) {
-        for (const lease of leasesOwingMonth(leases, month, year)) {
-          qExpected += settleMonthWithCredit(lease, rentPayments, month, year, leases, paymentAllocations).due;
-        }
-      }
-      // Use accrual-based income when allocations are available.
-      const qCollected = rentIncomeForMonthsAccrual(rentPayments, paymentAllocations, q.months, year);
-      return {
-        name: q.name,
-        collected: qCollected,
-        expected: qExpected,
-        outstanding: qExpected - qCollected,
-      };
-    });
-
-    const totalRentIncome = rentIncomeForMonthsAccrual(rentPayments, paymentAllocations, [1,2,3,4,5,6,7,8,9,10,11,12], year);
-    const totalExpected = quarterlyData.reduce((sum, q) => sum + q.expected, 0);
-    const totalOutstanding = quarterlyData.reduce((sum, q) => sum + q.outstanding, 0);
-
-    return {
-      totalRentIncome,
-      totalExpected,
-      totalOutstanding,
-      quarterlyData,
-    };
-  }, [leases, rentPayments, paymentAllocations, yearFilter]);
-
   // One row per lease per month of the selected year that the lease OWED
   // rent for. Ended (terminated) leases are excluded so the Payments tab
   // shows only current tenants; their historical data is preserved in the
-  // database and still appears in the Annual Overview and Tax Report tabs.
+  // database and still appears in the Annual Overview tab.
   const leaseMonthRows = useMemo(() => {
     const year = parseInt(yearFilter, 10);
     const rows: LeaseMonthRow[] = [];
@@ -1191,7 +1143,7 @@ ${companyPhone}`;
 
       {/* View Toggle */}
       <div className="rounded-xl border border-line bg-surface p-1 inline-flex overflow-x-auto">
-        {([['payments', 'Payments'], ['annual', 'Annual Overview'], ['tax', 'Tax Report'], ['late_fees', 'Late Fees'], ['needs_attention', 'Needs Attention']] as const).map(([key, label]) => (
+        {([['payments', 'Payments'], ['annual', 'Annual Overview'], ['late_fees', 'Late Fees'], ['needs_attention', 'Needs Attention']] as const).map(([key, label]) => (
           <button
             key={key}
             className={`px-4 py-2 rounded-lg text-sm font-medium transition-all whitespace-nowrap ${
@@ -1749,150 +1701,6 @@ ${companyPhone}`;
                     ))}
                   </tbody>
                 </table>
-              </div>
-            </CardContent>
-          </Card>
-        </>
-      )}
-
-      {view === 'tax' && (
-        <>
-          {/* Tax Summary Cards */}
-          <div className="grid gap-3 sm:gap-4 grid-cols-2 lg:grid-cols-4">
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Total Rent Income</CardTitle>
-                <TrendingUp className="h-4 w-4 text-positive" />
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold text-positive">{formatCurrency(taxData.totalRentIncome)}</div>
-                <p className="text-xs text-muted">Taxable income</p>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Total Expected</CardTitle>
-                <Calendar className="h-4 w-4 text-primary" />
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold">{formatCurrency(taxData.totalExpected)}</div>
-                <p className="text-xs text-muted">Full year potential</p>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Outstanding</CardTitle>
-                <AlertCircle className="h-4 w-4 text-danger" />
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold text-danger">{formatCurrency(taxData.totalOutstanding)}</div>
-                <p className="text-xs text-muted">Uncollected rent</p>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Collection Rate</CardTitle>
-                <Clock className="h-4 w-4 text-warning" />
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold">
-                  {taxData.totalExpected > 0 ? ((taxData.totalRentIncome / taxData.totalExpected) * 100).toFixed(1) : '0.0'}%
-                </div>
-                <p className="text-xs text-muted">Collected of expected</p>
-              </CardContent>
-            </Card>
-          </div>
-
-          {/* Quarterly Breakdown */}
-          <Card>
-            <CardHeader>
-              <CardTitle>Quarterly Summary for Tax Filing, {yearFilter}</CardTitle>
-            </CardHeader>
-            <CardContent className="p-0">
-              <div className="overflow-x-auto">
-                <table className="w-full">
-                  <thead>
-                    <tr className="border-b border-line bg-canvas/60">
-                      <th className="text-left py-3 px-4 text-xs font-semibold text-muted uppercase tracking-wider">Quarter</th>
-                      <th className="text-right py-3 px-4 text-xs font-semibold text-muted uppercase tracking-wider">Expected Rent</th>
-                      <th className="text-right py-3 px-4 text-xs font-semibold text-muted uppercase tracking-wider">Collected Rent</th>
-                      <th className="text-right py-3 px-4 text-xs font-semibold text-muted uppercase tracking-wider">Outstanding</th>
-                      <th className="text-right py-3 px-4 text-xs font-semibold text-muted uppercase tracking-wider">Collection Rate</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {taxData.quarterlyData.map((q) => (
-                      <tr key={q.name} className="border-b last:border-0 hover:bg-black/[0.02]">
-                        <td className="py-3 px-4 font-medium">{q.name}</td>
-                        <td className="py-3 px-4 text-right">{formatCurrency(q.expected)}</td>
-                        <td className="py-3 px-4 text-right text-positive font-semibold">{formatCurrency(q.collected)}</td>
-                        <td className="py-3 px-4 text-right text-danger">{formatCurrency(q.outstanding)}</td>
-                        <td className="py-3 px-4 text-right">
-                          <span className={`font-semibold ${(q.collected / q.expected * 100) >= 95 ? 'text-positive' : 'text-warning'}`}>
-                            {q.expected > 0 ? (q.collected / q.expected * 100).toFixed(1) : 0}%
-                          </span>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Tax Notes */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <FileText className="h-5 w-5" />
-                Tax Preparation Notes
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="bg-warning-soft border border-[#e9dcbe] rounded-lg p-4">
-                <h4 className="font-semibold text-amber-800 mb-2">Important Tax Information</h4>
-                <ul className="list-disc list-inside space-y-1 text-sm text-warning">
-                  <li>Rent income is taxable and must be reported on your tax return</li>
-                  <li>Move-in fees are taxable income when received</li>
-                  <li>Late fees collected are considered rental income</li>
-                  <li>Keep records of all expenses for deductions</li>
-                </ul>
-              </div>
-
-              <div className="grid gap-4 md:grid-cols-2">
-                <div className="space-y-2">
-                  <h4 className="font-semibold">Income to Report</h4>
-                  <ul className="space-y-1 text-sm text-muted">
-                    <li className="flex justify-between">
-                      <span>Rent payments received</span>
-                      <span className="font-medium text-ink">{formatCurrency(taxData.totalRentIncome)}</span>
-                    </li>
-                    <li className="flex justify-between">
-                      <span>Late fees</span>
-                      <span className="font-medium text-ink">$0.00</span>
-                    </li>
-                    <li className="flex justify-between border-t pt-1">
-                      <span className="font-semibold">Total Taxable Income</span>
-                      <span className="font-bold text-ink">{formatCurrency(taxData.totalRentIncome)}</span>
-                    </li>
-                  </ul>
-                </div>
-
-                <div className="space-y-2">
-                  <h4 className="font-semibold">Common Deductions</h4>
-                  <ul className="space-y-1 text-sm text-muted">
-                    <li>Property taxes</li>
-                    <li>Mortgage interest</li>
-                    <li>Insurance premiums</li>
-                    <li>Maintenance and repairs</li>
-                    <li>Management fees</li>
-                    <li>Utilities (if paid by landlord)</li>
-                    <li>Depreciation</li>
-                  </ul>
-                </div>
               </div>
             </CardContent>
           </Card>
