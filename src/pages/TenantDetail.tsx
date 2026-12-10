@@ -36,7 +36,7 @@ import { NoticeSection } from '../components/NoticeSection';
 import { EvictionSection, EvictionBadge } from '../components/EvictionSection';
 import { PaymentPlanBadge, NoticeFlagBadge } from '../components/TenantFlags';
 import { PaymentPlansSection } from '../components/PaymentPlansSection';
-import { STATUS_LABEL as MAINT_STATUS_LABEL, STATUS_BADGE as MAINT_STATUS_BADGE, tradeLabel, isActiveStatus } from '../lib/maintenance';
+import { STATUS_BADGE as MAINT_STATUS_BADGE, tradeLabel, isActiveStatus, summaryStatusLabel } from '../lib/maintenance';
 import { SendPaymentLinkModal } from '../components/SendPaymentLinkModal';
 import { TextInput, SelectInput, TextareaInput } from '../components/ui/FormField';
 
@@ -2582,7 +2582,7 @@ export function TenantDetail() {
                       </p>
                     </div>
                     <Badge variant={MAINT_STATUS_BADGE[m.status]} className="flex-shrink-0">
-                      {MAINT_STATUS_LABEL[m.status]}
+                      {summaryStatusLabel(m.status)}
                     </Badge>
                   </div>
                 ))}
