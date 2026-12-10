@@ -27,6 +27,7 @@ import { leasesOwingMonth, settleMonthWithCredit, unsettledMonths } from '../lib
 import { settlementDisplay, isManuallySettled, MANUAL_STATUS_OPTIONS } from '../lib/paymentStatus';
 import { RecordPaymentModal, type LeaseMonthRow } from '../components/RecordPaymentModal';
 import { MarkLateFeePaidModal } from '../components/MarkLateFeePaidModal';
+import { CreateMaintenanceModal } from '../components/CreateMaintenanceModal';
 import type { LeaseStatus, PaymentMethod, LeaseAuditEntry, LeaseNotification, Task, TaskStatus, LateFee } from '../types';
 import { ActivityTimeline } from '../components/ActivityTimeline';
 import { DepositReturnSection } from '../components/DepositReturnSection';
@@ -111,6 +112,8 @@ export function TenantDetail() {
 
   const tenant = tenants.find(t => t.id === id);
   const canManagePortal = hasPermission('tenants_edit');
+  const canCreateMaintenance = hasPermission('properties_edit');
+  const [showNewMaint, setShowNewMaint] = useState(false);
 
   // This tenant's maintenance requests, open work first then newest-resolved, so
   // the office sees their repair history on the profile without leaving for the
@@ -2538,8 +2541,9 @@ export function TenantDetail() {
       </>)}
 
       {profileTab === 'work' && (<>
-      {/* Maintenance requests for this tenant (read-only list; full management
-          stays on the Maintenance page). */}
+      {/* Maintenance requests for this tenant. The office can file a new request
+          here (prefilled to this tenant/unit); the full workflow (assign,
+          schedule, approve, pay) continues on the Maintenance page. */}
       {id && (
         <Card>
           <CardContent className="p-5 space-y-4">
@@ -2547,9 +2551,20 @@ export function TenantDetail() {
               <h3 className="font-semibold text-ink flex items-center gap-2">
                 <Wrench className="h-4 w-4 text-faint" /> Maintenance
               </h3>
-              <Link to="/maintenance" className="text-xs font-medium text-primary hover:text-primary-hover">
-                Open Maintenance
-              </Link>
+              <div className="flex items-center gap-3">
+                {canCreateMaintenance && (
+                  <button
+                    type="button"
+                    onClick={() => setShowNewMaint(true)}
+                    className="text-xs font-medium text-primary hover:text-primary-hover"
+                  >
+                    New request
+                  </button>
+                )}
+                <Link to="/maintenance" className="text-xs font-medium text-primary hover:text-primary-hover">
+                  Open Maintenance
+                </Link>
+              </div>
             </div>
             {tenantMaintenance.length === 0 ? (
               <p className="text-sm text-muted">No maintenance requests for this tenant.</p>
@@ -2726,6 +2741,17 @@ export function TenantDetail() {
       <RecordPaymentModal row={recordRow} onClose={() => setRecordRow(null)} />
 
       <MarkLateFeePaidModal fee={lfPayFee} onClose={() => setLfPayFee(null)} />
+
+      {id && (
+        <CreateMaintenanceModal
+          open={showNewMaint}
+          onClose={() => setShowNewMaint(false)}
+          tenantId={id}
+          propertyId={lease?.propertyId ?? endedLease?.propertyId}
+          unitId={lease?.unitId ?? endedLease?.unitId}
+          tenantName={tenant ? (tenant.preferredName || tenant.firstName) : undefined}
+        />
+      )}
 
       {/* Waive Late Fee: capture a reason for the audit trail. */}
       <Modal isOpen={!!lfWaiveId} onClose={() => !lfWaiveBusy && setLfWaiveId(null)} title="Waive Late Fee">
