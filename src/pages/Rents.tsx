@@ -28,6 +28,7 @@ import { useAttentionItems } from '../lib/useAttentionItems';
 import type { Lease, RentPayment, LateFee, PaymentMethod, Tenant } from '../types';
 import { SendPaymentLinkModal } from '../components/SendPaymentLinkModal';
 import { RecordPaymentModal, paymentMethodConfig, type LeaseMonthRow } from '../components/RecordPaymentModal';
+import { MarkLateFeePaidModal } from '../components/MarkLateFeePaidModal';
 import {
   BarChart,
   Bar,
@@ -135,6 +136,7 @@ export function Rents() {
   const [lfBusy, setLfBusy] = useState(false);
   const [lfWaiveId, setLfWaiveId] = useState<string | null>(null);
   const [lfWaiveReason, setLfWaiveReason] = useState('');
+  const [lfPayFee, setLfPayFee] = useState<LateFee | null>(null);
   // Late Fees tab defaults to showing only the fees still owed, so "who hasn't
   // paid" is the first thing you see. Switch to "all" for the full history.
   const [lfStatusFilter, setLfStatusFilter] = useState<'outstanding' | 'all'>('outstanding');
@@ -1865,6 +1867,15 @@ ${companyPhone}`;
                               </td>
                               <td className="py-3 text-right">
                                 <div className="flex items-center justify-end gap-1">
+                                  {(lf.status === 'outstanding' || lf.status === 'partial') && hasPermission('rents_record') && (
+                                    <button
+                                      onClick={() => setLfPayFee(lf)}
+                                      className="text-xs font-medium text-primary hover:text-primary-hover px-2 py-1 rounded hover:bg-surface-alt transition-colors"
+                                      title="Mark paid"
+                                    >
+                                      Mark paid
+                                    </button>
+                                  )}
                                   {lf.status === 'outstanding' && hasPermission('rents_edit') && (
                                     <>
                                       <button
@@ -2013,6 +2024,8 @@ ${companyPhone}`;
           </div>
         </div>
       </Modal>
+
+      <MarkLateFeePaidModal fee={lfPayFee} onClose={() => setLfPayFee(null)} />
 
       {/* Import Modal */}
       <Modal
