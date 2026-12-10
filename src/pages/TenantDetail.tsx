@@ -26,7 +26,8 @@ import { resizeImage } from '../lib/image';
 import { leasesOwingMonth, settleMonthWithCredit, unsettledMonths } from '../lib/rent';
 import { settlementDisplay, isManuallySettled, MANUAL_STATUS_OPTIONS } from '../lib/paymentStatus';
 import { RecordPaymentModal, type LeaseMonthRow } from '../components/RecordPaymentModal';
-import type { LeaseStatus, PaymentMethod, LeaseAuditEntry, LeaseNotification, Task, TaskStatus } from '../types';
+import { MarkLateFeePaidModal } from '../components/MarkLateFeePaidModal';
+import type { LeaseStatus, PaymentMethod, LeaseAuditEntry, LeaseNotification, Task, TaskStatus, LateFee } from '../types';
 import { ActivityTimeline } from '../components/ActivityTimeline';
 import { DepositReturnSection } from '../components/DepositReturnSection';
 import { InspectionSection } from '../components/InspectionSection';
@@ -437,6 +438,9 @@ export function TenantDetail() {
   const [lfWaiveId, setLfWaiveId] = useState<string | null>(null);
   const [lfWaiveReason, setLfWaiveReason] = useState('');
   const [lfWaiveBusy, setLfWaiveBusy] = useState(false);
+
+  // Mark an outstanding late fee as collected (records it as Late Fee income).
+  const [lfPayFee, setLfPayFee] = useState<LateFee | null>(null);
 
   const handleWaiveLateFee = async () => {
     if (!lfWaiveId || lfWaiveBusy) return;
@@ -2691,6 +2695,15 @@ export function TenantDetail() {
                         <Badge variant={fee.status === 'paid' ? 'success' : fee.status === 'waived' ? 'secondary' : fee.status === 'partial' ? 'warning' : 'destructive'}>
                           {fee.status === 'paid' ? 'Paid' : fee.status === 'waived' ? 'Waived' : fee.status === 'partial' ? 'Partial' : 'Outstanding'}
                         </Badge>
+                        {(fee.status === 'outstanding' || fee.status === 'partial') && hasPermission('rents_record') && (
+                          <button
+                            type="button"
+                            onClick={() => setLfPayFee(fee)}
+                            className="text-xs font-medium text-primary hover:text-primary-hover"
+                          >
+                            Mark paid
+                          </button>
+                        )}
                         {(fee.status === 'outstanding' || fee.status === 'partial') && hasPermission('rents_edit') && (
                           <button
                             type="button"
@@ -2711,6 +2724,8 @@ export function TenantDetail() {
       )}
 
       <RecordPaymentModal row={recordRow} onClose={() => setRecordRow(null)} />
+
+      <MarkLateFeePaidModal fee={lfPayFee} onClose={() => setLfPayFee(null)} />
 
       {/* Waive Late Fee: capture a reason for the audit trail. */}
       <Modal isOpen={!!lfWaiveId} onClose={() => !lfWaiveBusy && setLfWaiveId(null)} title="Waive Late Fee">
