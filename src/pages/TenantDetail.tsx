@@ -2625,6 +2625,17 @@ export function TenantDetail() {
         </Card>
       )}
 
+      {id && (
+        <CreateMaintenanceModal
+          open={showNewMaint}
+          onClose={() => setShowNewMaint(false)}
+          tenantId={id}
+          propertyId={lease?.propertyId ?? endedLease?.propertyId}
+          unitId={lease?.unitId ?? endedLease?.unitId}
+          tenantName={tenant ? (tenant.preferredName || tenant.firstName) : undefined}
+        />
+      )}
+
       </>)}
 
       {profileTab === 'rent' && (<>
@@ -2741,17 +2752,6 @@ export function TenantDetail() {
       <RecordPaymentModal row={recordRow} onClose={() => setRecordRow(null)} />
 
       <MarkLateFeePaidModal fee={lfPayFee} onClose={() => setLfPayFee(null)} />
-
-      {id && (
-        <CreateMaintenanceModal
-          open={showNewMaint}
-          onClose={() => setShowNewMaint(false)}
-          tenantId={id}
-          propertyId={lease?.propertyId ?? endedLease?.propertyId}
-          unitId={lease?.unitId ?? endedLease?.unitId}
-          tenantName={tenant ? (tenant.preferredName || tenant.firstName) : undefined}
-        />
-      )}
 
       {/* Waive Late Fee: capture a reason for the audit trail. */}
       <Modal isOpen={!!lfWaiveId} onClose={() => !lfWaiveBusy && setLfWaiveId(null)} title="Waive Late Fee">
