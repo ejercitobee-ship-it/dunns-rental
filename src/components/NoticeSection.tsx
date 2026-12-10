@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   FileWarning, Plus, ChevronDown, ChevronUp, Pencil, Trash2,
-  Eye, Send, Mail,
+  Eye, Send, Mail, Check,
 } from 'lucide-react';
 import { Card, CardContent } from './ui/Card';
 import { Button } from './ui/Button';
@@ -410,6 +410,18 @@ export function NoticeSection({
     }
   }, [showToast, load]);
 
+  // Acknowledge a served notice: clears the name badge (which only shows for a
+  // 'sent' notice) while keeping the notice on the record as history.
+  const markAcknowledged = useCallback(async (notice: Notice) => {
+    try {
+      await noticesApi.update(notice.id, { status: 'acknowledged' });
+      showToast('Notice marked as acknowledged', 'success');
+      load();
+    } catch (err) {
+      showToast((err as Error).message, 'error');
+    }
+  }, [showToast, load]);
+
   if (loading) return null;
 
   return (
@@ -512,6 +524,11 @@ export function NoticeSection({
                                 <Send className="h-3.5 w-3.5 mr-1" /> Mark Sent
                               </Button>
                             </>
+                          )}
+                          {canEdit && notice.status === 'sent' && (
+                            <Button size="sm" variant="outline" onClick={() => markAcknowledged(notice)}>
+                              <Check className="h-3.5 w-3.5 mr-1" /> Mark Acknowledged
+                            </Button>
                           )}
                           {canEdit && (
                             <Button size="sm" variant="destructive" onClick={() => setDeleteTarget(notice.id)}>
