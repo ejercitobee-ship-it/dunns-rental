@@ -610,6 +610,16 @@ export function TenantDetail() {
   const [terminateOpen, setTerminateOpen] = useState(false);
   const [terminating, setTerminating] = useState(false);
   const [termForm, setTermForm] = useState({ date: todayLocalDate(), reason: '' });
+  // Supporting documents (eviction order, judgment, final inspection, key
+  // receipt) to attach when ending the tenancy. Uploaded after termination.
+  const [termFiles, setTermFiles] = useState<File[]>([]);
+  const termFileInputRef = useRef<HTMLInputElement>(null);
+  const openTerminate = (prefill?: { date?: string; reason?: string }) => {
+    setTermForm({ date: prefill?.date || todayLocalDate(), reason: prefill?.reason ?? '' });
+    setTermFiles([]);
+    setTerminateOpen(true);
+  };
+  const closeTerminate = () => { setTerminateOpen(false); setTermFiles([]); };
 
   // Email the tenant an itemized rent statement (this month's rent balance plus
   // any outstanding late fees) with payment options. Amounts are computed
@@ -730,6 +740,19 @@ export function TenantDetail() {
         'success',
       );
       setTerminateOpen(false);
+      // Attach any supporting documents to the tenant file (office-only).
+      if (termFiles.length && id) {
+        try {
+          for (const f of termFiles) {
+            await documentsApi.upload(f, { tenantId: id, propertyId: property?.id, officeOnly: true });
+          }
+          setDocs(await documentsApi.list(id));
+          showToast(`${termFiles.length} document${termFiles.length > 1 ? 's' : ''} attached to the tenant file.`, 'success');
+        } catch (err) {
+          showToast((err as Error).message || 'Tenancy ended, but a document could not be uploaded. Add it from the Documents section.', 'error');
+        }
+      }
+      setTermFiles([]);
     } catch (err) {
       showToast((err as Error).message || 'Could not terminate the tenancy.', 'error');
     } finally {
@@ -1609,7 +1632,7 @@ export function TenantDetail() {
             </Button>
           )}
           {canManagePortal && lease && lease.status !== 'ended' && (
-            <Button variant="outline" onClick={() => { setTermForm({ date: todayLocalDate(), reason: '' }); setTerminateOpen(true); }} className="flex-1 sm:flex-none">
+            <Button variant="outline" onClick={() => openTerminate()} className="flex-1 sm:flex-none">
               <LogOut className="h-4 w-4 mr-2" />
               Terminate
             </Button>
@@ -2486,6 +2509,13 @@ export function TenantDetail() {
           leaseId={(lease || endedLease)?.id}
           propertyId={(lease || endedLease)?.propertyId}
           unitId={(lease || endedLease)?.unitId}
+          onCompleted={(suggestedDate) => {
+            if (lease && lease.status !== 'ended') {
+              openTerminate({ date: suggestedDate, reason: 'Eviction completed' });
+            } else {
+              showToast('Eviction marked completed. This tenancy is already ended.', 'info');
+            }
+          }}
         />
       )}
 
@@ -3746,8 +3776,8 @@ export function TenantDetail() {
         confirmText="Confirm"
       />
 
-      {/* Terminate tenancy: capture the move-out date and reason. */}
-      <Modal isOpen={terminateOpen} onClose={() => setTerminateOpen(false)} title="Terminate tenancy" size="md">
+      {/* Terminate tenancy: capture the move-out date, reason, and documents. */}
+      <Modal isOpen={terminateOpen} onClose={closeTerminate} title="Terminate tenancy" size="md">
         <div className="space-y-4">
           <p className="text-sm text-muted">
             This ends the tenancy and frees up the unit. Rent stops from the month after the move-out date. The lease and payment history are kept.
@@ -3757,8 +3787,31 @@ export function TenantDetail() {
           <TextareaInput label="Reason for leaving" name="termReason" rows={3}
             value={termForm.reason} onChange={(e) => setTermForm({ ...termForm, reason: e.target.value })}
             placeholder="e.g. Lease ended, moving out of state, non-renewal, eviction." />
+          <div>
+            <label className="block text-sm font-medium mb-1">Supporting documents</label>
+            <input ref={termFileInputRef} type="file" multiple className="hidden"
+              onChange={(e) => { setTermFiles(prev => [...prev, ...Array.from(e.target.files || [])]); if (e.target) e.target.value = ''; }} />
+            <button type="button" onClick={() => termFileInputRef.current?.click()}
+              className="inline-flex items-center gap-2 text-sm text-primary hover:opacity-80">
+              <Upload className="h-4 w-4" /> Add documents
+            </button>
+            <p className="text-xs text-muted mt-1">
+              Attach the eviction order, court judgment, final inspection, or key receipt. Saved to the tenant file, office only.
+            </p>
+            {termFiles.length > 0 && (
+              <ul className="mt-2 space-y-1">
+                {termFiles.map((f, i) => (
+                  <li key={i} className="flex items-center justify-between gap-2 text-sm bg-canvas rounded px-2 py-1">
+                    <span className="truncate">{f.name}</span>
+                    <button type="button" className="text-danger text-xs shrink-0"
+                      onClick={() => setTermFiles(prev => prev.filter((_, j) => j !== i))}>Remove</button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
           <div className="flex justify-end gap-2 pt-1">
-            <Button variant="outline" onClick={() => setTerminateOpen(false)}>Cancel</Button>
+            <Button variant="outline" onClick={closeTerminate}>Cancel</Button>
             <Button variant="destructive" onClick={handleTerminate} disabled={terminating}>
               {terminating ? 'Terminating...' : 'Terminate tenancy'}
             </Button>

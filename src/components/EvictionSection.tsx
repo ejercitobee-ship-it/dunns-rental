@@ -57,9 +57,13 @@ interface Props {
   leaseId?: string;
   propertyId?: string;
   unitId?: string;
+  /** Called when a case is moved to 'completed', with a suggested move-out
+   *  date (the vacate-by date if set, else today) so the parent can offer to
+   *  terminate the tenancy. */
+  onCompleted?: (suggestedMoveOutDate: string) => void;
 }
 
-export function EvictionSection({ tenantId, leaseId, propertyId, unitId }: Props) {
+export function EvictionSection({ tenantId, leaseId, propertyId, unitId, onCompleted }: Props) {
   const { hasPermission } = useAuth();
   const { showToast } = useToast();
   const canManage = hasPermission('evictions_manage');
@@ -164,6 +168,11 @@ export function EvictionSection({ tenantId, leaseId, propertyId, unitId }: Props
 
   const handleSave = async () => {
     setSaving(true);
+    // Detect a transition into 'completed' so the parent can offer to end the
+    // tenancy. Capture the prior status and suggested date before the form resets.
+    const prevStatus = editingId ? evictions.find(e => e.id === editingId)?.status : undefined;
+    const suggestedMoveOut = formVacateBy || todayLocalDate();
+    const justCompleted = formStatus === 'completed' && prevStatus !== 'completed';
     try {
       if (editingId) {
         await evictionsApi.update(editingId, {
@@ -205,6 +214,7 @@ export function EvictionSection({ tenantId, leaseId, propertyId, unitId }: Props
       setFormOpen(false);
       resetForm();
       load();
+      if (justCompleted) onCompleted?.(suggestedMoveOut);
     } catch (err) {
       showToast((err as Error).message || 'Could not save eviction', 'error');
     }
