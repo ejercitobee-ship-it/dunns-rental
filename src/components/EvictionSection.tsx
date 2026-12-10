@@ -233,6 +233,22 @@ export function EvictionSection({ tenantId, leaseId, propertyId, unitId, onCompl
     }
   };
 
+  // Advance (or correct) a case straight from the status timeline, instead of
+  // opening the edit form. Moving into 'completed' also offers to terminate.
+  const advanceStatus = async (ev: Eviction, next: EvictionStatus) => {
+    if (ev.status === next) return;
+    const justCompleted = next === 'completed' && ev.status !== 'completed';
+    const suggestedMoveOut = ev.vacateByDate || todayLocalDate();
+    try {
+      await evictionsApi.update(ev.id, { status: next });
+      showToast(`Marked ${STATUS_LABEL[next]}`, 'success');
+      load();
+      if (justCompleted) onCompleted?.(suggestedMoveOut);
+    } catch (err) {
+      showToast((err as Error).message || 'Could not update status', 'error');
+    }
+  };
+
   const openCostForm = (evictionId: string) => {
     setCostEvictionId(evictionId);
     setCostDesc('');
@@ -334,11 +350,28 @@ export function EvictionSection({ tenantId, leaseId, propertyId, unitId, onCompl
                             return (
                               <div key={s} className="flex items-center gap-1 shrink-0">
                                 {i > 0 && <div className={`w-4 h-0.5 ${reached ? 'bg-primary' : 'bg-line'}`} />}
-                                <div className={`px-2 py-0.5 rounded-full text-[11px] font-medium whitespace-nowrap ${
-                                  isCurrent ? 'bg-primary text-white' : reached ? 'bg-primary/10 text-primary' : 'bg-canvas text-muted'
-                                }`}>
-                                  {STATUS_LABEL[s]}
-                                </div>
+                                {canManage ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => advanceStatus(ev, s)}
+                                    title={isCurrent ? 'Current stage' : `Mark ${STATUS_LABEL[s]}`}
+                                    className={`px-2 py-0.5 rounded-full text-[11px] font-medium whitespace-nowrap transition-colors ${
+                                      isCurrent
+                                        ? 'bg-primary text-white'
+                                        : reached
+                                          ? 'bg-primary/10 text-primary hover:bg-primary/20'
+                                          : 'bg-canvas text-muted hover:bg-primary/10 hover:text-primary'
+                                    }`}
+                                  >
+                                    {STATUS_LABEL[s]}
+                                  </button>
+                                ) : (
+                                  <div className={`px-2 py-0.5 rounded-full text-[11px] font-medium whitespace-nowrap ${
+                                    isCurrent ? 'bg-primary text-white' : reached ? 'bg-primary/10 text-primary' : 'bg-canvas text-muted'
+                                  }`}>
+                                    {STATUS_LABEL[s]}
+                                  </div>
+                                )}
                               </div>
                             );
                           })}
