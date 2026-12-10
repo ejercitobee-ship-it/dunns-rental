@@ -13,7 +13,7 @@ import { Avatar } from '../components/ui/Avatar';
 import { Modal } from '../components/ui/Modal';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { EmailInput } from '../components/ui/EmailInput';
-import { formatCurrency, formatDate, formatMonthYear, todayLocalDate, formatPhone } from '../lib/utils';
+import { formatCurrency, formatDate, formatMonthYear, todayLocalDate, parseLocalDate, formatPhone } from '../lib/utils';
 import { useApp } from '../context/AppContext';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -37,6 +37,18 @@ import { PaymentPlansSection } from '../components/PaymentPlansSection';
 import { STATUS_LABEL as MAINT_STATUS_LABEL, STATUS_BADGE as MAINT_STATUS_BADGE, tradeLabel, isActiveStatus } from '../lib/maintenance';
 import { SendPaymentLinkModal } from '../components/SendPaymentLinkModal';
 import { TextInput, SelectInput, TextareaInput } from '../components/ui/FormField';
+
+// A manually settled payment (check / money order) shows an editable status
+// dropdown so the office can update it as the bank clears it. Once it has been
+// Succeeded for this many days, it locks to a static badge like Zelle.
+const MANUAL_SETTLE_LOCK_DAYS = 5;
+function manualStatusLocked(status: string, effectiveDate?: string): boolean {
+  if (status !== 'paid' || !effectiveDate) return false;
+  const days = Math.floor(
+    (parseLocalDate(todayLocalDate()).getTime() - parseLocalDate(effectiveDate).getTime()) / 86400000
+  );
+  return days >= MANUAL_SETTLE_LOCK_DAYS;
+}
 
 const leaseStatusBadge: Record<LeaseStatus, 'success' | 'warning' | 'secondary'> = {
   active: 'success',
@@ -2817,7 +2829,7 @@ export function TenantDetail() {
                     <td className="py-3 px-5 text-sm">
                       {isCredit ? (
                         <span className="text-faint">—</span>
-                      ) : isManuallySettled(p.paymentMethod) && hasPermission('rents_edit') ? (
+                      ) : isManuallySettled(p.paymentMethod) && hasPermission('rents_edit') && !manualStatusLocked(p.status, p.paidDate ?? p.dueDate) ? (
                         <select
                           value={p.status === 'paid' ? 'paid' : p.status === 'failed' ? 'failed' : 'pending'}
                           onChange={(e) => handleSettlementChange(p.id, e.target.value as 'pending' | 'paid' | 'failed')}
