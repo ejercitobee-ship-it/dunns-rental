@@ -302,6 +302,26 @@ export function TaxReport() {
       .reduce((s, a) => s + a.amount, 0);
     const rentIncome = grossRentIncome - lateFeeFromAllocations;
     const lateFeeIncome = lateFeeFromAllocations + pIncome.filter(i => i.source === 'late_fee').reduce((s, i) => s + i.amount, 0);
+    // Late fees collected as a payment allocation aren't in the incomes table,
+    // so the Late Fees drill-down needs synthetic rows for them to match the
+    // total. Build one Income-shaped row per late_fee allocation on a paid
+    // payment in the period.
+    const lateFeeAllocRows: Income[] = paymentAllocations
+      .filter(a => a.type === 'late_fee' && paidPaymentIds.has(a.paymentId) && a.year === y && months.includes(a.month))
+      .map(a => {
+        const pmt = pPaidRent.find(pm => pm.id === a.paymentId);
+        const lease = leases.find(l => l.id === pmt?.leaseId);
+        return {
+          id: `lfa-${a.id}`,
+          propertyId: lease?.propertyId || '',
+          unitId: lease?.unitId,
+          tenantId: pmt?.paidByTenantId || lease?.tenantIds?.[0],
+          source: 'late_fee' as const,
+          amount: a.amount,
+          date: pmt?.receivedDate || pmt?.paidDate || `${a.year}-${String(a.month).padStart(2, '0')}-01`,
+          description: 'Late fee collected with rent',
+        };
+      });
     const moveInFeeIncome = pIncome.filter(i => i.source === 'move_in_fee').reduce((s, i) => s + i.amount, 0);
     const utilityReimbursement = pIncome.filter(i => i.source === 'utility_reimbursement').reduce((s, i) => s + i.amount, 0);
     const hoaReimbursement = pIncome.filter(i => i.source === 'hoa_reimbursement').reduce((s, i) => s + i.amount, 0);
@@ -577,7 +597,7 @@ export function TaxReport() {
     const vacancyLoss = vacancyData.items.filter(item => monthSet.has(item.month)).reduce((s, item) => s + item.loss, 0);
     const grossPotentialRent = rentIncome + vacancyLoss;
 
-    return { totalIncome, rentIncome, lateFeeIncome, moveInFeeIncome, utilityReimbursement, hoaReimbursement, applicationFeeIncome, petFeeIncome, parkingFeeIncome, depositRetainedIncome, otherIncome, depositsReceived, totalDeductibleExpenses, operatingExpenses, capitalExpenses, capitalItems, capitalItemsNeedingReview, projectsNeedingSetup, depreciation, depreciationSchedule, mortgageInterestDeducted, mortgagePrincipalExcluded, mortgageNeedsSplit, netIncome, expensesByCategory, propertyBreakdown, breakdown, pExpenses, pIncome, pPaidRent, vendors1099, scheduleEPerProperty, scheduleETotals, vacancyLoss, grossPotentialRent };
+    return { totalIncome, rentIncome, lateFeeIncome, lateFeeAllocRows, moveInFeeIncome, utilityReimbursement, hoaReimbursement, applicationFeeIncome, petFeeIncome, parkingFeeIncome, depositRetainedIncome, otherIncome, depositsReceived, totalDeductibleExpenses, operatingExpenses, capitalExpenses, capitalItems, capitalItemsNeedingReview, projectsNeedingSetup, depreciation, depreciationSchedule, mortgageInterestDeducted, mortgagePrincipalExcluded, mortgageNeedsSplit, netIncome, expensesByCategory, propertyBreakdown, breakdown, pExpenses, pIncome, pPaidRent, vendors1099, scheduleEPerProperty, scheduleETotals, vacancyLoss, grossPotentialRent };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [expenses, incomes, properties, units, rentPayments, leases, paymentAllocations, capitalProjects, capitalThreshold]);
 
@@ -1158,7 +1178,7 @@ export function TaxReport() {
             </button>
             <button
               className="flex justify-between items-center py-2 border-b w-full text-left hover:bg-black/[0.02] rounded-lg px-2 -mx-2 transition-colors"
-              onClick={() => openDrillModal('Late Fees', { incomes: main.pIncome.filter(i => i.source === 'late_fee'), tab: 'income' })}
+              onClick={() => openDrillModal('Late Fees', { incomes: [...main.pIncome.filter(i => i.source === 'late_fee'), ...main.lateFeeAllocRows], tab: 'income' })}
             >
               <span className="font-medium">Late Fees</span>
               <span className="font-bold tnum">{formatCurrency(main.lateFeeIncome)}</span>
