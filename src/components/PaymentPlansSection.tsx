@@ -199,6 +199,19 @@ export function PaymentPlansSection({ tenantId }: Props) {
     }
   };
 
+  // Undo a mistakenly marked installment. Reverts it to pending (clearing the
+  // collected-on record); no income was created by marking it paid, so there is
+  // nothing to reverse on the money side.
+  const handleUndoInstallment = async (planId: string, inst: PaymentPlanInstallment) => {
+    try {
+      await paymentPlansApi.updateInstallment(planId, inst.id, { status: 'pending' });
+      showToast(`Installment #${inst.installment_number} set back to unpaid`, 'success');
+      reload();
+    } catch (err: any) {
+      showToast(err.message || 'Failed to undo', 'error');
+    }
+  };
+
   if (loading) return null;
 
   const canCreate = canEdit && tenantLeases.length > 0;
@@ -312,6 +325,16 @@ export function PaymentPlansSection({ tenantId }: Props) {
                                       >
                                         <DollarSign className="h-3 w-3 mr-0.5" /> Pay
                                       </Button>
+                                    )}
+                                    {inst.status === 'paid' && canEdit && (
+                                      <button
+                                        type="button"
+                                        className="text-xs font-medium text-muted hover:text-ink px-2 py-1"
+                                        onClick={() => handleUndoInstallment(plan.id, inst)}
+                                        title="Set this installment back to unpaid"
+                                      >
+                                        Undo
+                                      </button>
                                     )}
                                   </td>
                                 )}
