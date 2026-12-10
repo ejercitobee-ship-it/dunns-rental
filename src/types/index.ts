@@ -1009,6 +1009,7 @@ export interface Notice {
   noticeDate: string;
   deliveryMethod?: DeliveryMethod;
   deliveredAt?: string;
+  acknowledgedAt?: string;
   status: NoticeStatus;
   driveFileId?: string;
   createdBy?: string;

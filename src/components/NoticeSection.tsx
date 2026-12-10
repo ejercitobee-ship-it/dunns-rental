@@ -277,6 +277,11 @@ export function NoticeSection({
   // Delete
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
 
+  // Acknowledge (captures the date the notice was acknowledged)
+  const [ackTarget, setAckTarget] = useState<Notice | null>(null);
+  const [ackDate, setAckDate] = useState(todayLocalDate());
+  const [ackSaving, setAckSaving] = useState(false);
+
   const load = useCallback(async () => {
     try {
       const data = await noticesApi.getAll({ tenantId });
@@ -410,17 +415,28 @@ export function NoticeSection({
     }
   }, [showToast, load]);
 
-  // Acknowledge a served notice: clears the name badge (which only shows for a
-  // 'sent' notice) while keeping the notice on the record as history.
-  const markAcknowledged = useCallback(async (notice: Notice) => {
+  // Acknowledge a served notice: records the acknowledged date (defaults to
+  // today) and clears the name badge (which only shows for a 'sent' notice)
+  // while keeping the notice on the record as history.
+  const openAcknowledge = useCallback((notice: Notice) => {
+    setAckTarget(notice);
+    setAckDate(notice.acknowledgedAt || todayLocalDate());
+  }, []);
+
+  const confirmAcknowledge = useCallback(async () => {
+    if (!ackTarget) return;
+    setAckSaving(true);
     try {
-      await noticesApi.update(notice.id, { status: 'acknowledged' });
+      await noticesApi.update(ackTarget.id, { status: 'acknowledged', acknowledgedAt: ackDate });
       showToast('Notice marked as acknowledged', 'success');
+      setAckTarget(null);
       load();
     } catch (err) {
       showToast((err as Error).message, 'error');
+    } finally {
+      setAckSaving(false);
     }
-  }, [showToast, load]);
+  }, [ackTarget, ackDate, showToast, load]);
 
   if (loading) return null;
 
@@ -509,6 +525,12 @@ export function NoticeSection({
                               <p className="text-ink">{formatDate(notice.deliveredAt)}</p>
                             </div>
                           )}
+                          {notice.acknowledgedAt && (
+                            <div>
+                              <p className="eyebrow">Acknowledged</p>
+                              <p className="text-ink">{formatDate(notice.acknowledgedAt)}</p>
+                            </div>
+                          )}
                         </div>
 
                         <div className="flex gap-2 pt-2 border-t border-line flex-wrap">
@@ -526,7 +548,7 @@ export function NoticeSection({
                             </>
                           )}
                           {canEdit && notice.status === 'sent' && (
-                            <Button size="sm" variant="outline" onClick={() => markAcknowledged(notice)}>
+                            <Button size="sm" variant="outline" onClick={() => openAcknowledge(notice)}>
                               <Check className="h-3.5 w-3.5 mr-1" /> Mark Acknowledged
                             </Button>
                           )}
@@ -648,6 +670,36 @@ export function NoticeSection({
         onConfirm={handleDelete}
         onClose={() => setDeleteTarget(null)}
       />
+
+      {/* Acknowledge with date */}
+      <Modal
+        isOpen={!!ackTarget}
+        onClose={() => setAckTarget(null)}
+        title="Mark Acknowledged"
+        size="sm"
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-muted">
+            Record when this notice was acknowledged. The badge next to the tenant's name
+            clears, and the notice stays on the record as history.
+          </p>
+          <TextInput
+            label="Acknowledged date"
+            name="ackDate"
+            type="date"
+            value={ackDate}
+            onChange={e => setAckDate(e.target.value)}
+          />
+          <div className="flex justify-end gap-2 pt-2">
+            <Button variant="outline" onClick={() => setAckTarget(null)} disabled={ackSaving}>
+              Cancel
+            </Button>
+            <Button onClick={confirmAcknowledge} disabled={ackSaving || !ackDate}>
+              <Check className="h-3.5 w-3.5 mr-1" /> {ackSaving ? 'Saving...' : 'Mark Acknowledged'}
+            </Button>
+          </div>
+        </div>
+      </Modal>
     </>
   );
 }
