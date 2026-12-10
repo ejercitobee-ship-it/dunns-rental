@@ -32,6 +32,9 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         sets.push('paid_amount = ?');
         binds.push(body.paidAmount);
       }
+    } else {
+      // Reverting to pending/missed: clear the collected-on record.
+      sets.push('paid_date = NULL', 'paid_amount = NULL');
     }
     if (body.notes !== undefined) { sets.push('notes = ?'); binds.push(body.notes); }
 
@@ -80,6 +83,11 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
           targetName: instInfo ? [instInfo.first_name, instInfo.last_name].filter(Boolean).join(' ') : undefined,
         }),
       ]);
+    } else if (body.status !== 'paid') {
+      // An installment was un-marked. If the plan had auto-completed, reopen it.
+      await env.DB.prepare(
+        `UPDATE payment_plans SET status = 'active', updated_at = unixepoch() WHERE id = ? AND status = 'completed'`
+      ).bind(planId).run();
     }
 
     return jsonOk({ success: true });
