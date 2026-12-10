@@ -43,7 +43,7 @@ describe('rentReminderEmail', () => {
     expect(mail.html).toContain('MH Dunn Property');
     expect(mail.html).toContain('July 2026');
     expect(mail.html).toContain('Hi Pat,');
-    expect(mail.html).toContain('Pay by Zelle to 7739917112.');
+    expect(mail.html).toContain('Pay rent via Zelle to 773-991-7112, payable to Marlene Dunn.');
     expect(mail.html).toContain('https://mhdunnproperty.net/portal/payments');
     expect(mail.text).toContain('July 2026');
   });

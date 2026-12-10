@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { activeLeases, monthlyRevenue, settleMonth, settleWithCarryForward, settleMonthWithCredit, leaseCoversMonth, leasesOwingMonth, paymentsForMonth, rentIncomeForYear, rentIncomeForMonths, groupLeaseMonthRows, rentMonthsToShow, monthsBehind, unsettledMonths, daysUntilLeaseEnd, isLeaseExpiringSoon } from './rent';
-import type { Lease, RentPayment, MonthSettlement } from './rent';
+import { activeLeases, monthlyRevenue, settleMonth, settleWithCarryForward, settleMonthWithCredit, leaseCoversMonth, leasesOwingMonth, paymentsForMonth, rentIncomeForYear, rentIncomeForMonths, groupLeaseMonthRows, rentMonthsToShow, monthsBehind, unsettledMonths, daysUntilLeaseEnd, isLeaseExpiringSoon, allocatedRentForMonth } from './rent';
+import type { Lease, RentPayment, MonthSettlement, PaymentAllocation } from './rent';
 
 const lease = (over: Partial<Lease> = {}): Lease => ({
   id: 'L1',
@@ -704,5 +704,41 @@ describe('unsettledMonths with carry-forward', () => {
     ];
     const months = unsettledMonths(L, payments, 3, 2026);
     expect(months.map(m => m.month)).toEqual([2, 3]);
+  });
+});
+
+describe('late fee allocations never reduce rent owed (Mark-paid safety)', () => {
+  // Regression guard for the Mark-paid late-fee feature: collecting a late fee
+  // records a payment with a `late_fee` allocation. That must count as late-fee
+  // income only, and must NEVER be treated as rent (or a tenant could pay a $25
+  // late fee and have the month show as covered). allocatedRentForMonth counts
+  // ONLY type === 'rent'. See src/lib/rent.ts and functions/lib/rent-owed.ts.
+  const alloc = (over: Partial<PaymentAllocation>): PaymentAllocation => ({
+    id: 'A1', paymentId: 'PMT1', leaseId: 'L1', month: 7, year: 2026,
+    amount: 25, type: 'late_fee', ...over,
+  });
+
+  it('a paid payment allocated entirely to a late fee counts as $0 of rent', () => {
+    const payments = [payment({ id: 'PMT1', amount: 25, month: 7, year: 2026, status: 'paid' })];
+    const allocations = [alloc({ id: 'A1', paymentId: 'PMT1', amount: 25, type: 'late_fee' })];
+    expect(allocatedRentForMonth('L1', payments, allocations, 7, 2026)).toBe(0);
+  });
+
+  it('counts only the rent portion when one payment splits rent and a late fee', () => {
+    const payments = [payment({ id: 'PMT1', amount: 1350, month: 7, year: 2026, status: 'paid' })];
+    const allocations = [
+      alloc({ id: 'A1', paymentId: 'PMT1', amount: 1325, type: 'rent' }),
+      alloc({ id: 'A2', paymentId: 'PMT1', amount: 25, type: 'late_fee' }),
+    ];
+    expect(allocatedRentForMonth('L1', payments, allocations, 7, 2026)).toBe(1325);
+  });
+
+  it('leaves the month still owing after a late-fee-only payment', () => {
+    const L = lease({ startDate: '2026-07-01', endDate: undefined, monthlyRent: 1325 });
+    const payments = [payment({ id: 'PMT1', amount: 25, month: 7, year: 2026, status: 'paid' })];
+    const allocations = [alloc({ id: 'A1', paymentId: 'PMT1', amount: 25, type: 'late_fee' })];
+    const s = settleMonthWithCredit(L, payments, 7, 2026, [L], allocations);
+    expect(s.paid).toBe(0);
+    expect(s.status).toBe('unpaid');
   });
 });
