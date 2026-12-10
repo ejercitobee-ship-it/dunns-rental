@@ -704,6 +704,7 @@ export const noticesApi = {
     noticeDate?: string;
     deliveryMethod?: string;
     deliveredAt?: string;
+    acknowledgedAt?: string;
     status?: string;
     driveFileId?: string;
   }): Promise<Notice> =>

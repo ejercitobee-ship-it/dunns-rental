@@ -53,6 +53,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     if (body.noticeDate !== undefined) { sets.push('notice_date = ?'); binds.push(body.noticeDate); }
     if (body.deliveryMethod !== undefined) { sets.push('delivery_method = ?'); binds.push(body.deliveryMethod || null); }
     if (body.deliveredAt !== undefined) { sets.push('delivered_at = ?'); binds.push(body.deliveredAt || null); }
+    if (body.acknowledgedAt !== undefined) { sets.push('acknowledged_at = ?'); binds.push(body.acknowledgedAt || null); }
     if (body.status !== undefined) { sets.push('status = ?'); binds.push(body.status); }
     if (body.driveFileId !== undefined) { sets.push('drive_file_id = ?'); binds.push(body.driveFileId || null); }
 

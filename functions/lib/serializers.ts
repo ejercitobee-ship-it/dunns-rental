@@ -606,6 +606,7 @@ export function serializeNotice(r: Row) {
     noticeDate: r.notice_date,
     deliveryMethod: r.delivery_method ?? undefined,
     deliveredAt: r.delivered_at ?? undefined,
+    acknowledgedAt: r.acknowledged_at ?? undefined,
     status: r.status,
     driveFileId: r.drive_file_id ?? undefined,
     createdBy: r.created_by ?? undefined,
