@@ -19,6 +19,7 @@ import {
   type DateRange, periodToDateRange,
 } from '../lib/financials';
 import { TransactionDrillDown } from '../components/TransactionDrillDown';
+import { isWorkComplete } from '../lib/maintenance';
 import type { Lease, Tenant, Expense } from '../types';
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip,
@@ -865,7 +866,7 @@ export function Reports() {
                   <span className="w-10 h-10 rounded-xl bg-positive-soft text-positive grid place-items-center [&_svg]:h-[20px] [&_svg]:w-[20px] shadow-[inset_0_1px_0_rgba(255,255,255,0.5)]"><ClipboardList /></span>
                 </div>
                 <div className="mt-3 font-display text-[28px] leading-none font-semibold text-ink tnum">
-                  {maintenance.filter(m => m.status === 'completed' || m.status === 'paid').length}
+                  {maintenance.filter(m => isWorkComplete(m.status)).length}
                 </div>
               </div>
             </Card>

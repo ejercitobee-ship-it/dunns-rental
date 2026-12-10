@@ -62,6 +62,30 @@ export function isActiveStatus(status: MaintenanceStatus): boolean {
 }
 
 /**
+ * True when the physical work on a request is finished, regardless of where it
+ * sits in the billing/payment flow. 'Paid' means the handyman was paid, but the
+ * job behind it was completed first; the invoice stages likewise sit after the
+ * work is done.
+ */
+export function isWorkComplete(status: MaintenanceStatus): boolean {
+  return status === 'completed'
+    || status === 'approved_for_invoicing'
+    || status === 'invoice_submitted'
+    || status === 'invoice_approved'
+    || status === 'paid';
+}
+
+/**
+ * Status label for summary views (the tenant profile list, reports): a job whose
+ * work is finished reads as "Completed" rather than its payment stage, so the
+ * office can see at a glance what is actually done. The full operational status
+ * (Paid, Awaiting invoice, etc.) still shows on the Maintenance page.
+ */
+export function summaryStatusLabel(status: MaintenanceStatus): string {
+  return isWorkComplete(status) ? 'Completed' : STATUS_LABEL[status];
+}
+
+/**
  * The approval-oriented badge for a job that is in the report → approve → pay
  * flow: Pending approval, Approved, or Paid. Returns null for jobs outside that
  * flow, where the normal STATUS badge should be shown instead.
