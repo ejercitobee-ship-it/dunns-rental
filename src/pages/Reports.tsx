@@ -2,8 +2,9 @@ import { useMemo, useState } from 'react';
 import {
   Download, ClipboardList, AlertTriangle, Building2,
   DollarSign, TrendingDown, TrendingUp, Wrench,
-  ChevronDown,
+  ChevronDown, ShieldCheck, CheckCircle2,
 } from 'lucide-react';
+import { runBooksHealth, booksAllClear } from '../lib/booksHealth';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { PageHeader } from '../components/ui/PageHeader';
@@ -123,7 +124,7 @@ function FilterBar({ f, properties, onExport, exportLabel }: FilterBarProps) {
 // Report tabs
 // ---------------------------------------------------------------------------
 
-type ReportTab = 'overview' | 'income' | 'expenses' | 'profitability' | 'maintenance';
+type ReportTab = 'overview' | 'income' | 'expenses' | 'profitability' | 'maintenance' | 'books';
 
 /** One row of the rent roll: a single active lease and this month's settlement. */
 interface RentRollRow {
@@ -171,7 +172,7 @@ function Section({ id, title, icon: Icon, badge, collapsed, toggle, children }: 
 // ---------------------------------------------------------------------------
 
 export function Reports() {
-  const { properties, units, leases, rentPayments, expenses, incomes, maintenance, paymentAllocations, getLeaseTenants } = useApp();
+  const { properties, units, leases, tenants, rentPayments, expenses, incomes, maintenance, paymentAllocations, lateFees, getLeaseTenants } = useApp();
   const [tab, setTab] = useState<ReportTab>('overview');
   const f = useReportFilters();
 
@@ -200,6 +201,17 @@ export function Reports() {
 
   const propertyName = (id?: string) => properties.find(p => p.id === id)?.name || '—';
   const unitNumber = (id?: string) => units.find(u => u.id === id)?.unitNumber || '—';
+  const tenantName = (id?: string) => {
+    const t = tenants.find(x => x.id === id);
+    return t ? `${t.preferredName || t.firstName} ${t.lastName}` : '';
+  };
+
+  // Books Health: deterministic reconciliation checks over the selected year.
+  const booksChecks = useMemo(
+    () => runBooksHealth({ rentPayments, paymentAllocations, lateFees, incomes, year: f.year }),
+    [rentPayments, paymentAllocations, lateFees, incomes, f.year],
+  );
+  const booksClear = booksAllClear(booksChecks);
 
   // Filter data by property when selected.
   const filteredExpenses = useMemo(() =>
@@ -400,6 +412,7 @@ export function Reports() {
     { key: 'expenses', label: 'Expenses', icon: TrendingDown },
     { key: 'profitability', label: 'Profitability', icon: DollarSign },
     { key: 'maintenance', label: 'Maintenance', icon: Wrench },
+    { key: 'books', label: 'Books Health', icon: ShieldCheck, count: booksChecks.filter(c => !c.ok).length || undefined },
   ];
 
   return (
@@ -923,6 +936,63 @@ export function Reports() {
                   ))}
               </div>
             </Section>
+          </div>
+        </>
+      )}
+
+      {/* ═══════════════════════ BOOKS HEALTH ═══════════════════════ */}
+      {tab === 'books' && (
+        <>
+          <FilterBar f={f} properties={properties} />
+
+          <Card>
+            <div className="p-5 flex items-start gap-3">
+              {booksClear ? (
+                <span className="w-10 h-10 rounded-xl bg-positive-soft text-positive grid place-items-center [&_svg]:h-[22px] [&_svg]:w-[22px] shrink-0"><CheckCircle2 /></span>
+              ) : (
+                <span className="w-10 h-10 rounded-xl bg-danger/10 text-danger grid place-items-center [&_svg]:h-[22px] [&_svg]:w-[22px] shrink-0"><AlertTriangle /></span>
+              )}
+              <div>
+                <div className="font-display text-lg font-semibold text-ink">
+                  {booksClear
+                    ? `Everything ties out for ${f.year}`
+                    : `${booksChecks.filter(c => !c.ok).length} thing${booksChecks.filter(c => !c.ok).length === 1 ? '' : 's'} to review for ${f.year}`}
+                </div>
+                <p className="text-sm text-muted mt-0.5">
+                  Cross-checks rent, payments, late fees, and manual income against each other, so a mismatch shows up here instead of being found by accident.
+                </p>
+              </div>
+            </div>
+          </Card>
+
+          <div className="space-y-4">
+            {booksChecks.map(check => (
+              <Card key={check.id}>
+                <div className="p-5">
+                  <div className="flex items-center gap-2.5 mb-1">
+                    {check.ok
+                      ? <CheckCircle2 className="h-[18px] w-[18px] text-positive shrink-0" />
+                      : <AlertTriangle className="h-[18px] w-[18px] text-danger shrink-0" />}
+                    <span className="font-medium text-ink">{check.title}</span>
+                    {!check.ok && <Badge variant="destructive">Needs review</Badge>}
+                  </div>
+                  <p className="text-sm text-muted">{check.summary}</p>
+                  {check.findings.length > 0 && (
+                    <ul className="mt-3 space-y-1.5 border-t border-line pt-3">
+                      {check.findings.map((fd, i) => (
+                        <li key={i} className="text-sm text-ink flex flex-wrap items-baseline gap-x-2">
+                          <span className="font-medium">
+                            {tenantName(fd.tenantId) || propertyName(fd.propertyId) || 'Record'}
+                            {fd.month ? ` — ${getMonthName(fd.month)} ${fd.year}` : ''}
+                          </span>
+                          <span className="text-muted">{fd.note}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              </Card>
+            ))}
           </div>
         </>
       )}
