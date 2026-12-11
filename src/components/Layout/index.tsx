@@ -22,7 +22,6 @@ import {
   Bot,
   ListChecks,
   Bell,
-  Mail,
   type LucideIcon,
 } from 'lucide-react';
 import { cn } from '../../lib/utils';
@@ -207,14 +206,6 @@ export function Layout({ children }: LayoutProps) {
     ['/reports', '/tax-report', '/capital-projects', '/expense-imports'],
   );
 
-  const emailGroup: SubGroup = {
-    kind: 'group', label: 'Email', icon: Mail, show: false,
-    children: [
-      item('Campaigns', '/email/campaigns', Megaphone, hasPermission('announcements_send')),
-      item('Email Templates', '/email/templates', Mail, hasPermission('announcements_send')),
-    ],
-  };
-
   const sections: Section[] = [
     {
       kind: 'section', label: 'Workspace', collapsible: false, show: false,
@@ -245,8 +236,14 @@ export function Layout({ children }: LayoutProps) {
       kind: 'section', label: 'Communication', collapsible: true, show: false,
       children: [
         item('Messages', '/messages', MessageSquare, hasModuleAccess('tenants'), unreadMessages),
-        item('Announcements', '/announcements', Megaphone, hasPermission('announcements_send')),
-        emailGroup,
+        // Broadcast is one entry that opens a tabbed page (Announcements,
+        // Campaigns, Email Templates). It stays highlighted across those routes.
+        item(
+          'Broadcast', '/announcements', Megaphone,
+          hasPermission('announcements_send'),
+          0,
+          ['/email/campaigns', '/email/templates'],
+        ),
       ],
     },
     {

@@ -6,6 +6,7 @@ import { ToastProvider } from './context/ToastContext';
 import { Layout } from './components/Layout';
 import { FinancesSection } from './components/FinancesSection';
 import { AdminSection } from './components/AdminSection';
+import { BroadcastSection } from './components/BroadcastSection';
 import { PortalLayout } from './components/PortalLayout';
 import { ScrollToTop } from './components/ScrollToTop';
 import { ChunkErrorBoundary } from './components/ChunkErrorBoundary';
@@ -332,13 +333,13 @@ function AppRoutes() {
 
       <Route path="/email/templates" element={
         <ProtectedRoute requiredPermission="announcements_send">
-          <Layout><EmailTemplates /></Layout>
+          <Layout><BroadcastSection><EmailTemplates /></BroadcastSection></Layout>
         </ProtectedRoute>
       } />
 
       <Route path="/email/campaigns" element={
         <ProtectedRoute requiredPermission="announcements_send">
-          <Layout><EmailCampaigns /></Layout>
+          <Layout><BroadcastSection><EmailCampaigns /></BroadcastSection></Layout>
         </ProtectedRoute>
       } />
       <Route path="/email/campaigns/new" element={
@@ -422,7 +423,7 @@ function AppRoutes() {
 
       <Route path="/announcements" element={
         <ProtectedRoute requiredPermission="announcements_send">
-          <Layout><Announcements /></Layout>
+          <Layout><BroadcastSection><Announcements /></BroadcastSection></Layout>
         </ProtectedRoute>
       } />
 
