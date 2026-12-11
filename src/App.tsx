@@ -5,6 +5,7 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import { ToastProvider } from './context/ToastContext';
 import { Layout } from './components/Layout';
 import { FinancesSection } from './components/FinancesSection';
+import { AdminSection } from './components/AdminSection';
 import { PortalLayout } from './components/PortalLayout';
 import { ScrollToTop } from './components/ScrollToTop';
 import { ChunkErrorBoundary } from './components/ChunkErrorBoundary';
@@ -389,19 +390,19 @@ function AppRoutes() {
 
       <Route path="/data-migration" element={
         <ProtectedRoute requiredPermission="settings_edit">
-          <Layout><DataMigration /></Layout>
+          <Layout><AdminSection><DataMigration /></AdminSection></Layout>
         </ProtectedRoute>
       } />
-      
+
       <Route path="/settings" element={
         <ProtectedRoute requiredPermission="settings_view">
-          <Layout><Settings /></Layout>
+          <Layout><AdminSection><Settings /></AdminSection></Layout>
         </ProtectedRoute>
       } />
-      
+
       <Route path="/users" element={
         <ProtectedRoute requiredPermission="users_view">
-          <Layout><Users /></Layout>
+          <Layout><AdminSection><Users /></AdminSection></Layout>
         </ProtectedRoute>
       } />
 
@@ -415,7 +416,7 @@ function AppRoutes() {
           the server does too. */}
       <Route path="/activity" element={
         <ProtectedRoute>
-          <Layout><Activity /></Layout>
+          <Layout><AdminSection><Activity /></AdminSection></Layout>
         </ProtectedRoute>
       } />
 

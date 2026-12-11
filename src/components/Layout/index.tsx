@@ -13,11 +13,8 @@ import {
   ChevronLeft,
   ChevronDown,
   LogOut,
-  Shield,
-  Upload,
   Settings,
   Wrench,
-  ScrollText,
   MessageSquare,
   CalendarDays,
   Search,
@@ -255,10 +252,14 @@ export function Layout({ children }: LayoutProps) {
     {
       kind: 'section', label: 'Administration', collapsible: true, show: false,
       children: [
-        item('Settings', '/settings', Settings, hasModuleAccess('settings')),
-        item('Users', '/users', Shield, hasModuleAccess('users')),
-        item('Data Migration', '/data-migration', Upload, hasModuleAccess('settings')),
-        item('Activity Logs', '/activity', ScrollText, hasPermission('activity_view')),
+        // Settings is one entry that opens a tabbed page (Settings, Users, Data
+        // Migration, Activity Logs). It stays highlighted across those routes.
+        item(
+          'Settings', '/settings', Settings,
+          hasModuleAccess('settings') || hasModuleAccess('users') || hasPermission('activity_view'),
+          0,
+          ['/users', '/data-migration', '/activity'],
+        ),
       ],
     },
   ];
