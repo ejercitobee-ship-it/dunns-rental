@@ -15,7 +15,7 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { MAINTENANCE_TRADES, type Handyman } from '../types';
 import type { MaintenanceRequest, MaintenancePriority, MaintenanceStatus, MaintenanceStatusLog } from '../types';
-import { STATUS_BADGE, STATUS_LABEL, approvalBadge, tradeLabel } from '../lib/maintenance';
+import { STATUS_BADGE, STATUS_LABEL, approvalBadge, tradeLabel, summaryStatusLabel, isWorkComplete } from '../lib/maintenance';
 import { handymenApi, maintenanceApi, expensesApi, vendorSubmissionsApi, type VendorSubmission } from '../lib/api';
 
 /** Which active handymen may take a job in this category (general sees all). */
@@ -597,9 +597,14 @@ export function Maintenance() {
                     <td className="py-3 px-4">
                       {(() => {
                         const ab = approvalBadge(m);
-                        return ab
-                          ? <Badge variant={ab.variant}>{ab.label}</Badge>
-                          : <Badge variant={STATUS_BADGE[m.status]}>{STATUS_LABEL[m.status]}</Badge>;
+                        const workLabel = summaryStatusLabel(m.status);
+                        const workVariant = isWorkComplete(m.status) ? 'success' : STATUS_BADGE[m.status];
+                        return (
+                          <span className="inline-flex flex-wrap items-center gap-1">
+                            <Badge variant={workVariant}>{workLabel}</Badge>
+                            {ab && ab.label !== workLabel && <Badge variant={ab.variant}>{ab.label}</Badge>}
+                          </span>
+                        );
                       })()}
                       {m.createdBy === 'handyman' && (
                         <span className="block text-[11px] text-muted mt-0.5">Reported by handyman</span>
@@ -1112,9 +1117,14 @@ export function Maintenance() {
             <div className="space-y-6">
               {/* Header: status + priority */}
               <div className="flex items-center gap-2 flex-wrap">
-                {ab
-                  ? <Badge variant={ab.variant}>{ab.label}</Badge>
-                  : <Badge variant={STATUS_BADGE[m.status]}>{STATUS_LABEL[m.status]}</Badge>}
+                {(() => {
+                  const workLabel = summaryStatusLabel(m.status);
+                  const workVariant = isWorkComplete(m.status) ? 'success' : STATUS_BADGE[m.status];
+                  return <>
+                    <Badge variant={workVariant}>{workLabel}</Badge>
+                    {ab && ab.label !== workLabel && <Badge variant={ab.variant}>{ab.label}</Badge>}
+                  </>;
+                })()}
                 <Badge variant={priorityBadge[m.priority]} className="capitalize">{m.priority} priority</Badge>
                 {m.category && <Badge variant="secondary" className="capitalize">{tradeLabel(m.category)}</Badge>}
               </div>
