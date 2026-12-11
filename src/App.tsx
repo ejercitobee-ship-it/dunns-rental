@@ -63,7 +63,7 @@ const PrivacyPolicy = lazy(() => import('./pages/PrivacyPolicy').then(m => ({ de
 const TermsOfService = lazy(() => import('./pages/TermsOfService').then(m => ({ default: m.TermsOfService })));
 
 // Protected Route component
-function ProtectedRoute({ children, requiredPermission }: { children: React.ReactNode; requiredPermission?: string }) {
+function ProtectedRoute({ children, requiredPermission, requiredAnyPermission }: { children: React.ReactNode; requiredPermission?: string; requiredAnyPermission?: string[] }) {
   const { isAuthenticated, hasPermission, user } = useAuth();
   const location = useLocation();
 
@@ -80,6 +80,12 @@ function ProtectedRoute({ children, requiredPermission }: { children: React.Reac
   }
 
   if (requiredPermission && !hasPermission(requiredPermission)) {
+    return <Navigate to="/" replace />;
+  }
+
+  // Reachable with ANY of these permissions (e.g. the Calendar belongs to both
+  // Finances and Property Management).
+  if (requiredAnyPermission && !requiredAnyPermission.some(p => hasPermission(p))) {
     return <Navigate to="/" replace />;
   }
 
@@ -399,7 +405,7 @@ function AppRoutes() {
       } />
 
       <Route path="/calendar" element={
-        <ProtectedRoute requiredPermission="finances_view">
+        <ProtectedRoute requiredAnyPermission={['finances_view', 'properties_view']}>
           <Layout><Calendar /></Layout>
         </ProtectedRoute>
       } />

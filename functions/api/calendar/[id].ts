@@ -1,5 +1,5 @@
 import type { PagesFunction } from '@cloudflare/workers-types';
-import { type Env, requirePermission, jsonOk, jsonError, serverError } from '../../lib/session';
+import { type Env, requireAnyPermission, jsonOk, jsonError, serverError } from '../../lib/session';
 import { sendEmail, calendarEventEmail } from '../../lib/email';
 
 function serializeEvent(r: Record<string, unknown>, propertyIds?: string[]) {
@@ -87,7 +87,7 @@ async function notifyAdmins(env: Env, type: 'created' | 'updated' | 'cancelled',
 
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { env, request, params } = context;
-  const auth = await requirePermission(env, request, 'finances_view');
+  const auth = await requireAnyPermission(env, request, ['finances_view', 'properties_view']);
   if (auth instanceof Response) return auth;
 
   try {
@@ -103,7 +103,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
 export const onRequestPut: PagesFunction<Env> = async (context) => {
   const { env, request, params } = context;
-  const auth = await requirePermission(env, request, 'finances_expenses');
+  const auth = await requireAnyPermission(env, request, ['finances_expenses', 'properties_edit']);
   if (auth instanceof Response) return auth;
 
   try {
@@ -161,7 +161,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
 
 export const onRequestDelete: PagesFunction<Env> = async (context) => {
   const { env, request, params } = context;
-  const auth = await requirePermission(env, request, 'finances_expenses');
+  const auth = await requireAnyPermission(env, request, ['finances_expenses', 'properties_edit']);
   if (auth instanceof Response) return auth;
 
   try {
