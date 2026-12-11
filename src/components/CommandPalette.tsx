@@ -9,8 +9,8 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { useExitAnimation } from '../lib/useExitAnimation';
-import { handymenApi, tenantsApi } from '../lib/api';
-import type { RealtorUserOption } from '../lib/api';
+import { handymenApi, tenantsApi, householdApi } from '../lib/api';
+import type { RealtorUserOption, HouseholdMember } from '../lib/api';
 import type { Handyman } from '../types';
 import { formatPhone } from '../lib/utils';
 import { tenantDisplayName } from '../lib/tenantName';
@@ -36,7 +36,7 @@ const ROUTES: { name: string; path: string; icon: LucideIcon; keywords: string }
 ];
 
 interface SearchResult {
-  kind: 'page' | 'tenant' | 'property' | 'handyman' | 'realtor';
+  kind: 'page' | 'tenant' | 'property' | 'handyman' | 'realtor' | 'household';
   label: string;
   sublabel?: string;
   path: string;
@@ -54,14 +54,16 @@ export function CommandPalette() {
   const { mounted, phase } = useExitAnimation(open, 160);
   const [handymen, setHandymen] = useState<Handyman[]>([]);
   const [realtors, setRealtors] = useState<RealtorUserOption[]>([]);
+  const [household, setHousehold] = useState<HouseholdMember[]>([]);
 
-  // Fetch handymen & realtors once on first open.
+  // Fetch handymen, realtors & household members once on first open.
   const fetchedRef = useRef(false);
   useEffect(() => {
     if (!open || fetchedRef.current) return;
     fetchedRef.current = true;
     handymenApi.getAll().then(setHandymen).catch(() => {});
     tenantsApi.listRealtorUsers().then(setRealtors).catch(() => {});
+    householdApi.listAll().then(setHousehold).catch(() => {});
   }, [open]);
 
   // Listen for Ctrl+K / Cmd+K
@@ -115,6 +117,9 @@ export function CommandPalette() {
       const email = (t.email || '').toLowerCase();
       const phone = (t.phone || '').replace(/\D/g, '');
       const tenantNum = (t.tenantNumber || '').toLowerCase();
+      // Notes often hold the name of whoever pays this tenant's rent when that
+      // person is not on the lease or in the household, so search it too.
+      const notes = (t.notes || '').toLowerCase();
       const qDigits = q.replace(/\D/g, '');
 
       if (
@@ -122,6 +127,7 @@ export function CommandPalette() {
         preferred.includes(q) ||
         email.includes(q) ||
         tenantNum.includes(q) ||
+        notes.includes(q) ||
         (qDigits.length >= 3 && phone.includes(qDigits))
       ) {
         const lease = leases.find(
@@ -148,6 +154,36 @@ export function CommandPalette() {
           sublabel: parts.join(' · ') || undefined,
           path: `/tenants/${t.id}`,
           icon: User,
+        });
+      }
+    }
+
+    // Household members: match by name or phone, and link to the tenant whose
+    // lease they belong to, so searching a spouse or occupant finds the tenant.
+    for (const m of household) {
+      const name = m.name.toLowerCase();
+      const phone = (m.phone || '').replace(/\D/g, '');
+      const qDigits = q.replace(/\D/g, '');
+
+      if (name.includes(q) || (qDigits.length >= 3 && phone.includes(qDigits))) {
+        const lease = leases.find(l => l.id === m.leaseId);
+        const tenant = lease ? tenants.find(t => lease.tenantIds?.includes(t.id)) : null;
+        if (!tenant) continue;
+
+        const parts: string[] = [];
+        if (m.relationship) parts.push(m.relationship);
+        parts.push(`Household of ${tenantDisplayName(tenant)}`);
+        const prop = lease?.propertyId ? properties.find(p => p.id === lease.propertyId) : null;
+        const unit = lease?.unitId ? units.find(u => u.id === lease.unitId) : null;
+        if (unit) parts.push(`Unit ${unit.unitNumber}`);
+        else if (prop) parts.push(prop.address);
+
+        out.push({
+          kind: 'household',
+          label: m.name,
+          sublabel: parts.join(' · '),
+          path: `/tenants/${tenant.id}`,
+          icon: Users,
         });
       }
     }
@@ -248,13 +284,14 @@ export function CommandPalette() {
   // Group results by kind for section headers.
   const pages = results.filter(r => r.kind === 'page');
   const tenantResults = results.filter(r => r.kind === 'tenant');
+  const householdResults = results.filter(r => r.kind === 'household');
   const propertyResults = results.filter(r => r.kind === 'property');
   const handymanResults = results.filter(r => r.kind === 'handyman');
   const realtorResults = results.filter(r => r.kind === 'realtor');
   const hasQuery = query.trim().length > 0;
 
   // Flat ordered list for keyboard index tracking.
-  const ordered = [...pages, ...tenantResults, ...propertyResults, ...handymanResults, ...realtorResults];
+  const ordered = [...pages, ...tenantResults, ...householdResults, ...propertyResults, ...handymanResults, ...realtorResults];
 
   return (
     <>
@@ -310,6 +347,17 @@ export function CommandPalette() {
                     {tenantResults.map(r => {
                       const idx = ordered.indexOf(r);
                       return <ResultRow key={r.path} result={r} isSelected={idx === selected} onSelect={() => { navigate(r.path); setOpen(false); }} onHover={() => setSelected(idx)} />;
+                    })}
+                  </>
+                )}
+
+                {/* Household section */}
+                {householdResults.length > 0 && (
+                  <>
+                    <p className="px-4 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-faint">Household</p>
+                    {householdResults.map((r, i) => {
+                      const idx = ordered.indexOf(r);
+                      return <ResultRow key={`household-${i}`} result={r} isSelected={idx === selected} onSelect={() => { navigate(r.path); setOpen(false); }} onHover={() => setSelected(idx)} />;
                     })}
                   </>
                 )}

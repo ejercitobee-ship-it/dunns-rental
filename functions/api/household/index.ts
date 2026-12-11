@@ -12,7 +12,14 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
   try {
     const tenantId = new URL(request.url).searchParams.get('tenantId');
-    if (!tenantId) return jsonError('A tenant is required', 400);
+    // No tenantId: return every household member, which the universal search
+    // uses to find a tenant by the name of someone in their household.
+    if (!tenantId) {
+      const { results } = await env.DB.prepare(
+        'SELECT * FROM household_members ORDER BY created_at'
+      ).all();
+      return jsonOk({ success: true, data: (results || []).map(serializeHouseholdMember) });
+    }
     const leaseId = await currentLeaseId(env, tenantId);
     if (!leaseId) return jsonOk({ success: true, data: [] });
 
