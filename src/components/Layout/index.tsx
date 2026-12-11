@@ -18,6 +18,7 @@ import {
   MessageSquare,
   CalendarDays,
   Search,
+  CalendarClock,
   Megaphone,
   Bot,
   ListChecks,
@@ -228,7 +229,7 @@ export function Layout({ children }: LayoutProps) {
       kind: 'section', label: 'Financial Management', collapsible: true, show: false,
       children: [
         item('Rent Management', '/rents', DollarSign, hasModuleAccess('rents')),
-        item('Payment Plans', '/payment-plans', CalendarDays, hasModuleAccess('rents')),
+        item('Payment Plans', '/payment-plans', CalendarClock, hasModuleAccess('rents')),
         financesItem,
       ],
     },
