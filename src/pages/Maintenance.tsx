@@ -314,6 +314,8 @@ export function Maintenance() {
         m.title.toLowerCase().includes(q) ||
         propertyName(m.propertyId).toLowerCase().includes(q) ||
         (m.vendor || '').toLowerCase().includes(q) ||
+        (assigneeName(m) || '').toLowerCase().includes(q) ||
+        (assigneeCompany(m) || '').toLowerCase().includes(q) ||
         (mt && (
           `${mt.firstName} ${mt.lastName}`.toLowerCase().includes(q) ||
           (mt.tenantNumber || '').toLowerCase().includes(q) ||
@@ -526,7 +528,7 @@ export function Maintenance() {
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-faint" />
           <input
             type="text"
-            placeholder="Search by title, property, or vendor..."
+            placeholder="Search by title, property, vendor, or handyman..."
             className="w-full pl-10 pr-4 py-2 border border-line rounded-lg bg-surface text-sm text-ink placeholder:text-faint focus:outline-none focus:ring-2 focus:ring-primary/10 focus:border-primary-line"
             value={search}
             onChange={e => setSearch(e.target.value)}
