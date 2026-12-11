@@ -1,6 +1,12 @@
 import type { PagesFunction } from '@cloudflare/workers-types';
-import { type Env, getSessionUser, renewSessionDb, parseCookies, sessionCookie } from './lib/session';
+import { type Env, getSessionUser, renewSessionDb, parseCookies, sessionCookie, jsonError } from './lib/session';
 import { describeAction, logActivity } from './lib/activity';
+import { checkSchema } from './lib/schema-guard';
+
+// Per-isolate cache of the HEALTHY state only. Once we confirm the DB schema
+// matches the code we stop probing; while it is behind we keep re-probing so the
+// app recovers the instant the migration is applied.
+let schemaKnownGood = false;
 
 // The SPA and the API are served from the same Pages domain, so cross-origin
 // requests are never expected. We only echo an Access-Control-Allow-Origin
@@ -33,6 +39,35 @@ export const onRequest: PagesFunction<Env> = async (context) => {
     return new Response(null, { status: 204, headers });
   }
 
+  const pathname = new URL(request.url).pathname;
+
+  // Schema guard: never serve data against a database that is behind the
+  // deployed code (a deploy that landed before its migration was applied).
+  // Checks the REAL schema, not wrangler's d1_migrations bookkeeping (which can
+  // drift). Sign-in and the health endpoint are exempt so the operator can
+  // always log in and read the status. Fails OPEN on any non-schema error so a
+  // transient DB blip can never take the app down.
+  if (
+    pathname.startsWith('/api/') &&
+    pathname !== '/api/health' &&
+    !pathname.startsWith('/api/auth/') &&
+    !schemaKnownGood
+  ) {
+    try {
+      const schema = await checkSchema(env.DB);
+      if (schema.ok) {
+        schemaKnownGood = true;
+      } else {
+        return jsonError(
+          `The app is being updated (database migration ${schema.expectedVersion} is pending). Please try again in a moment.`,
+          503,
+        );
+      }
+    } catch {
+      /* can't determine schema state: fail open and let the request through */
+    }
+  }
+
   const response = await context.next();
 
   if (origin) {
@@ -40,8 +75,6 @@ export const onRequest: PagesFunction<Env> = async (context) => {
     response.headers.set('Access-Control-Allow-Credentials', 'true');
     response.headers.append('Vary', 'Origin');
   }
-
-  const pathname = new URL(request.url).pathname;
 
   // Sliding session: every authenticated API request pushes the idle expiry
   // forward by 15 minutes so active users never get logged out. The cookie is
