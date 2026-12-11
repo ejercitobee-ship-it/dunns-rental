@@ -14,17 +14,13 @@ import {
   ChevronDown,
   LogOut,
   Shield,
-  FileText,
   Upload,
   Settings,
   Wrench,
-  ClipboardList,
   ScrollText,
   MessageSquare,
   CalendarDays,
   Search,
-  FileSpreadsheet,
-  FolderKanban,
   Megaphone,
   Bot,
   ListChecks,
@@ -55,6 +51,9 @@ interface NavItem {
   icon: LucideIcon;
   show: boolean;
   badge: number;
+  /** Extra routes that should also mark this item active (e.g. the Finances
+   *  entry stays highlighted across all of its tabbed sub-pages). */
+  matchPaths?: string[];
 }
 
 interface SubGroup {
@@ -198,19 +197,18 @@ export function Layout({ children }: LayoutProps) {
 
   // Build the grouped navigation. `show` expressions are the existing
   // permission gates — unchanged — so visibility matches the backend exactly.
-  const item = (name: string, path: string, icon: LucideIcon, show: boolean, badge = 0): NavItem =>
-    ({ kind: 'item', name, path, icon, show, badge });
+  const item = (name: string, path: string, icon: LucideIcon, show: boolean, badge = 0, matchPaths?: string[]): NavItem =>
+    ({ kind: 'item', name, path, icon, show, badge, matchPaths });
 
-  const financesGroup: SubGroup = {
-    kind: 'group', label: 'Finances', icon: Receipt, show: false,
-    children: [
-      item('Expenses & Income', '/finances', Receipt, hasModuleAccess('finances')),
-      item('Capital Projects', '/capital-projects', FolderKanban, hasPermission('finances_capital_projects')),
-      item('Reports', '/reports', ClipboardList, hasModuleAccess('finances')),
-      item('Tax Report', '/tax-report', FileText, hasModuleAccess('finances')),
-      item('Expense Imports', '/expense-imports', FileSpreadsheet, hasPermission('finances_import')),
-    ],
-  };
+  // Finances is a single entry that opens a tabbed page (Expenses & Income,
+  // Reports, Tax Report, Capital Projects, Expense Imports). It stays
+  // highlighted on any of those routes. Visible if the user can reach any tab.
+  const financesItem = item(
+    'Finances', '/finances', Receipt,
+    hasModuleAccess('finances') || hasPermission('finances_capital_projects') || hasPermission('finances_import'),
+    0,
+    ['/reports', '/tax-report', '/capital-projects', '/expense-imports'],
+  );
 
   const emailGroup: SubGroup = {
     kind: 'group', label: 'Email', icon: Mail, show: false,
@@ -243,7 +241,7 @@ export function Layout({ children }: LayoutProps) {
       children: [
         item('Rent Management', '/rents', DollarSign, hasModuleAccess('rents')),
         item('Payment Plans', '/payment-plans', CalendarDays, hasModuleAccess('rents')),
-        financesGroup,
+        financesItem,
       ],
     },
     {
@@ -306,7 +304,8 @@ export function Layout({ children }: LayoutProps) {
   // Render a single nav link. `indent` is for sub-group children (2 levels deep).
   const renderLink = (item: NavItem, indent = false) => {
     const Icon = item.icon;
-    const isActive = location.pathname === item.path;
+    const isActive = location.pathname === item.path
+      || (item.matchPaths?.includes(location.pathname) ?? false);
     return (
       <Link
         key={item.name}
