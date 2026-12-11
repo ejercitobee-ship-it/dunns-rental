@@ -4,6 +4,7 @@ import { AppProvider } from './context/AppContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ToastProvider } from './context/ToastContext';
 import { Layout } from './components/Layout';
+import { FinancesSection } from './components/FinancesSection';
 import { PortalLayout } from './components/PortalLayout';
 import { ScrollToTop } from './components/ScrollToTop';
 import { ChunkErrorBoundary } from './components/ChunkErrorBoundary';
@@ -358,31 +359,31 @@ function AppRoutes() {
       
       <Route path="/finances" element={
         <ProtectedRoute requiredPermission="finances_view">
-          <Layout><Expenses /></Layout>
+          <Layout><FinancesSection><Expenses /></FinancesSection></Layout>
         </ProtectedRoute>
       } />
-      
+
       <Route path="/reports" element={
         <ProtectedRoute requiredPermission="finances_view">
-          <Layout><Reports /></Layout>
+          <Layout><FinancesSection><Reports /></FinancesSection></Layout>
         </ProtectedRoute>
       } />
 
       <Route path="/tax-report" element={
         <ProtectedRoute requiredPermission="finances_view">
-          <Layout><TaxReport /></Layout>
+          <Layout><FinancesSection><TaxReport /></FinancesSection></Layout>
         </ProtectedRoute>
       } />
-      
+
       <Route path="/capital-projects" element={
         <ProtectedRoute requiredPermission="finances_capital_projects">
-          <Layout><CapitalProjects /></Layout>
+          <Layout><FinancesSection><CapitalProjects /></FinancesSection></Layout>
         </ProtectedRoute>
       } />
 
       <Route path="/expense-imports" element={
         <ProtectedRoute requiredPermission="finances_import">
-          <Layout><ExpenseImport /></Layout>
+          <Layout><FinancesSection><ExpenseImport /></FinancesSection></Layout>
         </ProtectedRoute>
       } />
 
