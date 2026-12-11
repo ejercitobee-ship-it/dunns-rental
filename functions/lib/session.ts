@@ -238,6 +238,22 @@ export async function requirePermission(
   return user;
 }
 
+/**
+ * Like requirePermission, but passes when the user holds ANY of the listed
+ * permissions. Use when a feature is reachable from more than one module
+ * (e.g. the Calendar belongs to both Finances and Property Management).
+ */
+export async function requireAnyPermission(
+  env: Env,
+  request: Request,
+  permissions: string[],
+): Promise<SessionUser | Response> {
+  const user = await getSessionUser(env, request);
+  if (!user) return unauthorized();
+  if (!permissions.some(p => userCan(user, p))) return forbidden();
+  return user;
+}
+
 // ---------------------------------------------------------------------------
 // Password hashing (PBKDF2 via WebCrypto, with legacy SHA-256 upgrade path)
 // ---------------------------------------------------------------------------

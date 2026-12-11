@@ -235,15 +235,15 @@ export function Layout({ children }: LayoutProps) {
         item('Tenants', '/tenants', Users, hasModuleAccess('tenants')),
         item('Maintenance', '/maintenance', Wrench, hasModuleAccess('properties')),
         item('Tasks', '/tasks', ListChecks, hasModuleAccess('tasks')),
-        item('Calendar', '/calendar', CalendarDays, hasModuleAccess('finances')),
+        item('Calendar', '/calendar', CalendarDays, hasModuleAccess('properties') || hasModuleAccess('finances')),
       ],
     },
     {
       kind: 'section', label: 'Financial Management', collapsible: true, show: false,
       children: [
         item('Rent Management', '/rents', DollarSign, hasModuleAccess('rents')),
-        financesGroup,
         item('Payment Plans', '/payment-plans', CalendarDays, hasModuleAccess('rents')),
+        financesGroup,
       ],
     },
     {
