@@ -444,6 +444,8 @@ export const realtorsApi = {
 export const householdApi = {
   list: (tenantId: string): Promise<HouseholdMember[]> =>
     apiRequest(`/household?tenantId=${encodeURIComponent(tenantId)}`),
+  // Every household member across all leases, for the universal search.
+  listAll: (): Promise<HouseholdMember[]> => apiRequest('/household'),
   add: (tenantId: string, data: HouseholdInput): Promise<HouseholdMember> =>
     apiRequest('/household', { method: 'POST', body: JSON.stringify({ tenantId, ...data }) }),
   update: (id: string, data: HouseholdInput): Promise<HouseholdMember> =>
