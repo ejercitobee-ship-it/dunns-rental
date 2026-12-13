@@ -52,6 +52,26 @@ describe('buildReceiptPdf', () => {
     expect(bytes.length).toBeGreaterThan(500);
     expect(String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3])).toBe('%PDF');
   });
+
+  it('renders an applied-to breakdown for a multi-month payment', async () => {
+    const bytes = await buildReceiptPdf({
+      receiptNumber: 'R-202607-ABC123',
+      datePaid: '2026-07-01',
+      company: { name: "DUNN's Rental", lines: ['1 Main St', 'Chicago, IL 60601'] },
+      tenantName: 'Pat Payer',
+      location: 'Oakwood · Unit 4B',
+      period: 'July 2026 to September 2026',
+      amount: '$3,000.00',
+      method: 'Check',
+      breakdown: [
+        { label: 'July 2026', amount: '$1,000.00' },
+        { label: 'August 2026', amount: '$1,000.00' },
+        { label: 'September 2026', amount: '$1,000.00' },
+      ],
+    });
+    expect(bytes.length).toBeGreaterThan(500);
+    expect(String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3])).toBe('%PDF');
+  });
 });
 
 describe('receipt email', () => {
@@ -76,5 +96,26 @@ describe('receipt email', () => {
     expect(text).toContain('MH Dunn Property');
     expect(text).toContain('$1,650.00 (PAID)');
     expect(text).toContain('Rent period: July 2026');
+  });
+
+  it('includes the applied-to breakdown when a payment covers several months', async () => {
+    const { receiptEmailHtml, receiptEmailText } = await import('./receipts');
+    const multi = {
+      ...data,
+      amount: '$3,300.00',
+      period: 'July 2026 to September 2026',
+      breakdown: [
+        { label: 'July 2026', amount: '$1,100.00' },
+        { label: 'August 2026', amount: '$1,100.00' },
+        { label: 'September 2026', amount: '$1,100.00' },
+      ],
+    };
+    const html = receiptEmailHtml(multi);
+    expect(html).toContain('Applied to');
+    expect(html).toContain('August 2026');
+    expect(html).toContain('$1,100.00');
+    const text = receiptEmailText(multi);
+    expect(text).toContain('Applied to:');
+    expect(text).toContain('September 2026: $1,100.00');
   });
 });

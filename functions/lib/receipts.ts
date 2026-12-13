@@ -60,6 +60,8 @@ export interface ReceiptEmailData {
   amountLabel?: string;
   /** Override the confirmation text shown to the tenant. */
   confirmationText?: string;
+  /** Per-period split shown when one payment covers several months. */
+  breakdown?: { label: string; amount: string }[];
 }
 
 /** A branded, receipt-styled HTML email (inline styles, table layout for email clients). */
@@ -88,6 +90,7 @@ export function receiptEmailHtml(d: ReceiptEmailData): string {
           ${row('Rent period', d.period)}
           ${row('Payment method', d.method)}
           ${d.notes ? `<tr><td colspan="2" style="padding:10px 0 2px;"><div style="color:#75726b;font-size:13px;">Notes</div><div style="margin-top:4px;color:#1c1a17;font-size:13px;font-weight:500;line-height:1.5;">${d.notes.replace(/\n/g, '<br>')}</div></td></tr>` : ''}
+          ${d.breakdown && d.breakdown.length > 1 ? `<tr><td colspan="2" style="padding:12px 0 2px;"><div style="color:#75726b;font-size:13px;">Applied to</div></td></tr>` + d.breakdown.map(b => `<tr><td style="padding:4px 0;color:#1c1a17;font-size:13px;">${b.label}</td><td style="padding:4px 0;text-align:right;font-size:13px;color:#1c1a17;font-weight:500;">${b.amount}</td></tr>`).join('') : ''}
         </table>
       </td></tr>
       <tr><td style="padding:16px 32px 4px;">
@@ -128,7 +131,11 @@ export function receiptEmailText(d: ReceiptEmailData): string {
     `Payment method: ${d.method}`,
   ];
   if (d.notes) lines.push(`Notes: ${d.notes}`);
-  lines.push(`${amtLabel}: ${d.amount} (${badge})`);
+  if (d.breakdown && d.breakdown.length > 1) {
+    lines.push('', 'Applied to:');
+    for (const b of d.breakdown) lines.push(`  ${b.label}: ${b.amount}`);
+  }
+  lines.push('', `${amtLabel}: ${d.amount} (${badge})`);
   lines.push('', 'You can view and download this receipt anytime in your tenant portal, under Payments.');
   return lines.join('\n');
 }
@@ -153,6 +160,11 @@ export interface ReceiptData {
   badgeLabel?: string;
   /** Label for the amount row, e.g. "AMOUNT PAID" (default) or "CREDIT AMOUNT". */
   amountLabel?: string;
+  /**
+   * How the total was split across periods, shown as an "Applied to" list when
+   * one payment covers more than one month (or a month plus a late fee).
+   */
+  breakdown?: { label: string; amount: string }[];
 }
 
 /** Strip characters that WinAnsi (Helvetica) cannot encode. */
@@ -251,6 +263,20 @@ export async function buildReceiptPdf(data: ReceiptData): Promise<Uint8Array> {
   field(data.periodFieldLabel || 'For rent period', data.period);
   field('Payment method', data.method);
   if (data.notes) field('Notes', data.notes);
+
+  // "Applied to" breakdown: when one payment covers several periods, list each
+  // period and the amount put toward it, with the amount aligned to the right.
+  if (data.breakdown && data.breakdown.length > 1) {
+    text('APPLIED TO', left, y, 9, bold, muted);
+    y -= 20;
+    for (const b of data.breakdown) {
+      text(b.label, left, y, 12, font, ink);
+      const amt = safeText(b.amount);
+      text(amt, right - font.widthOfTextAtSize(amt, 12), y, 12, font, ink);
+      y -= 18;
+    }
+    y -= 14;
+  }
 
   // Amount box
   y -= 6;
@@ -531,6 +557,31 @@ export async function generateReceipt(env: Env, paymentId: string, uploadedBy?: 
   if (p.notes) noteParts.push(p.notes);
   const receiptNotes = noteParts.length > 0 ? noteParts.join(': ') : undefined;
 
+  // When one payment was split across several periods (multi-month rent, or a
+  // month plus a late fee), show the per-period breakdown and summarize the
+  // rent-period line as the span covered. A single-period payment is unchanged.
+  const allocRes = await env.DB.prepare(
+    'SELECT month, year, amount, type FROM payment_allocations WHERE payment_id = ? ORDER BY year, month, type'
+  ).bind(p.id).all<{ month: number; year: number; amount: number; type: string }>();
+  const allocs = allocRes.results || [];
+  let breakdown: { label: string; amount: string }[] | undefined;
+  let periodDisplay = period;
+  if (allocs.length > 1) {
+    breakdown = allocs.map(a => ({
+      label: a.type === 'late_fee' ? `Late fee (${periodLabel(a.month, a.year)})` : periodLabel(a.month, a.year),
+      amount: money(a.amount),
+    }));
+    const rentAllocs = allocs.filter(a => a.type !== 'late_fee');
+    const span = (rentAllocs.length ? rentAllocs : allocs)
+      .map(a => ({ k: a.year * 12 + a.month, m: a.month, y: a.year }))
+      .sort((x, z) => x.k - z.k);
+    const first = span[0];
+    const last = span[span.length - 1];
+    periodDisplay = first.k === last.k
+      ? periodLabel(first.m, first.y)
+      : `${periodLabel(first.m, first.y)} to ${periodLabel(last.m, last.y)}`;
+  }
+
   const pdfBytes = await buildReceiptPdf({
     receiptNumber: rNumber,
     datePaid,
@@ -548,10 +599,11 @@ export async function generateReceipt(env: Env, paymentId: string, uploadedBy?: 
     tenantName,
     tenantNumber: tenant.tenant_number ?? undefined,
     location,
-    period,
+    period: periodDisplay,
     amount: money(p.amount),
     method: isCredit ? 'Credit' : prettyMethod(p.payment_method),
     notes: receiptNotes,
+    breakdown,
   });
 
   const name = isCredit
@@ -587,8 +639,8 @@ export async function generateReceipt(env: Env, paymentId: string, uploadedBy?: 
   if (tenant.email) {
     try {
       const confirmationText = isCredit
-        ? `Hi ${tenant.first_name},\n\nA rent credit of ${money(p.amount)} has been applied to your account${period ? ` for ${period}` : ''}. You can view the details in your tenant portal under Payments. If you have any questions, please don't hesitate to reach out.\n\nThank you!`
-        : `Hi ${tenant.first_name},\n\nWe have received your ${money(p.amount)} rent payment${period ? ` for ${period}` : ''}. Thank you for your prompt payment and for being a valued tenant. We truly appreciate having you as part of our property community.\n\nYour receipt is available in your tenant portal under Payments.\n\nThank you!`;
+        ? `Hi ${tenant.first_name},\n\nA rent credit of ${money(p.amount)} has been applied to your account${periodDisplay ? ` for ${periodDisplay}` : ''}. You can view the details in your tenant portal under Payments. If you have any questions, please don't hesitate to reach out.\n\nThank you!`
+        : `Hi ${tenant.first_name},\n\nWe have received your ${money(p.amount)} rent payment${periodDisplay ? ` for ${periodDisplay}` : ''}. Thank you for your prompt payment and for being a valued tenant. We truly appreciate having you as part of our property community.\n\nYour receipt is available in your tenant portal under Payments.\n\nThank you!`;
       const emailData: ReceiptEmailData = {
         companyName: company.companyName,
         contact: [
@@ -601,7 +653,7 @@ export async function generateReceipt(env: Env, paymentId: string, uploadedBy?: 
         tenantName,
         tenantNumber: tenant.tenant_number ?? undefined,
         location,
-        period,
+        period: periodDisplay,
         amount: money(p.amount),
         method: isCredit ? 'Credit' : prettyMethod(p.payment_method),
         datePaid,
@@ -610,11 +662,12 @@ export async function generateReceipt(env: Env, paymentId: string, uploadedBy?: 
         badgeLabel: isCredit ? 'CREDIT' : undefined,
         amountLabel: isCredit ? 'CREDIT AMOUNT' : undefined,
         confirmationText,
+        breakdown,
       };
       const subjectKind = isCredit ? 'rent credit' : 'rent receipt';
       await sendEmail(env, {
         to: tenant.email,
-        subject: `Your ${subjectKind}${period ? ` for ${period}` : ''} from ${company.companyName}`,
+        subject: `Your ${subjectKind}${periodDisplay ? ` for ${periodDisplay}` : ''} from ${company.companyName}`,
         html: receiptEmailHtml(emailData),
         text: receiptEmailText(emailData),
       });
@@ -627,8 +680,8 @@ export async function generateReceipt(env: Env, paymentId: string, uploadedBy?: 
   // payment landed, not just the payer. Best-effort, never blocks the receipt.
   try {
     const pushTitle = isCredit
-      ? `Rent credit applied${period ? ` for ${period}` : ''}`
-      : `Payment received${period ? ` for ${period}` : ''}`;
+      ? `Rent credit applied${periodDisplay ? ` for ${periodDisplay}` : ''}`
+      : `Payment received${periodDisplay ? ` for ${periodDisplay}` : ''}`;
     const pushBody = isCredit
       ? `A ${money(p.amount)} credit has been applied to your account.`
       : `We have received your ${money(p.amount)} payment. Thank you for your prompt payment!`;
