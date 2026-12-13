@@ -17,6 +17,7 @@ import { MAINTENANCE_TRADES, type Handyman } from '../types';
 import type { MaintenanceRequest, MaintenancePriority, MaintenanceStatus, MaintenanceStatusLog } from '../types';
 import { STATUS_BADGE, STATUS_LABEL, approvalBadge, tradeLabel, summaryStatusLabel, isWorkComplete } from '../lib/maintenance';
 import { handymenApi, maintenanceApi, expensesApi, vendorSubmissionsApi, type VendorSubmission } from '../lib/api';
+import { SplitInvoiceModal } from '../components/SplitInvoiceModal';
 
 /** Which active handymen may take a job in this category (general sees all). */
 function eligibleHandymen(handymen: Handyman[], category?: string): Handyman[] {
@@ -58,6 +59,10 @@ export function Maintenance() {
   const canEditMaintenance = hasPermission('properties_edit');
   const canApproveMaintenance = hasPermission('maintenance_approve');
   const canDeleteMaintenance = hasPermission('properties_delete');
+  // Splitting an invoice marks jobs paid (properties_edit) and attaches the
+  // invoice file to the expenses (finances_expenses), so it needs both.
+  const canSplitInvoice = canEditMaintenance && hasPermission('finances_expenses');
+  const [splitOpen, setSplitOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<FilterStatus>('all');
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -507,10 +512,18 @@ export function Maintenance() {
         title="Maintenance"
         actions={
           canEditMaintenance ? (
-            <Button onClick={openNew}>
-              <Plus className="h-4 w-4 mr-2" />
-              New Request
-            </Button>
+            <div className="flex gap-2">
+              {canSplitInvoice && (
+                <Button variant="secondary" onClick={() => setSplitOpen(true)}>
+                  <FileText className="h-4 w-4 mr-2" />
+                  Split invoice
+                </Button>
+              )}
+              <Button onClick={openNew}>
+                <Plus className="h-4 w-4 mr-2" />
+                New Request
+              </Button>
+            </div>
           ) : undefined
         }
       />
@@ -755,6 +768,16 @@ export function Maintenance() {
           )}
         </CardContent>
       </Card>
+
+      {/* Split one invoice across several jobs/properties */}
+      <SplitInvoiceModal
+        isOpen={splitOpen}
+        onClose={() => setSplitOpen(false)}
+        requests={maintenance}
+        properties={properties}
+        units={units}
+        onDone={refreshData}
+      />
 
       {/* Record payment */}
       <Modal isOpen={!!payTarget} onClose={() => setPayTarget(null)} title="Record payment" size="sm">
