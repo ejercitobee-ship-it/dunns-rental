@@ -1,4 +1,4 @@
-import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
+import { PDFDocument, StandardFonts, rgb, type PDFFont } from 'pdf-lib';
 import type { Env } from './session';
 import { getSetting, ensureTenantFolder, ensurePropertyExpensesFolder, ensureRealtorFolder, uploadToDrive, deleteDriveFile } from './google';
 import { sendEmail } from './email';
@@ -87,7 +87,7 @@ export function receiptEmailHtml(d: ReceiptEmailData): string {
           ${row('Property', d.location)}
           ${row('Rent period', d.period)}
           ${row('Payment method', d.method)}
-          ${d.notes ? row('Notes', d.notes) : ''}
+          ${d.notes ? `<tr><td colspan="2" style="padding:10px 0 2px;"><div style="color:#75726b;font-size:13px;">Notes</div><div style="margin-top:4px;color:#1c1a17;font-size:13px;font-weight:500;line-height:1.5;">${d.notes.replace(/\n/g, '<br>')}</div></td></tr>` : ''}
         </table>
       </td></tr>
       <tr><td style="padding:16px 32px 4px;">
@@ -164,6 +164,32 @@ function safeText(s: string): string {
 }
 
 /**
+ * Greedy word-wrap so a long value (notes, a full address) fits the page width
+ * instead of running off the right edge. A single token wider than maxWidth is
+ * hard-broken character by character so nothing is ever clipped.
+ */
+function wrapText(s: string, font: PDFFont, size: number, maxWidth: number): string[] {
+  const words = s.split(/\s+/).filter(Boolean);
+  if (words.length === 0) return ['—'];
+  const out: string[] = [];
+  let line = '';
+  for (const word of words) {
+    const candidate = line ? `${line} ${word}` : word;
+    if (font.widthOfTextAtSize(candidate, size) <= maxWidth) { line = candidate; continue; }
+    if (line) { out.push(line); line = ''; }
+    if (font.widthOfTextAtSize(word, size) <= maxWidth) { line = word; continue; }
+    let chunk = '';
+    for (const ch of word) {
+      if (font.widthOfTextAtSize(chunk + ch, size) <= maxWidth) { chunk += ch; }
+      else { if (chunk) out.push(chunk); chunk = ch; }
+    }
+    line = chunk;
+  }
+  if (line) out.push(line);
+  return out;
+}
+
+/**
  * Lay out a one-page rent receipt as a PDF. Pure (no I/O): standard Helvetica
  * so no fontkit is needed in the Workers runtime.
  */
@@ -206,11 +232,18 @@ export async function buildReceiptPdf(data: ReceiptData): Promise<Uint8Array> {
   page.drawLine({ start: { x: left, y }, end: { x: right, y }, thickness: 1, color: line });
   y -= 34;
 
-  // Field rows
-  const field = (label: string, value: string) => {
+  // Field rows. Values wrap to the page width and the row grows to fit, so a
+  // long note reads in full instead of running off the edge. Very long values
+  // are capped so a single receipt still fits on one page.
+  const field = (label: string, value: string, maxLines = 24) => {
     text(label.toUpperCase(), left, y, 9, bold, muted);
-    text(value || '—', left, y - 16, 13, font, ink);
-    y -= 44;
+    const normalized = (value || '—').replace(/[\r\n]+/g, ' ');
+    const wrapped = wrapText(normalized, font, 13, right - left);
+    const lines = wrapped.length > maxLines
+      ? [...wrapped.slice(0, maxLines - 1), `${wrapped[maxLines - 1]}…`]
+      : wrapped;
+    lines.forEach((ln, i) => text(ln, left, y - 16 - i * 16, 13, font, ink));
+    y -= 16 * lines.length + 28;
   };
   field('Received from', data.tenantName);
   if (data.tenantNumber) field('Tenant ID', data.tenantNumber);

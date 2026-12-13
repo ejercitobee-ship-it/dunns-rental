@@ -31,6 +31,27 @@ describe('buildReceiptPdf', () => {
     // Every PDF file starts with the "%PDF" magic bytes.
     expect(String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3])).toBe('%PDF');
   });
+
+  it('wraps a long notes value without erroring', async () => {
+    const longNotes =
+      'Paid in person by Yenni Blas on behalf of the tenant. This covers the ' +
+      'December rent in full plus the outstanding late fee from November, and ' +
+      'the balance was confirmed against the master rent spreadsheet before ' +
+      'the receipt was issued. Supercalifragilisticexpialidocioussupercalifragilistic';
+    const bytes = await buildReceiptPdf({
+      receiptNumber: 'R-202612-ABC123',
+      datePaid: '2026-12-01',
+      company: { name: "DUNN's Rental", lines: ['1 Main St', 'Chicago, IL 60601', '555-1234'] },
+      tenantName: 'Pat Payer',
+      location: 'Oakwood · Unit 4B',
+      period: 'December 2026',
+      amount: '$1,325.00',
+      method: 'Check',
+      notes: longNotes,
+    });
+    expect(bytes.length).toBeGreaterThan(500);
+    expect(String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3])).toBe('%PDF');
+  });
 });
 
 describe('receipt email', () => {
