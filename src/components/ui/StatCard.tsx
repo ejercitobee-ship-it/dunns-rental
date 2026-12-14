@@ -33,7 +33,7 @@ export function StatCard({
   return (
     <div
       className={cn(
-        'stat-card group relative overflow-hidden rounded-xl bg-surface',
+        'card-base stat-card group relative overflow-hidden rounded-xl bg-surface',
         'border border-line/60',
         'shadow-[0_1px_3px_rgba(27,26,23,0.05),0_1px_2px_rgba(27,26,23,0.03)]',
         'hover:shadow-[0_4px_16px_rgba(27,26,23,0.08),0_1px_3px_rgba(27,26,23,0.04)]',
@@ -104,7 +104,7 @@ export function ContextCard({ icon, label, value, onClick, className }: ContextC
   return (
     <div
       className={cn(
-        'group relative overflow-hidden rounded-xl bg-surface',
+        'card-base group relative overflow-hidden rounded-xl bg-surface',
         'border border-line/60',
         'shadow-[0_1px_2px_rgba(27,26,23,0.04)]',
         'hover:shadow-[0_2px_8px_rgba(27,26,23,0.06)]',

@@ -650,8 +650,11 @@ export function Layout({ children }: LayoutProps) {
           </div>
         </header>
 
-        {/* Page Content */}
-        <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto">
+        {/* Page Content. staff-surface turns on the premium frosted-card look
+            (scoped so the portal keeps its own design); staff-ambient paints
+            the warm glows the glass cards refract. */}
+        <div className="staff-surface relative p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto">
+          <div className="staff-ambient" aria-hidden />
           <PageTransition>{children}</PageTransition>
         </div>
       </main>

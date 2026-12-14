@@ -8,7 +8,9 @@ const Card = React.forwardRef<
   <div
     ref={ref}
     className={cn(
-      'rounded-xl border border-line/60 bg-surface',
+      // card-base is a no-op hook; inside the staff shell (.staff-surface) it
+      // picks up the premium frosted surface defined in index.css.
+      'card-base rounded-xl border border-line/60 bg-surface',
       'shadow-[0_1px_3px_rgba(27,26,23,0.05),0_1px_2px_rgba(27,26,23,0.03)]',
       'transition-[border-color,box-shadow] duration-200',
       className
