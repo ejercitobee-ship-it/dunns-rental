@@ -138,15 +138,18 @@
   StatCard; it only takes on the premium look inside the staff shell.
 */
 .staff-surface .card-base {
-  background: linear-gradient(170deg, rgba(255, 253, 248, 0.84), rgba(251, 249, 243, 0.72));
-  border: 0.5px solid rgba(236, 228, 211, 0.9);
+  background: var(--color-surface);
+  border: 1px solid var(--color-line-strong);
   border-radius: 1rem;
-  box-shadow: 0 1px 2px rgba(40, 30, 10, 0.04), 0 14px 30px -20px rgba(40, 30, 10, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.85);
-  backdrop-filter: blur(16px);
+  box-shadow: 0 1px 2px rgba(40, 30, 10, 0.05), 0 8px 20px -10px rgba(40, 30, 10, 0.22);
 }
 
-/* Ambient warmth behind the frosted cards: faint evergreen + gold + mint glows
-   so the glass has something to refract instead of flat paper. */
+/* Staff working area sits on a slightly deeper warm paper than the global
+   canvas, so the solid cards lift off it. Staff shell only. */
+.staff-main { background-color: #ece8de; }
+
+/* Ambient warmth: faint evergreen + gold glows in the gutters between cards,
+   so the deeper paper has some life instead of reading flat. */
 .staff-ambient {
   position: absolute;
   inset: 0;
@@ -176,12 +179,8 @@
   background: radial-gradient(circle, rgba(201, 169, 110, 0.09) 0%, transparent 72%);
 }
 
-/* Reduced transparency: make the frosted cards solid for legibility. */
+/* Reduced transparency: drop the ambient glows. */
 @media (prefers-reduced-transparency: reduce) {
-  .staff-surface .card-base {
-    background: var(--color-surface);
-    backdrop-filter: none;
-  }
   .staff-ambient { display: none; }
 }
 
