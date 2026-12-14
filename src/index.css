@@ -129,6 +129,62 @@
   background: linear-gradient(to right, var(--color-line), transparent);
 }
 
+/*
+  Staff app "premium" surface — the main dashboard's frosted glass cards and
+  warm ambient lighting, lifted into a reusable layer so every staff page gets
+  the same look. Scoped under .staff-surface (set on the staff shell only), so
+  the tenant/realtor/handyman portal and the login/legal pages keep their own
+  designs. .card-base is a no-op hook class carried by the shared Card and
+  StatCard; it only takes on the premium look inside the staff shell.
+*/
+.staff-surface .card-base {
+  background: linear-gradient(170deg, rgba(255, 253, 248, 0.84), rgba(251, 249, 243, 0.72));
+  border: 0.5px solid rgba(236, 228, 211, 0.9);
+  border-radius: 1rem;
+  box-shadow: 0 1px 2px rgba(40, 30, 10, 0.04), 0 14px 30px -20px rgba(40, 30, 10, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(16px);
+}
+
+/* Ambient warmth behind the frosted cards: faint evergreen + gold + mint glows
+   so the glass has something to refract instead of flat paper. */
+.staff-ambient {
+  position: absolute;
+  inset: 0;
+  z-index: -10;
+  overflow: hidden;
+  pointer-events: none;
+}
+.staff-ambient::before,
+.staff-ambient::after {
+  content: '';
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(46px);
+}
+.staff-ambient::before {
+  top: 120px;
+  left: -8%;
+  width: 440px;
+  height: 440px;
+  background: radial-gradient(circle, rgba(142, 230, 176, 0.1) 0%, transparent 70%);
+}
+.staff-ambient::after {
+  top: 520px;
+  right: -10%;
+  width: 480px;
+  height: 480px;
+  background: radial-gradient(circle, rgba(201, 169, 110, 0.09) 0%, transparent 72%);
+}
+
+/* Reduced transparency: make the frosted cards solid for legibility. */
+@media (prefers-reduced-transparency: reduce) {
+  .staff-surface .card-base {
+    background: var(--color-surface);
+    backdrop-filter: none;
+  }
+  .staff-ambient { display: none; }
+}
+
 /* Sticky header: hairline border fades in a shadow when content scrolls under.
    Applied via JS (add .scrolled when scrollY > 0). */
 .sticky-header {
