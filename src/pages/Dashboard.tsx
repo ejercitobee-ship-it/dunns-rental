@@ -900,8 +900,21 @@ export function Dashboard() {
                   </PieChart>
                 </ResponsiveContainer>
                   <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                    <span className="text-[10px] uppercase tracking-wide text-faint">Total</span>
-                    <span className="font-display text-[18px] font-semibold text-ink tnum">{formatCurrency(expenseByCategory.reduce((s, c) => s + c.value, 0))}</span>
+                    {expenseView === 'annual' ? (
+                      <>
+                        {/* The year total has no other home on the dashboard, so
+                            it stays in Annual mode. */}
+                        <span className="text-[10px] uppercase tracking-wide text-faint">Total</span>
+                        <span className="font-display text-[18px] font-semibold text-ink tnum">{formatCurrency(expenseByCategory.reduce((s, c) => s + c.value, 0))}</span>
+                      </>
+                    ) : (
+                      <>
+                        {/* Monthly total already shows on the Expense pace card,
+                            so the center shows the category count instead. */}
+                        <span className="font-display text-[20px] font-semibold text-ink tnum leading-none">{expenseByCategory.length}</span>
+                        <span className="text-[10px] uppercase tracking-wide text-faint mt-0.5">{expenseByCategory.length === 1 ? 'category' : 'categories'}</span>
+                      </>
+                    )}
                   </div>
                 </div>
                 <div className="space-y-1.5 mt-2 max-h-48 overflow-y-auto">
