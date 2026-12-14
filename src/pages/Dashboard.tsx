@@ -5,7 +5,7 @@ import {
   ArrowUpRight, ArrowDownRight,
   Activity, Building2, BarChart3, Users, AlertTriangle,
   Home, ChevronLeft, ChevronRight,
-  CalendarDays, ArrowRight, PieChart as PieChartIcon, Check,
+  CalendarDays, ArrowRight, PieChart as PieChartIcon, Check, Wallet,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
@@ -46,12 +46,22 @@ const COLORS = [
 // Mint accent + dark chart tokens for the dark feature card (the light-card
 // equivalents live in chartConstants).
 const MINT = '#8ee6b0';
+// Warm amber for the expense-pace card (money going out), so it never reads as
+// income green.
+const AMBER = '#f1b06a';
 const DARK_AXIS = { stroke: 'rgba(255,255,255,0.45)', fontSize: 11, tickLine: false as const, axisLine: false as const };
 const DARK_GRID = { strokeDasharray: '3 3', stroke: 'rgba(255,255,255,0.1)', vertical: false as const };
 const DARK_TOOLTIP: CSSProperties = {
   borderRadius: '10px',
   border: '1px solid rgba(255,255,255,0.15)',
   background: '#16332a',
+  boxShadow: '0 8px 24px rgba(0,0,0,0.35)',
+  fontSize: '13px',
+};
+const ESPRESSO_TOOLTIP: CSSProperties = {
+  borderRadius: '10px',
+  border: '1px solid rgba(255,255,255,0.15)',
+  background: '#2e1a12',
   boxShadow: '0 8px 24px rgba(0,0,0,0.35)',
   fontSize: '13px',
 };
@@ -85,6 +95,8 @@ export function Dashboard() {
   const [upcomingTab, setUpcomingTab] = useState<'all' | 'week' | 'month'>('all');
   // Which month the collection-pace chart shows: 0 = this month, 1 = last month, …
   const [paceMonthsBack, setPaceMonthsBack] = useState(0);
+  // Same stepper, for the expense-pace chart.
+  const [expensePaceMonthsBack, setExpensePaceMonthsBack] = useState(0);
   const [drillTitle, setDrillTitle] = useState('');
   const [drillExpenses, setDrillExpenses] = useState<Expense[]>([]);
   const [drillOpen, setDrillOpen] = useState(false);
@@ -282,6 +294,78 @@ export function Dashboard() {
       hasData: thisToDate > 0 || prevCum > 0,
     };
   }, [rentPayments, paceMonthsBack]);
+
+  // Expense pace: cumulative spending by day of month for a chosen month vs the
+  // one before it. An expense counts toward the month it is dated and is plotted
+  // on its date, so the line reads as how fast money went out. For the live
+  // current month the primary line stops at today ("so far"); a past month runs
+  // in full. Uses the same expense universe as the Income-vs-expenses bar and
+  // the Expense breakdown, so the totals agree.
+  const expensePace = useMemo(() => {
+    const now = new Date();
+    const realY = now.getFullYear();
+    const realM = now.getMonth();
+    const anchor = new Date(realY, realM - expensePaceMonthsBack, 1);
+    const curY = anchor.getFullYear();
+    const curM = anchor.getMonth();
+    const prev = new Date(curY, curM - 1, 1);
+    const prevY = prev.getFullYear();
+    const prevM = prev.getMonth();
+    const daysInMonth = (y: number, m0: number) => new Date(y, m0 + 1, 0).getDate();
+    const curDays = daysInMonth(curY, curM);
+    const prevDays = daysInMonth(prevY, prevM);
+    const maxDays = Math.max(curDays, prevDays);
+
+    const isCurrentMonth = expensePaceMonthsBack === 0;
+    const cap = isCurrentMonth ? now.getDate() : curDays;
+
+    // Expense dates are local calendar days (YYYY-MM-DD); split rather than
+    // new Date() to stay timezone-safe.
+    const curByDay = new Array(curDays + 1).fill(0);
+    const prevByDay = new Array(prevDays + 1).fill(0);
+    for (const e of expenses) {
+      const [ey, em, ed] = (e.date || '').split('-').map(Number);
+      if (!ey || !em || !ed) continue;
+      if (ey === curY && em - 1 === curM) curByDay[Math.min(ed, curDays)] += e.amount;
+      else if (ey === prevY && em - 1 === prevM) prevByDay[Math.min(ed, prevDays)] += e.amount;
+    }
+
+    let curCum = 0;
+    let prevCum = 0;
+    let thisToDate = 0;
+    let lastSameDay = 0;
+    const rows: { day: number; thisMonth: number | null; lastMonth: number | null }[] = [];
+    for (let day = 1; day <= maxDays; day++) {
+      if (day <= curDays) curCum += curByDay[day];
+      if (day <= prevDays) prevCum += prevByDay[day];
+      if (day <= cap && day <= curDays) thisToDate = curCum;
+      if (day <= cap && day <= prevDays) lastSameDay = prevCum;
+      rows.push({
+        day,
+        thisMonth: day <= cap && day <= curDays ? curCum : null,
+        lastMonth: day <= prevDays ? prevCum : null,
+      });
+    }
+
+    const label = (y: number, m0: number) => getMonthName(m0 + 1) + (y !== realY ? ` ${y}` : '');
+
+    // Spending is the opposite of rent: a smaller pace than last month is the
+    // good direction, so the delta's sign is read that way in the UI.
+    const deltaPct = lastSameDay > 0 ? ((thisToDate - lastSameDay) / lastSameDay) * 100 : null;
+
+    return {
+      rows,
+      isCurrentMonth,
+      monthsBack: expensePaceMonthsBack,
+      thisLabel: label(curY, curM),
+      lastLabel: label(prevY, prevM),
+      thisToDate,
+      lastSameDay,
+      lastTotal: prevCum,
+      deltaPct,
+      hasData: thisToDate > 0 || prevCum > 0,
+    };
+  }, [expenses, expensePaceMonthsBack]);
 
   const { expenseByCategory, filteredDashExpenses } = useMemo(() => {
     const now = new Date();
@@ -616,6 +700,118 @@ export function Dashboard() {
                 )}
               </div>
             </div>
+        </div>
+      </div>
+
+      {/* ================================================================
+          ZONE 2b: EXPENSE PACE — how fast money is going out this month vs
+          the month before, the spending mirror of the collection pace.
+          ================================================================ */}
+      <div
+        onClick={() => navigate('/finances')}
+        className="group relative overflow-hidden rounded-[18px] cursor-pointer shadow-[0_18px_38px_-20px_rgba(58,36,27,0.75)]"
+        style={{ background: 'radial-gradient(130% 150% at 100% 0%, rgba(241,176,106,0.2) 0%, transparent 45%), radial-gradient(120% 160% at 0% 0%, #5a3a28 0%, transparent 55%), linear-gradient(160deg, #38231a 0%, #1c0f0b 100%)' }}
+      >
+        <div className="relative z-10 p-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="flex items-end gap-6">
+              <div>
+                <p className="text-[11px] uppercase tracking-[0.1em] text-white/60">
+                  Spent {expensePace.isCurrentMonth ? 'this month' : `in ${expensePace.thisLabel}`}
+                </p>
+                <p className="font-display text-[30px] leading-none font-semibold text-white tnum mt-1">{formatCurrency(expensePace.thisToDate)}</p>
+                {expensePace.deltaPct !== null && (
+                  <p className="flex items-center gap-1 text-[12px] font-medium mt-1.5" style={{ color: expensePace.deltaPct <= 0 ? MINT : '#f3b0a8' }}>
+                    {expensePace.deltaPct <= 0 ? <ArrowDownRight className="h-3.5 w-3.5" /> : <ArrowUpRight className="h-3.5 w-3.5" />}
+                    {Math.abs(expensePace.deltaPct).toFixed(1)}% vs {expensePace.lastLabel} {expensePace.isCurrentMonth ? 'same day' : 'full month'}
+                  </p>
+                )}
+              </div>
+              <div className="pb-0.5">
+                <p className="text-[11px] uppercase tracking-[0.1em] text-white/60">{expensePace.lastLabel} total</p>
+                <p className="text-[22px] leading-none font-semibold tnum mt-1" style={{ color: '#e8cf9a' }}>{formatCurrency(expensePace.lastTotal)}</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 text-[13px] font-medium text-white/80">
+              <span className="w-8 h-8 rounded-lg grid place-items-center [&_svg]:h-4 [&_svg]:w-4" style={{ background: 'rgba(241,176,106,0.15)', border: '0.5px solid rgba(241,176,106,0.3)', color: AMBER }}><Wallet /></span>
+              Expense pace
+              <ArrowRight className="h-4 w-4 text-white/40 opacity-0 group-hover:opacity-100 transition-opacity" />
+            </div>
+          </div>
+          {/* Month stepper: walk back to compare any month with the one before it */}
+          <div className="flex items-center gap-1.5 mt-3" onClick={e => e.stopPropagation()}>
+            <button
+              type="button"
+              onClick={() => setExpensePaceMonthsBack(b => b + 1)}
+              className="p-1.5 rounded-lg text-white/70 hover:text-white hover:bg-white/10 transition-colors"
+              title="Earlier month"
+              aria-label="Earlier month"
+            ><ChevronLeft className="h-4 w-4" /></button>
+            <span className="text-sm font-medium text-white min-w-[120px] text-center tabular-nums">{expensePace.thisLabel}</span>
+            <button
+              type="button"
+              onClick={() => setExpensePaceMonthsBack(b => Math.max(0, b - 1))}
+              disabled={expensePace.monthsBack === 0}
+              className="p-1.5 rounded-lg text-white/70 hover:text-white hover:bg-white/10 transition-colors disabled:opacity-30 disabled:hover:bg-transparent disabled:cursor-not-allowed"
+              title="Later month"
+              aria-label="Later month"
+            ><ChevronRight className="h-4 w-4" /></button>
+            {expensePace.monthsBack > 0 && (
+              <button
+                type="button"
+                onClick={() => setExpensePaceMonthsBack(0)}
+                className="ml-1 text-xs font-medium hover:underline"
+                style={{ color: AMBER }}
+              >This month</button>
+            )}
+          </div>
+          <div className="mt-4">
+            {!expensePace.hasData ? (
+              <p className="text-center text-sm text-white/60 py-12">No expenses recorded in {expensePace.thisLabel} or {expensePace.lastLabel}. Step to another month, or the line fills in as expenses are logged.</p>
+            ) : (
+              <>
+                <div className="flex gap-4 mb-2 text-[11px] text-white/60">
+                  <span className="flex items-center gap-1.5"><span className="w-3 h-0.5 rounded-sm" style={{ background: AMBER }} />{expensePace.thisLabel}</span>
+                  <span className="flex items-center gap-1.5"><span className="w-3 border-t-2 border-dashed" style={{ borderColor: GOLD }} />{expensePace.lastLabel}</span>
+                </div>
+                <ResponsiveContainer width="100%" height={240}>
+                  <LineChart data={expensePace.rows} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
+                    <CartesianGrid {...DARK_GRID} />
+                    <XAxis dataKey="day" {...DARK_AXIS} tickFormatter={(v) => String(v)} interval="preserveStartEnd" minTickGap={16} />
+                    <YAxis tickFormatter={(value) => `$${Number(value) / 1000}k`} {...DARK_AXIS} />
+                    <Tooltip
+                      formatter={(value) => formatCurrency(Number(value))}
+                      labelFormatter={(label) => `Day ${label}`}
+                      cursor={{ stroke: 'rgba(255,255,255,0.2)' }}
+                      contentStyle={ESPRESSO_TOOLTIP}
+                      labelStyle={{ color: '#fff' }}
+                      itemStyle={{ color: '#fff' }}
+                    />
+                    <Line
+                      type="monotone"
+                      dataKey="lastMonth"
+                      name={expensePace.lastLabel}
+                      stroke={GOLD}
+                      strokeWidth={2}
+                      strokeDasharray="4 4"
+                      dot={false}
+                      connectNulls
+                    />
+                    <Line
+                      type="monotone"
+                      dataKey="thisMonth"
+                      name={expensePace.thisLabel}
+                      stroke={AMBER}
+                      strokeWidth={2.5}
+                      dot={false}
+                      activeDot={{ r: 4 }}
+                      connectNulls={false}
+                    />
+                  </LineChart>
+                </ResponsiveContainer>
+              </>
+            )}
+          </div>
         </div>
       </div>
 
