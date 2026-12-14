@@ -449,26 +449,32 @@ export function Reports() {
       {/* ═══════════════════════ OVERVIEW ═══════════════════════ */}
       {tab === 'overview' && (
         <>
-          {/* Summary stat cards */}
-          <div className="grid gap-4 sm:gap-6 grid-cols-1 sm:grid-cols-3">
-            {[
-              { label: 'Scheduled Rent', value: formatCurrency(totals.scheduled), sub: 'Active leases, monthly', color: 'text-ink', icon: <DollarSign /> },
-              { label: 'Collected This Month', value: formatCurrency(totals.collected), sub: `${getMonthName(currentMonth)} ${currentYear}`, color: 'text-positive', icon: <TrendingUp /> },
-              { label: 'Outstanding', value: formatCurrency(totals.outstanding), sub: 'Balance due this month', color: totals.outstanding > 0 ? 'text-danger' : 'text-muted', icon: <AlertTriangle /> },
-            ].map(s => (
-              <Card key={s.label}>
-                <div className="p-5">
-                  <div className="flex items-center justify-between mb-1">
-                    <span className="eyebrow">{s.label}</span>
-                    <span className="w-10 h-10 rounded-xl bg-primary-soft text-primary grid place-items-center [&_svg]:h-[20px] [&_svg]:w-[20px] shadow-[inset_0_1px_0_rgba(255,255,255,0.5)]">
-                      {s.icon}
-                    </span>
-                  </div>
-                  <div className={`mt-3 font-display text-[28px] leading-none font-semibold tnum ${s.color}`}>{s.value}</div>
-                  <p className="mt-1.5 text-[12px] text-muted">{s.sub}</p>
-                </div>
-              </Card>
-            ))}
+          {/* Summary — deep evergreen strip matching the dashboard hero. */}
+          <div
+            className="relative overflow-hidden rounded-2xl px-5 sm:px-7 py-5 shadow-[0_18px_40px_-20px_rgba(16,51,42,0.7)]"
+            style={{ background: 'radial-gradient(120% 160% at 100% 0%, rgba(201,169,110,0.18) 0%, transparent 46%), linear-gradient(160deg, #123026 0%, #0b1f19 100%)' }}
+          >
+            <div aria-hidden className="pointer-events-none absolute inset-0 z-0">
+              <span className="absolute rounded-full" style={{ top: -60, right: -30, width: 240, height: 240, background: 'radial-gradient(circle, rgba(142,230,176,0.32) 0%, transparent 68%)', filter: 'blur(18px)' }} />
+              <span className="absolute rounded-full" style={{ bottom: -80, left: '14%', width: 260, height: 260, background: 'radial-gradient(circle, rgba(45,160,140,0.24) 0%, transparent 70%)', filter: 'blur(20px)' }} />
+            </div>
+            <div className="relative z-10 grid grid-cols-1 sm:grid-cols-3 gap-5 sm:gap-4">
+              <div>
+                <p className="text-[11px] uppercase tracking-[0.1em] text-white/60">Scheduled rent</p>
+                <p className="font-display text-[26px] leading-none font-semibold text-white tnum mt-1.5">{formatCurrency(totals.scheduled)}</p>
+                <span className="mt-1.5 block text-[11px] text-white/50">Active leases, monthly</span>
+              </div>
+              <div>
+                <p className="text-[11px] uppercase tracking-[0.1em] text-white/60">Collected this month</p>
+                <p className="font-display text-[26px] leading-none font-semibold tnum mt-1.5" style={{ color: '#8ee6b0' }}>{formatCurrency(totals.collected)}</p>
+                <span className="mt-1.5 block text-[11px] text-white/50">{getMonthName(currentMonth)} {currentYear}</span>
+              </div>
+              <div>
+                <p className="text-[11px] uppercase tracking-[0.1em] text-white/60">Outstanding</p>
+                <p className="font-display text-[26px] leading-none font-semibold tnum mt-1.5" style={{ color: totals.outstanding > 0 ? '#f3b0a8' : '#ffffff' }}>{formatCurrency(totals.outstanding)}</p>
+                <span className="mt-1.5 block text-[11px] text-white/50">Balance due this month</span>
+              </div>
+            </div>
           </div>
 
           {/* Rent Roll */}
