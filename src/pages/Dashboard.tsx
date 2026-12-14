@@ -807,9 +807,13 @@ export function Dashboard() {
       </div>
 
       {/* ================================================================
-          ZONE 3: INCOME VS EXPENSES + EXPENSE BREAKDOWN
+          ZONES 3 & 4: the Action center + Upcoming events row is lifted above
+          the financial charts with order utilities, so what needs doing sits
+          higher than the deeper-dive charts.
           ================================================================ */}
-      <div className="grid gap-4 md:grid-cols-[3fr_2fr]">
+      <div className="flex flex-col gap-6">
+      {/* Income vs expenses + Expense breakdown */}
+      <div className="grid gap-4 md:grid-cols-[3fr_2fr] order-2">
         {/* Income vs Expenses bar chart */}
         <Card className={`${PREMIUM_CLASS} group cursor-pointer transition-all hover:-translate-y-0.5`} style={PREMIUM_STYLE} onClick={() => navigate('/finances')}>
           <CardHeader>
@@ -927,10 +931,8 @@ export function Dashboard() {
         </Card>
       </div>
 
-      {/* ================================================================
-          ZONE 4: UPCOMING EVENTS + ACTION CENTER
-          ================================================================ */}
-      <div className="grid gap-4 lg:grid-cols-[3fr_2fr] items-start">
+      {/* Action center + Upcoming events, lifted above the charts via order-1 */}
+      <div className="grid gap-4 lg:grid-cols-[3fr_2fr] items-start order-1">
         <Card className={`${PREMIUM_CLASS} overflow-hidden order-2`} style={PREMIUM_STYLE}>
           <CardHeader>
             <div className="flex items-center justify-between gap-2">
@@ -1103,7 +1105,7 @@ export function Dashboard() {
           )}
         </Card>
       </div>
-
+      </div>
 
       {/* Drill-down modal for expense categories */}
       <TransactionDrillDown
