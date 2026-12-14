@@ -519,9 +519,9 @@ export function Dashboard() {
       </div>
 
       {/* ================================================================
-          ZONE 2: VACANCY OVERVIEW + COLLECTION PACE
+          ZONE 2: VACANCY OVERVIEW
           ================================================================ */}
-      <div className="grid gap-4 lg:grid-cols-[2fr_3fr] items-stretch">
+      <div>
         {/* Portfolio vacancy overview */}
         <Card className={`${PREMIUM_CLASS} overflow-hidden relative`} style={PREMIUM_STYLE}>
           <div aria-hidden className="absolute top-0 inset-x-0 h-[3px]" style={{ background: 'linear-gradient(90deg, #e8cf9a, #c2a05e)' }} />
@@ -547,22 +547,10 @@ export function Dashboard() {
                 <p className="eyebrow !text-[10px] mt-1">Vacant {vacantUnits.length === 1 ? 'unit' : 'units'}</p>
               </div>
             </div>
-            {/* Fill the body: a portfolio occupancy bar, then either the vacant
-                units themselves or an all-occupied note. */}
+            {/* Fill the body with the vacant units themselves, or an
+                all-occupied note. The occupancy % lives on the stat ring
+                above, so it isn't repeated here. */}
             <div className="flex-1 flex flex-col justify-center gap-3 mt-5">
-              <div>
-                <div className="flex items-center justify-between text-[12px] mb-1.5">
-                  <span className="text-muted">Portfolio occupancy</span>
-                  <span className="font-semibold text-ink tnum">{stats.occupancyRate.toFixed(0)}%</span>
-                </div>
-                <div className="h-2.5 rounded-full overflow-hidden" style={{ background: '#ece4d3' }}>
-                  <div className="h-full rounded-full" style={{ width: `${stats.occupancyRate}%`, background: 'linear-gradient(90deg, #2c7a58, #24503f)' }} />
-                </div>
-                <div className="flex items-center justify-between text-[11px] text-muted mt-1.5">
-                  <span>{stats.totalUnits - vacantUnits.length} occupied</span>
-                  <span>{vacantUnits.length} available</span>
-                </div>
-              </div>
               {vacantRows.length > 0 ? (
                 <div className="space-y-1.5">
                   {vacantRows.slice(0, 3).map(v => (
@@ -593,7 +581,13 @@ export function Dashboard() {
             </div>
           </div>
         </Card>
+      </div>
 
+      {/* ================================================================
+          ZONE 2b: PACE PAIR — money in (collection) beside money out
+          (expense), read as one matched set.
+          ================================================================ */}
+      <div className="grid gap-4 lg:grid-cols-2 items-stretch">
         {/* Rent collection pace — dark feature card, now carrying the Collected figure */}
         <div
           onClick={() => navigate('/rents')}
@@ -701,18 +695,14 @@ export function Dashboard() {
               </div>
             </div>
         </div>
-      </div>
 
-      {/* ================================================================
-          ZONE 2b: EXPENSE PACE — how fast money is going out this month vs
-          the month before, the spending mirror of the collection pace.
-          ================================================================ */}
-      <div
-        onClick={() => navigate('/finances')}
-        className="group relative overflow-hidden rounded-[18px] cursor-pointer shadow-[0_18px_38px_-20px_rgba(58,36,27,0.75)]"
-        style={{ background: 'radial-gradient(130% 150% at 100% 0%, rgba(241,176,106,0.2) 0%, transparent 45%), radial-gradient(120% 160% at 0% 0%, #5a3a28 0%, transparent 55%), linear-gradient(160deg, #38231a 0%, #1c0f0b 100%)' }}
-      >
-        <div className="relative z-10 p-5">
+        {/* Expense pace — the warm espresso twin of the collection pace */}
+        <div
+          onClick={() => navigate('/finances')}
+          className="group relative overflow-hidden rounded-[18px] cursor-pointer h-full shadow-[0_18px_38px_-20px_rgba(58,36,27,0.75)]"
+          style={{ background: 'radial-gradient(130% 150% at 100% 0%, rgba(241,176,106,0.2) 0%, transparent 45%), radial-gradient(120% 160% at 0% 0%, #5a3a28 0%, transparent 55%), linear-gradient(160deg, #38231a 0%, #1c0f0b 100%)' }}
+        >
+          <div className="relative z-10 p-5">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="flex items-end gap-6">
               <div>
@@ -812,6 +802,7 @@ export function Dashboard() {
               </>
             )}
           </div>
+        </div>
         </div>
       </div>
 
