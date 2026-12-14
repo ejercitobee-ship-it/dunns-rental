@@ -14,10 +14,18 @@ interface State {
  * worker serves `/assets/*` cache first, so a plain reload can keep handing
  * back the same stale files and the error screen just reappears. Clearing the
  * caches and pulling the latest worker guarantees the reload fetches fresh
- * code. Best effort: any failure falls through to the reload anyway. The
- * worker itself is not unregistered, so push subscriptions survive.
+ * code. Best effort: any failure falls through to the reload anyway.
+ *
+ * `unregisterWorker` controls how hard we go:
+ *   - false (automatic first recovery): just clear caches and `update()` the
+ *     worker, so push subscriptions survive the common post-deploy reload.
+ *   - true (manual "Reload" button, i.e. the light path already failed):
+ *     also unregister the worker so the reload loads uncontrolled and fetches
+ *     everything fresh, exactly like a private window. This is the only way
+ *     out when the controlling worker is wedged on a stale shell. The worker
+ *     re-registers on the next load and push re-subscribes automatically.
  */
-async function clearStaleAppCache(): Promise<void> {
+async function clearStaleAppCache(unregisterWorker = false): Promise<void> {
   try {
     if ('caches' in window) {
       const keys = await caches.keys();
@@ -25,7 +33,7 @@ async function clearStaleAppCache(): Promise<void> {
     }
     if ('serviceWorker' in navigator) {
       const regs = await navigator.serviceWorker.getRegistrations();
-      await Promise.all(regs.map((r) => r.update()));
+      await Promise.all(regs.map((r) => (unregisterWorker ? r.unregister() : r.update())));
     }
   } catch {
     /* best effort; reload regardless */
@@ -84,7 +92,10 @@ export class ChunkErrorBoundary extends Component<Props, State> {
             <button
               onClick={() => {
                 sessionStorage.removeItem('chunk-reload-attempted');
-                clearStaleAppCache().finally(() => window.location.reload());
+                // The automatic cache-clear reload already failed to recover
+                // (that is why this button is showing), so go all the way and
+                // unregister the wedged worker for a guaranteed clean reload.
+                clearStaleAppCache(true).finally(() => window.location.reload());
               }}
               className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-white text-sm font-medium hover:bg-primary/90 transition-colors"
             >

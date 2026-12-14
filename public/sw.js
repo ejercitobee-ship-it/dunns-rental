@@ -52,7 +52,7 @@ self.addEventListener('notificationclick', (event) => {
 // Bump this version string whenever this file changes: the activate handler
 // deletes every cache that is not the current one, so bumping it forces each
 // client to drop the old cached assets and fetch the current build fresh.
-const CACHE = 'mhdunn-shell-v2';
+const CACHE = 'mhdunn-shell-v3';
 
 self.addEventListener('install', () => {
   self.skipWaiting();
