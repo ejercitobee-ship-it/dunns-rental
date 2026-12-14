@@ -63,8 +63,14 @@ export function Register() {
         </div>
 
         {/* Register Card */}
-        <div className="bg-white rounded-2xl shadow-xl p-8">
-          <h2 className="text-xl font-bold text-ink mb-6">Create Account</h2>
+        <div className="bg-surface rounded-2xl border border-line shadow-[0_1px_2px_rgba(40,30,10,0.05),0_14px_30px_-18px_rgba(40,30,10,0.3)] p-8">
+          <div className="flex items-stretch gap-3 mb-6">
+            <span className="w-1 rounded-full flex-shrink-0" style={{ background: 'linear-gradient(180deg,#e8cf9a,#c2a05e)' }} />
+            <div>
+              <p className="text-[11px] uppercase tracking-[0.1em] font-medium" style={{ color: '#97671c' }}>Get started</p>
+              <h2 className="font-display text-xl font-semibold text-ink leading-tight">Create account</h2>
+            </div>
+          </div>
 
           {error && (
             <div className="mb-4 p-4 bg-danger-soft border border-[#e8cdc8] rounded-xl flex items-center gap-3">
@@ -82,7 +88,7 @@ export function Register() {
                   type="text"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="w-full pl-10 pr-4 py-3 border border-line rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/10 focus:border-transparent"
+                  className="w-full pl-10 pr-4 py-3 border border-line rounded-lg bg-surface focus:outline-none focus:ring-2 focus:ring-primary/10 focus:border-primary/40"
                   placeholder="John Doe"
                   required
                 />
@@ -97,7 +103,7 @@ export function Register() {
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="w-full pl-10 pr-4 py-3 border border-line rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/10 focus:border-transparent"
+                  className="w-full pl-10 pr-4 py-3 border border-line rounded-lg bg-surface focus:outline-none focus:ring-2 focus:ring-primary/10 focus:border-primary/40"
                   placeholder="Enter your email"
                   required
                 />
@@ -112,7 +118,7 @@ export function Register() {
                   type={showPassword ? 'text' : 'password'}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full pl-10 pr-12 py-3 border border-line rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/10 focus:border-transparent"
+                  className="w-full pl-10 pr-12 py-3 border border-line rounded-lg bg-surface focus:outline-none focus:ring-2 focus:ring-primary/10 focus:border-primary/40"
                   placeholder="Min 8 characters"
                   required
                   minLength={8}
@@ -139,7 +145,7 @@ export function Register() {
                   type={showPassword ? 'text' : 'password'}
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
-                  className="w-full pl-10 pr-4 py-3 border border-line rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/10 focus:border-transparent"
+                  className="w-full pl-10 pr-4 py-3 border border-line rounded-lg bg-surface focus:outline-none focus:ring-2 focus:ring-primary/10 focus:border-primary/40"
                   placeholder="Confirm your password"
                   required
                 />

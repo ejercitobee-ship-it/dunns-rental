@@ -51,14 +51,14 @@ export function ResetPassword() {
     <div className="min-h-screen flex items-center justify-center bg-canvas p-4">
       <div className="w-full max-w-md">
         <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-14 h-14 bg-primary rounded-2xl ring-1 ring-black/5 mb-4">
+          <div className="inline-flex items-center justify-center w-14 h-14 bg-primary rounded-2xl ring-1 ring-[#c9a96e]/40 mb-4">
             <Building2 className="h-7 w-7 text-[#c9ddd2]" />
           </div>
           <h1 className="font-display text-[26px] font-medium text-ink">MH Dunn Property</h1>
           <p className="text-muted mt-1 text-sm">Property Management</p>
         </div>
 
-        <div className="bg-surface rounded-2xl border border-line/60 shadow-[0_1px_3px_rgba(27,26,23,0.05),0_1px_2px_rgba(27,26,23,0.03)] p-8">
+        <div className="bg-surface rounded-2xl border border-line shadow-[0_1px_2px_rgba(40,30,10,0.05),0_14px_30px_-18px_rgba(40,30,10,0.3)] p-8">
           {!token ? (
             <div className="text-center space-y-4">
               <div className="inline-flex items-center justify-center w-12 h-12 bg-danger-soft rounded-full">
@@ -74,7 +74,13 @@ export function ResetPassword() {
             </div>
           ) : (
             <>
-              <h2 className="text-lg font-semibold text-ink mb-2">Choose a new password</h2>
+              <div className="flex items-stretch gap-3 mb-3">
+                <span className="w-1 rounded-full flex-shrink-0" style={{ background: 'linear-gradient(180deg,#e8cf9a,#c2a05e)' }} />
+                <div>
+                  <p className="text-[11px] uppercase tracking-[0.1em] font-medium" style={{ color: '#97671c' }}>Account access</p>
+                  <h2 className="font-display text-xl font-semibold text-ink leading-tight">Choose a new password</h2>
+                </div>
+              </div>
               <p className="text-sm text-muted mb-6">Make it at least 8 characters.</p>
 
               {error && (
