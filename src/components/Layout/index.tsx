@@ -633,7 +633,7 @@ export function Layout({ children }: LayoutProps) {
       {profileOpen && <ProfileModal onClose={() => setProfileOpen(false)} />}
 
       {/* Main content */}
-      <main className={cn('min-h-screen transition-[margin-left] duration-200 ease-in-out', collapsed ? 'lg:ml-16' : 'lg:ml-64')}>
+      <main className={cn('staff-main min-h-screen transition-[margin-left] duration-200 ease-in-out', collapsed ? 'lg:ml-16' : 'lg:ml-64')}>
         {/* Mobile header */}
         <header className={cn('lg:hidden h-16 bg-surface/90 backdrop-blur-md flex items-center justify-between px-4 sticky top-0 z-30 sticky-header', scrolled && 'scrolled')}>
           <Link to="/" className="flex items-center">
