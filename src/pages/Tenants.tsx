@@ -1,7 +1,7 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
-  Search, Users, UserCheck, Home, DoorOpen, Mail, Phone, Calendar, DollarSign,
+  Search, Users, Home, DoorOpen, Mail, Phone, Calendar,
   Plus, Trash2, UserPlus, Check, X, ChevronDown, Download,
 } from 'lucide-react';
 import { Card, CardContent } from '../components/ui/Card';
@@ -356,15 +356,9 @@ export function Tenants() {
     };
   }, [tenants, rows, leases, today]);
 
-  // The "Expiring Soon" card doubles as a filter: clicking it narrows the list
+  // The "Expiring Soon" cell doubles as a filter: clicking it narrows the list
   // to households whose lease is expiring soon. `?expiring=1` opens it that way
   // (the Dashboard section links here).
-  const statCards = [
-    { key: 'total', label: 'Total People', value: stats.totalPeople, icon: <Users />, filter: false },
-    { key: 'housed', label: 'Housed', value: stats.housed, icon: <UserCheck />, filter: false },
-    { key: 'expiring', label: 'Expiring Soon', value: stats.expiringSoon, icon: <Calendar />, filter: true },
-    { key: 'revenue', label: 'Monthly Revenue', value: formatCurrency(stats.revenue), icon: <DollarSign />, filter: false },
-  ];
 
   // A unit is free when its current lease has ended. A paused lease still has
   // people living there (paused just means rent collection is on hold), so it
@@ -591,34 +585,59 @@ export function Tenants() {
         <ProspectiveTenantsPanel canCreate={canCreateTenant} />
       ) : (
       <>
-      {/* Stats (current tenants only — expiry/revenue don't apply to former tenants) */}
+      {/* Stats (current tenants only — expiry/revenue don't apply to former tenants).
+          A deep evergreen strip matching the dashboard hero; the Expiring Soon
+          cell stays clickable to filter the list. */}
       {view === 'active' && (
-      <div className="grid gap-4 sm:gap-6 grid-cols-2 lg:grid-cols-4">
-        {statCards.map(s => {
-          const active = s.filter && expiringOnly;
-          const clickable = s.filter && (stats.expiringSoon > 0 || expiringOnly);
-          const inner = (
-            <div className="p-5 text-left w-full">
-              <div className="flex items-center justify-between">
-                <span className="eyebrow">{s.label}</span>
-                <span className={`w-10 h-10 rounded-xl grid place-items-center [&_svg]:h-[20px] [&_svg]:w-[20px] shadow-[inset_0_1px_0_rgba(255,255,255,0.5)] ${active ? 'bg-primary text-white' : 'bg-primary-soft text-primary'}`}>{s.icon}</span>
-              </div>
-              <div className="mt-3 font-display text-[28px] leading-none font-semibold text-ink tnum">{s.value}</div>
-              {s.filter && (
-                <span className="mt-2 block text-[11px] text-muted">
+      <div
+        className="relative overflow-hidden rounded-2xl px-5 sm:px-7 py-5 shadow-[0_18px_40px_-20px_rgba(16,51,42,0.7)]"
+        style={{ background: 'radial-gradient(120% 160% at 100% 0%, rgba(201,169,110,0.18) 0%, transparent 46%), linear-gradient(160deg, #123026 0%, #0b1f19 100%)' }}
+      >
+        <div aria-hidden className="pointer-events-none absolute inset-0 z-0">
+          <span className="absolute rounded-full" style={{ top: -60, right: -30, width: 240, height: 240, background: 'radial-gradient(circle, rgba(142,230,176,0.32) 0%, transparent 68%)', filter: 'blur(18px)' }} />
+          <span className="absolute rounded-full" style={{ bottom: -80, left: '14%', width: 260, height: 260, background: 'radial-gradient(circle, rgba(45,160,140,0.24) 0%, transparent 70%)', filter: 'blur(20px)' }} />
+        </div>
+        <div className="relative z-10 grid grid-cols-2 lg:grid-cols-4 gap-5 lg:gap-4">
+          <div>
+            <p className="text-[11px] uppercase tracking-[0.1em] text-white/60">Total people</p>
+            <p className="font-display text-[26px] leading-none font-semibold text-white tnum mt-1.5">{stats.totalPeople}</p>
+          </div>
+          <div>
+            <p className="text-[11px] uppercase tracking-[0.1em] text-white/60">Housed</p>
+            <p className="font-display text-[26px] leading-none font-semibold tnum mt-1.5" style={{ color: '#8ee6b0' }}>{stats.housed}</p>
+          </div>
+          {(() => {
+            const active = expiringOnly;
+            const clickable = stats.expiringSoon > 0 || expiringOnly;
+            const cell = (
+              <>
+                <p className="text-[11px] uppercase tracking-[0.1em] text-white/60">Expiring soon</p>
+                <p className="font-display text-[26px] leading-none font-semibold tnum mt-1.5" style={{ color: stats.expiringSoon > 0 ? '#f1b06a' : '#ffffff' }}>{stats.expiringSoon}</p>
+                <span className="mt-1.5 block text-[11px] text-white/50">
                   {active ? 'Filtering · click to clear' : clickable ? 'Click to filter' : 'None expiring'}
                 </span>
-              )}
-            </div>
-          );
-          return clickable ? (
-            <Card key={s.key} className={active ? 'ring-2 ring-primary' : 'hover:border-primary/40 transition-colors'}>
-              <button type="button" onClick={toggleExpiring} className="w-full">{inner}</button>
-            </Card>
-          ) : (
-            <Card key={s.key}>{inner}</Card>
-          );
-        })}
+              </>
+            );
+            return clickable ? (
+              <button
+                type="button"
+                onClick={toggleExpiring}
+                className={cn(
+                  'text-left -m-2 p-2 rounded-xl transition-colors',
+                  active ? 'bg-white/10 ring-1 ring-[#f1b06a]/60' : 'hover:bg-white/5'
+                )}
+              >
+                {cell}
+              </button>
+            ) : (
+              <div>{cell}</div>
+            );
+          })()}
+          <div>
+            <p className="text-[11px] uppercase tracking-[0.1em] text-white/60">Monthly revenue</p>
+            <p className="font-display text-[26px] leading-none font-semibold tnum mt-1.5" style={{ color: '#e8cf9a' }}>{formatCurrency(stats.revenue)}</p>
+          </div>
+        </div>
       </div>
       )}
 
