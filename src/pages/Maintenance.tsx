@@ -1,9 +1,8 @@
 import { useState, useMemo, useEffect, useCallback } from 'react';
-import { Plus, Wrench, Search, Edit2, Trash2, Clock, AlertTriangle, FileText, Download, User, MapPin, Calendar, ChevronRight, Image, Send, Copy, Check } from 'lucide-react';
+import { Plus, Wrench, Search, Edit2, Trash2, Clock, FileText, Download, User, MapPin, Calendar, ChevronRight, Image, Send, Copy, Check } from 'lucide-react';
 import { Card, CardContent } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { PageHeader } from '../components/ui/PageHeader';
-import { StatCard } from '../components/ui/StatCard';
 import { Badge } from '../components/ui/Badge';
 import { Modal } from '../components/ui/Modal';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
@@ -498,13 +497,6 @@ export function Maintenance() {
     !m.needsApproval && !isInvoiceStatus(m.status) &&
     m.status !== 'paid' && m.status !== 'cancelled';
 
-  const statCards = [
-    { label: 'Pending approval', value: stats.pendingApproval, icon: <Clock /> },
-    { label: 'Invoices to review', value: stats.invoicesActionNeeded, icon: <FileText /> },
-    { label: 'In progress', value: stats.inProgress, icon: <Wrench /> },
-    { label: 'Urgent', value: stats.urgent, icon: <AlertTriangle /> },
-  ];
-
   return (
     <div className="space-y-6">
       <PageHeader
@@ -528,11 +520,34 @@ export function Maintenance() {
         }
       />
 
-      {/* Stats */}
-      <div className="grid gap-3 sm:gap-4 grid-cols-2 lg:grid-cols-4">
-        {statCards.map(s => (
-          <StatCard key={s.label} title={s.label} value={s.value} icon={s.icon} />
-        ))}
+      {/* Stats — deep evergreen strip matching the dashboard hero. Counts that
+          need action turn amber; urgent turns coral. */}
+      <div
+        className="relative overflow-hidden rounded-2xl px-5 sm:px-7 py-5 shadow-[0_18px_40px_-20px_rgba(16,51,42,0.7)]"
+        style={{ background: 'radial-gradient(120% 160% at 100% 0%, rgba(201,169,110,0.18) 0%, transparent 46%), linear-gradient(160deg, #123026 0%, #0b1f19 100%)' }}
+      >
+        <div aria-hidden className="pointer-events-none absolute inset-0 z-0">
+          <span className="absolute rounded-full" style={{ top: -60, right: -30, width: 240, height: 240, background: 'radial-gradient(circle, rgba(142,230,176,0.32) 0%, transparent 68%)', filter: 'blur(18px)' }} />
+          <span className="absolute rounded-full" style={{ bottom: -80, left: '14%', width: 260, height: 260, background: 'radial-gradient(circle, rgba(45,160,140,0.24) 0%, transparent 70%)', filter: 'blur(20px)' }} />
+        </div>
+        <div className="relative z-10 grid grid-cols-2 lg:grid-cols-4 gap-5 lg:gap-4">
+          <div>
+            <p className="text-[11px] uppercase tracking-[0.1em] text-white/60">Pending approval</p>
+            <p className="font-display text-[26px] leading-none font-semibold tnum mt-1.5" style={{ color: stats.pendingApproval > 0 ? '#f1b06a' : '#ffffff' }}>{stats.pendingApproval}</p>
+          </div>
+          <div>
+            <p className="text-[11px] uppercase tracking-[0.1em] text-white/60">Invoices to review</p>
+            <p className="font-display text-[26px] leading-none font-semibold tnum mt-1.5" style={{ color: stats.invoicesActionNeeded > 0 ? '#f1b06a' : '#ffffff' }}>{stats.invoicesActionNeeded}</p>
+          </div>
+          <div>
+            <p className="text-[11px] uppercase tracking-[0.1em] text-white/60">In progress</p>
+            <p className="font-display text-[26px] leading-none font-semibold text-white tnum mt-1.5">{stats.inProgress}</p>
+          </div>
+          <div>
+            <p className="text-[11px] uppercase tracking-[0.1em] text-white/60">Urgent</p>
+            <p className="font-display text-[26px] leading-none font-semibold tnum mt-1.5" style={{ color: stats.urgent > 0 ? '#f3b0a8' : '#8ee6b0' }}>{stats.urgent}</p>
+          </div>
+        </div>
       </div>
 
       {/* Filters */}
