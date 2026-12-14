@@ -9,7 +9,14 @@ export function TermsOfService() {
           <ArrowLeft className="h-4 w-4" /> Back to login
         </Link>
 
-        <h1 className="font-display text-2xl text-ink mb-2">Terms of Service</h1>
+        <div className="bg-surface rounded-2xl border border-line shadow-[0_1px_2px_rgba(40,30,10,0.05),0_14px_30px_-18px_rgba(40,30,10,0.3)] p-8 sm:p-10">
+        <div className="flex items-stretch gap-3 mb-2">
+          <span className="w-1 rounded-full flex-shrink-0" style={{ background: 'linear-gradient(180deg,#e8cf9a,#c2a05e)' }} />
+          <div>
+            <p className="text-[11px] uppercase tracking-[0.1em] font-medium" style={{ color: '#97671c' }}>Legal</p>
+            <h1 className="font-display text-2xl font-semibold text-ink leading-tight">Terms of Service</h1>
+          </div>
+        </div>
         <p className="text-sm text-muted mb-8">Last updated: October 13, 2026</p>
 
         <div className="space-y-6 text-sm text-ink leading-relaxed">
@@ -142,6 +149,7 @@ export function TermsOfService() {
               <li>Phone: <a href="tel:+17732346422" className="text-primary hover:text-primary-hover font-medium">(773) 234-6422</a></li>
             </ul>
           </section>
+        </div>
         </div>
 
         <div className="border-t border-line mt-10 pt-6">
