@@ -107,12 +107,20 @@ export function Login() {
           alt="A family relaxing with their dog in the yard of a home"
           className="absolute inset-0 h-full w-full object-cover"
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-[#14231c]/80 via-[#14231c]/15 to-transparent" />
+        <div
+          className="absolute inset-0"
+          style={{ background: 'linear-gradient(to top, rgba(11,31,25,0.88) 0%, rgba(18,48,38,0.22) 46%, rgba(18,48,38,0.04) 100%)' }}
+        />
+        {/* Brand eyebrow, top-left, in champagne gold to match the app's accent */}
+        <div className="absolute top-10 left-12">
+          <span className="text-[11px] uppercase tracking-[0.24em]" style={{ color: '#e8cf9a' }}>MH Dunn Property</span>
+        </div>
         <div className="absolute bottom-0 left-0 right-0 p-12">
+          <span className="block h-px w-14 mb-5" style={{ background: 'linear-gradient(to right, #c9a96e, transparent)' }} />
           <p className="font-display text-white text-[30px] leading-snug max-w-md">
             Quality multi family homes, managed with care.
           </p>
-          <p className="text-white/75 mt-3 text-sm tracking-wide">MH Dunn Property</p>
+          <p className="text-white/70 mt-3 text-sm tracking-wide">A private portal for residents and the Dunn team.</p>
         </div>
       </div>
 
@@ -125,8 +133,14 @@ export function Login() {
         </div>
 
         {/* Login Card */}
-        <div className="bg-surface rounded-2xl border border-line/60 shadow-[0_1px_3px_rgba(27,26,23,0.05),0_1px_2px_rgba(27,26,23,0.03)] p-8">
-          <h2 className="font-display text-lg font-semibold text-ink mb-6">Sign in</h2>
+        <div className="bg-surface rounded-2xl border border-line shadow-[0_1px_2px_rgba(40,30,10,0.05),0_14px_30px_-18px_rgba(40,30,10,0.3)] p-8">
+          <div className="flex items-stretch gap-3 mb-6">
+            <span className="w-1 rounded-full flex-shrink-0" style={{ background: 'linear-gradient(180deg,#e8cf9a,#c2a05e)' }} />
+            <div>
+              <p className="text-[11px] uppercase tracking-[0.1em] font-medium" style={{ color: '#97671c' }}>Welcome back</p>
+              <h2 className="font-display text-xl font-semibold text-ink leading-tight">Sign in</h2>
+            </div>
+          </div>
 
           {error && (
             <div className="mb-4 p-4 bg-danger-soft border border-[#e8cdc8] rounded-xl flex gap-3">
