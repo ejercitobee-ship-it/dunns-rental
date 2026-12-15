@@ -376,10 +376,13 @@ export function HandymanJobs() {
   return (
     <div className="space-y-8">
       <div className="flex items-start justify-between gap-4">
-        <div>
-          <p className="eyebrow">Maintenance</p>
-          <h1 className="font-display text-[26px] text-ink mt-1">Jobs</h1>
-          <p className="text-sm text-muted mt-1">Claim available jobs in your trades, confirm a time, and update progress.</p>
+        <div className="flex items-start gap-3">
+          <span className="w-1 self-stretch rounded-full flex-shrink-0" style={{ background: 'linear-gradient(180deg,#e8cf9a,#c2a05e)' }} />
+          <div>
+            <p className="text-[11px] uppercase tracking-[0.1em] font-medium" style={{ color: '#97671c' }}>Maintenance</p>
+            <h1 className="font-display text-[26px] text-ink leading-tight">Jobs</h1>
+            <p className="text-sm text-muted mt-1">Claim available jobs in your trades, confirm a time, and update progress.</p>
+          </div>
         </div>
         <Button onClick={() => { setReport(emptyReport()); setReportOpen(true); }} className="flex-shrink-0">
           <Plus className="h-4 w-4 mr-1.5" /> Report work

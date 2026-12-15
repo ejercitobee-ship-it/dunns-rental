@@ -81,9 +81,12 @@ export function RealtorDashboard() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <p className="eyebrow">Realtor</p>
-        <h1 className="font-display text-[26px] text-ink mt-1">Dashboard</h1>
+      <div className="flex items-start gap-3">
+        <span className="w-1 self-stretch rounded-full flex-shrink-0" style={{ background: 'linear-gradient(180deg,#e8cf9a,#c2a05e)' }} />
+        <div>
+          <p className="text-[11px] uppercase tracking-[0.1em] font-medium" style={{ color: '#97671c' }}>Realtor</p>
+          <h1 className="font-display text-[26px] text-ink leading-tight">Dashboard</h1>
+        </div>
       </div>
 
       <Card>
