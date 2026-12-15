@@ -102,12 +102,15 @@ export function TenantMessages() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <p className="eyebrow">Get in touch</p>
-        <h1 className="font-display text-[26px] text-ink mt-1">Messages</h1>
-        <p className="text-sm text-muted mt-1">
-          Send us a message and we will reply here. You will get a notification when we do.
-        </p>
+      <div className="flex items-start gap-3">
+        <span className="w-1 self-stretch rounded-full flex-shrink-0" style={{ background: 'linear-gradient(180deg,#e8cf9a,#c2a05e)' }} />
+        <div>
+          <p className="text-[11px] uppercase tracking-[0.1em] font-medium" style={{ color: '#97671c' }}>Get in touch</p>
+          <h1 className="font-display text-[26px] text-ink leading-tight">Messages</h1>
+          <p className="text-sm text-muted mt-1">
+            Send us a message and we will reply here. You will get a notification when we do.
+          </p>
+        </div>
       </div>
 
       <Card>

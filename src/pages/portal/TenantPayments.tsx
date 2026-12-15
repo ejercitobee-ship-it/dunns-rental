@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { DollarSign, CheckCircle, Clock, AlertCircle, ArrowDownCircle } from 'lucide-react';
+import { DollarSign, CheckCircle, Clock, AlertCircle, ArrowDownCircle, FileText, Download } from 'lucide-react';
 import { Card, CardContent } from '../../components/ui/Card';
 import { Badge } from '../../components/ui/Badge';
 import { portalApi, type PortalLease, type PortalMoveInFee } from '../../lib/api';
@@ -83,6 +83,8 @@ export function TenantPayments() {
   const [creditBalance, setCreditBalance] = useState(0);
   const [receiptOverrides, setReceiptOverrides] = useState<Record<string, string>>({});
   const [generating, setGenerating] = useState<string | null>(null);
+  const [taxYears, setTaxYears] = useState<number[]>([]);
+  const [selectedYear, setSelectedYear] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -110,6 +112,23 @@ export function TenantPayments() {
       .finally(() => {
         if (!cancelled) setLoading(false);
       });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // The years this tenant has paid rent in, for the tax-statement picker. The
+  // newest year leads and is selected by default. Best-effort: a failure just
+  // hides the tax card, it never blocks the payment history.
+  useEffect(() => {
+    let cancelled = false;
+    portalApi.taxStatementYears()
+      .then((r) => {
+        if (cancelled) return;
+        setTaxYears(r.years);
+        setSelectedYear(r.years[0] ?? null);
+      })
+      .catch(() => {});
     return () => {
       cancelled = true;
     };
@@ -239,13 +258,90 @@ export function TenantPayments() {
     );
   }
 
+  const now = new Date();
+  const currentYear = now.getFullYear();
+  const yearOfPayment = (p: PortalPayment) =>
+    (p.receivedDate || p.paidDate || String(p.year)).slice(0, 4);
+  const paidThisYear = rawPayments
+    .filter(p => p.status === 'paid' && p.type !== 'credit' && yearOfPayment(p) === String(currentYear))
+    .reduce((s, p) => s + p.amount, 0);
+  const paidCount = rawPayments.filter(p => p.status === 'paid' && p.type !== 'credit').length;
+
   return (
     <div className="space-y-5">
-      <div>
-        <p className="eyebrow">Rent</p>
-        <h1 className="font-display text-[26px] text-ink mt-1">Payments</h1>
-        <p className="text-sm text-muted mt-1">Your month-by-month rent history and receipts.</p>
+      <div className="flex items-start gap-3">
+        <span className="w-1 self-stretch rounded-full flex-shrink-0" style={{ background: 'linear-gradient(180deg,#e8cf9a,#c2a05e)' }} />
+        <div>
+          <p className="text-[11px] uppercase tracking-[0.1em] font-medium" style={{ color: '#97671c' }}>Rent</p>
+          <h1 className="font-display text-[26px] text-ink leading-tight">Payments</h1>
+          <p className="text-sm text-muted mt-1">Your rent history, receipts, and tax statements.</p>
+        </div>
       </div>
+
+      {/* Year summary strip */}
+      {lease && (
+        <div
+          className="relative overflow-hidden rounded-2xl p-5 shadow-[0_18px_40px_-20px_rgba(16,51,42,0.7)]"
+          style={{ background: 'radial-gradient(120% 160% at 100% 0%, rgba(201,169,110,0.18) 0%, transparent 46%), linear-gradient(160deg, #123026 0%, #0b1f19 100%)' }}
+        >
+          <div aria-hidden className="pointer-events-none absolute inset-0" style={{ background: 'radial-gradient(50% 40% at 100% 0%, rgba(142,230,176,0.22), transparent 60%)' }} />
+          <div className="relative grid grid-cols-3 gap-4">
+            <div>
+              <p className="text-[10px] uppercase tracking-[0.1em] text-white/60">Paid in {currentYear}</p>
+              <p className="font-display text-[22px] leading-none font-semibold tnum mt-1.5" style={{ color: '#8ee6b0' }}>{formatCurrency(paidThisYear)}</p>
+            </div>
+            <div>
+              <p className="text-[10px] uppercase tracking-[0.1em] text-white/60">Credit</p>
+              <p className="font-display text-[22px] leading-none font-semibold tnum mt-1.5" style={{ color: creditBalance > 0 ? '#e8cf9a' : '#ffffff' }}>{formatCurrency(creditBalance)}</p>
+            </div>
+            <div>
+              <p className="text-[10px] uppercase tracking-[0.1em] text-white/60">Payments</p>
+              <p className="font-display text-[22px] leading-none font-semibold tnum mt-1.5 text-white">{paidCount}</p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Tax statement */}
+      {taxYears.length > 0 && selectedYear !== null && (
+        <Card>
+          <CardContent className="p-5">
+            <div className="flex items-center gap-2.5 mb-3">
+              <span className="w-8 h-8 rounded-xl bg-gold-soft text-warning grid place-items-center flex-shrink-0">
+                <FileText className="h-4 w-4" />
+              </span>
+              <h3 className="font-semibold text-ink">Tax statement</h3>
+            </div>
+            <p className="text-sm text-muted mb-3">
+              A year-end summary of the rent you paid, ready to hand to your accountant.
+            </p>
+            {taxYears.length > 1 && (
+              <div className="flex flex-wrap gap-2 mb-3">
+                {taxYears.map((y) => (
+                  <button
+                    key={y}
+                    type="button"
+                    onClick={() => setSelectedYear(y)}
+                    className={`text-sm font-medium rounded-lg px-3 py-1.5 border transition ${
+                      y === selectedYear
+                        ? 'bg-primary-soft text-primary border-primary/30'
+                        : 'bg-canvas text-muted border-line hover:border-gold-line'
+                    }`}
+                  >
+                    {y}
+                  </button>
+                ))}
+              </div>
+            )}
+            <a
+              href={portalApi.taxStatementUrl(selectedYear)}
+              className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-primary text-white text-sm font-semibold py-3 transition hover:bg-primary-hover"
+            >
+              <Download className="h-4 w-4" /> Download {selectedYear} statement
+            </a>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Credit balance banner */}
       {creditBalance > 0 && (

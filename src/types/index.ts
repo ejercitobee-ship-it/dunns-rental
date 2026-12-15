@@ -638,6 +638,7 @@ export interface PortalPayment {
   amount: number;
   dueDate?: string;
   paidDate?: string;
+  receivedDate?: string;
   status: 'paid' | 'pending' | 'overdue' | 'partial' | 'processing' | 'failed' | 'disputed' | 'refunded';
   month: number;
   year: number;

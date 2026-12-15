@@ -39,7 +39,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     // OWN lease, and are what let them download or generate their receipt. The
     // sensitive field (paid_by_tenant_id) is still never selected.
     const { results } = await env.DB.prepare(
-      `SELECT id, amount, due_date, paid_date, status, month, year, payment_method, receipt_document_id, type, credit_reason
+      `SELECT id, amount, due_date, paid_date, received_date, status, month, year, payment_method, receipt_document_id, type, credit_reason
          FROM rent_payments
         WHERE lease_id = ?
         ORDER BY year DESC, month DESC`
@@ -80,6 +80,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           amount: r.amount,
           dueDate: r.due_date ?? undefined,
           paidDate: r.paid_date ?? undefined,
+          receivedDate: r.received_date ?? undefined,
           status: r.status,
           month: r.month,
           year: r.year,

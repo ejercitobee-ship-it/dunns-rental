@@ -113,10 +113,13 @@ export function TenantMaintenance() {
   return (
     <div className="space-y-6">
       <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="eyebrow">Maintenance</p>
-          <h1 className="font-display text-[26px] text-ink mt-1">Repairs</h1>
-          <p className="text-sm text-muted mt-1">Report an issue and tell us when you are home. We will schedule a visit.</p>
+        <div className="flex items-start gap-3">
+          <span className="w-1 self-stretch rounded-full flex-shrink-0" style={{ background: 'linear-gradient(180deg,#e8cf9a,#c2a05e)' }} />
+          <div>
+            <p className="text-[11px] uppercase tracking-[0.1em] font-medium" style={{ color: '#97671c' }}>Maintenance</p>
+            <h1 className="font-display text-[26px] text-ink leading-tight">Repairs</h1>
+            <p className="text-sm text-muted mt-1">Report an issue and tell us when you are home. We will schedule a visit.</p>
+          </div>
         </div>
         <Button onClick={openForm} className="flex-shrink-0">
           <Plus className="h-4 w-4 mr-1.5" />

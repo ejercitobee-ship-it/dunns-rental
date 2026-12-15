@@ -473,6 +473,22 @@ export function TenantDetail() {
       .sort((a, b) => (b.year - a.year) || (b.month - a.month));
   }, [rentPayments, id, getTenantLeases]);
 
+  // Years this tenant has paid rent in, for the office tax-statement picker.
+  // Matches the statement's own rule exactly: paid, non-credit rent, bucketed by
+  // the date received (falling back to the rent month's year).
+  const taxYears = useMemo(() => {
+    const ys = new Set<number>();
+    for (const p of payments) {
+      if (p.status !== 'paid' || p.type === 'credit') continue;
+      const d = p.receivedDate || p.paidDate;
+      const y = d ? Number(d.slice(0, 4)) : p.year;
+      if (y) ys.add(y);
+    }
+    return [...ys].sort((a, b) => b - a);
+  }, [payments]);
+  const [taxYear, setTaxYear] = useState<number | null>(null);
+  const activeTaxYear = taxYear ?? taxYears[0] ?? null;
+
   // Paid move-in fees show in the payment history alongside rent, each with its
   // receipt. Derived from the lease, not a rent_payment.
   const moveInFeeRows = useMemo(() => {
@@ -2801,6 +2817,26 @@ export function TenantDetail() {
                 >
                   <Download className="h-3.5 w-3.5" /> Download CSV
                 </button>
+              )}
+              {hasPermission('rents_view') && activeTaxYear !== null && (
+                <div className="flex items-center gap-1.5">
+                  {taxYears.length > 1 && (
+                    <select
+                      value={activeTaxYear}
+                      onChange={(e) => setTaxYear(Number(e.target.value))}
+                      className="text-xs border border-line rounded-lg px-2 py-1 bg-surface text-ink focus:outline-none focus:ring-2 focus:ring-primary/10"
+                      aria-label="Tax statement year"
+                    >
+                      {taxYears.map((y) => <option key={y} value={y}>{y}</option>)}
+                    </select>
+                  )}
+                  <a
+                    href={tenantsApi.taxStatementUrl(id!, activeTaxYear)}
+                    className="inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:text-primary-hover"
+                  >
+                    <FileText className="h-3.5 w-3.5" /> Tax statement
+                  </a>
+                </div>
               )}
             </div>
           </div>
