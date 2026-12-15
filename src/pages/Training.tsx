@@ -1,8 +1,10 @@
-import { GraduationCap, FolderOpen, ExternalLink, BookOpen } from 'lucide-react';
-// The Operations Manual is authored as a standalone HTML document and embedded
-// below in an isolated iframe, so its styling never clashes with the app. It is
-// the single source of truth for staff training; keep it in step with features.
-import manualHtml from '../content/operations-manual.html?raw';
+import { GraduationCap, FolderOpen, ExternalLink, BookOpen, Presentation } from 'lucide-react';
+
+// The handbook and the deck are standalone HTML pages served by the app itself
+// (under /public/training), so they open full-screen in a new tab with no
+// sign-in and no access wall. Keep these paths in step with those files.
+const HANDBOOK_URL = '/training/operations-manual.html';
+const DECK_URL = '/training/operations-manual-deck.html';
 
 interface RoleCard {
   title: string;
@@ -16,10 +18,14 @@ const ROLES: RoleCard[] = [
     title: 'Office & admin',
     who: 'Front office, rent, and day to day coordination',
     points: [
-      'Record a payment and text the confirmation',
+      'Record a rent payment',
       'Handle a declined or bounced check',
-      'Send notices and work collections',
-      'Run the reports, Books Health, and the tax packet',
+      'Add and manage a tenant',
+      'Send a notice to a tenant',
+      'Run the tax and finance reports',
+      'Check Books Health in Reports',
+      'Use Tasks and the Calendar',
+      'Link a realtor to a tenant',
     ],
     driveUrl: 'https://drive.google.com/drive/folders/1hPXFwu1keA0JVKzIfHthrXOkIXMqMkDv',
   },
@@ -66,61 +72,95 @@ export function Training() {
             <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#e8cf9a]">MH Dunn Property</p>
             <h1 className="font-display text-[30px] sm:text-[34px] font-semibold leading-tight mt-1">Training</h1>
             <p className="text-white/80 mt-1.5 max-w-2xl text-[15px]">
-              Everything a team member needs to learn how we run the properties. Start with your area below, then follow the full Operations Manual. It stays current as the app changes.
+              Everything a team member needs to learn how we run the properties. Start with the Operations Manual, then dig into your area below.
             </p>
           </div>
         </div>
       </section>
 
-      {/* Role quick-starts */}
-      <div className="grid gap-4 md:grid-cols-3">
-        {ROLES.map(role => (
-          <div key={role.title} className="bg-surface border border-line rounded-2xl p-5 flex flex-col">
-            <h2 className="font-display text-lg font-semibold text-ink">{role.title}</h2>
-            <p className="text-sm text-muted mt-0.5">{role.who}</p>
-            <ul className="mt-3 space-y-1.5 flex-1">
-              {role.points.map(p => (
-                <li key={p} className="relative pl-4 text-sm text-ink">
-                  <span className="absolute left-0 top-[9px] w-1.5 h-1.5 rounded-full bg-gold" />
-                  {p}
-                </li>
-              ))}
-            </ul>
-            <a
-              href={role.driveUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline"
-            >
-              <FolderOpen className="h-4 w-4" />
-              Videos &amp; files
-              <ExternalLink className="h-3 w-3 opacity-60" />
-            </a>
-          </div>
-        ))}
-      </div>
-      <p className="text-xs text-muted -mt-2">
-        The Videos &amp; files links open Google Drive. Ask the office if you need access to a training folder.
-      </p>
+      {/* Start here: the manual and the deck, each opens in a new tab */}
+      <div>
+        <h2 className="font-display text-xl font-semibold text-ink mb-3">Start here</h2>
+        <div className="grid gap-4 md:grid-cols-2">
+          <a
+            href={HANDBOOK_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="group bg-surface border border-line rounded-2xl p-5 flex flex-col transition hover:border-primary/40 hover:shadow-[0_14px_30px_-20px_rgba(16,51,42,0.5)]"
+          >
+            <div className="flex items-center justify-between">
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-gold bg-gold-soft rounded-full px-2.5 py-1">
+                <BookOpen className="h-3.5 w-3.5" /> Core guide
+              </span>
+              <ExternalLink className="h-4 w-4 text-muted opacity-0 group-hover:opacity-100 transition" />
+            </div>
+            <h3 className="font-display text-lg font-semibold text-ink mt-3">Operations Manual</h3>
+            <p className="text-sm text-muted mt-1 flex-1">
+              The full step by step handbook. Ten modules covering how every part of the business runs, from rent to maintenance to communication.
+            </p>
+            <span className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-primary">
+              Open the handbook <ExternalLink className="h-3.5 w-3.5" />
+            </span>
+          </a>
 
-      {/* Operations Manual */}
-      <div className="bg-surface border border-line rounded-2xl overflow-hidden">
-        <div className="flex items-center gap-2.5 px-5 py-3.5 border-b border-line">
-          <span className="grid place-items-center w-8 h-8 rounded-lg bg-primary-soft text-primary [&_svg]:h-4 [&_svg]:w-4">
-            <BookOpen />
-          </span>
-          <div>
-            <h2 className="font-display text-lg font-semibold text-ink leading-tight">Operations Manual</h2>
-            <p className="text-xs text-muted">Step by step procedures for every part of the app.</p>
-          </div>
+          <a
+            href={DECK_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="group bg-surface border border-line rounded-2xl p-5 flex flex-col transition hover:border-primary/40 hover:shadow-[0_14px_30px_-20px_rgba(16,51,42,0.5)]"
+          >
+            <div className="flex items-center justify-between">
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-gold bg-gold-soft rounded-full px-2.5 py-1">
+                <Presentation className="h-3.5 w-3.5" /> Slides
+              </span>
+              <ExternalLink className="h-4 w-4 text-muted opacity-0 group-hover:opacity-100 transition" />
+            </div>
+            <h3 className="font-display text-lg font-semibold text-ink mt-3">Operations Manual Deck</h3>
+            <p className="text-sm text-muted mt-1 flex-1">
+              The same material as a slide deck. Good for a walkthrough on a first day, or a quick refresher one screen at a time.
+            </p>
+            <span className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-primary">
+              Open the deck <ExternalLink className="h-3.5 w-3.5" />
+            </span>
+          </a>
         </div>
-        <iframe
-          title="MH Dunn Property Operations Manual"
-          srcDoc={manualHtml}
-          sandbox="allow-scripts allow-same-origin allow-popups allow-modals"
-          className="w-full block"
-          style={{ height: '82vh', border: 0, background: '#f6f5f1' }}
-        />
+      </div>
+
+      {/* By role */}
+      <div>
+        <h2 className="font-display text-xl font-semibold text-ink mb-3">By role</h2>
+        <div className="grid gap-4 md:grid-cols-3">
+          {ROLES.map(role => (
+            <div key={role.title} className="bg-surface border border-line rounded-2xl p-5 flex flex-col">
+              <h3 className="font-display text-lg font-semibold text-ink">{role.title}</h3>
+              <p className="text-sm text-muted mt-0.5">{role.who}</p>
+              <ul className="mt-3 space-y-1.5 flex-1">
+                {role.points.map(p => (
+                  <li key={p} className="relative pl-4 text-sm text-ink">
+                    <span className="absolute left-0 top-[9px] w-1.5 h-1.5 rounded-full bg-gold" />
+                    {p}
+                  </li>
+                ))}
+              </ul>
+              <div className="mt-4 pt-3 border-t border-line flex items-center justify-between gap-2">
+                <span className="text-xs text-muted">Step by step in the Operations Manual above.</span>
+                <a
+                  href={role.driveUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline whitespace-nowrap"
+                >
+                  <FolderOpen className="h-4 w-4" />
+                  Videos &amp; files
+                  <ExternalLink className="h-3 w-3 opacity-60" />
+                </a>
+              </div>
+            </div>
+          ))}
+        </div>
+        <p className="text-xs text-muted mt-2">
+          The Videos &amp; files links open Google Drive. Ask the office if you need access to a training folder.
+        </p>
       </div>
     </div>
   );
