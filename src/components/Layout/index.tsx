@@ -218,9 +218,9 @@ export function Layout({ children }: LayoutProps) {
       children: [
         item('Dashboard', '/', LayoutDashboard, true),
         item('AI Assistant', '/ai-assistant', Bot, hasPermission('ai_assistant_use')),
-        // Training Hub lives outside the app (a shared reference library), so
-        // this opens in a new tab rather than routing in-app. Visible to all.
-        { kind: 'item', name: 'Training', path: 'https://claude.ai/artifact/762RmVk62ByqFFNjrQvvrj', icon: GraduationCap, show: true, badge: 0, external: true },
+        // Training lives in-app, behind the staff login, so no one hits an
+        // external access wall. Visible to all staff.
+        item('Training', '/training', GraduationCap, true),
       ],
     },
     {

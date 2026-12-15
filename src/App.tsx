@@ -61,6 +61,7 @@ const RealtorAvailableUnits = lazy(() => import('./pages/portal/RealtorAvailable
 const Announcements = lazy(() => import('./pages/Announcements').then(m => ({ default: m.Announcements })));
 const AIAssistant = lazy(() => import('./pages/AIAssistant').then(m => ({ default: m.AIAssistant })));
 const Tasks = lazy(() => import('./pages/Tasks').then(m => ({ default: m.Tasks })));
+const Training = lazy(() => import('./pages/Training').then(m => ({ default: m.Training })));
 const NotificationsPage = lazy(() => import('./pages/Notifications').then(m => ({ default: m.Notifications })));
 const PrivacyPolicy = lazy(() => import('./pages/PrivacyPolicy').then(m => ({ default: m.PrivacyPolicy })));
 const TermsOfService = lazy(() => import('./pages/TermsOfService').then(m => ({ default: m.TermsOfService })));
@@ -218,6 +219,14 @@ function AppRoutes() {
       <Route path="/terms" element={<TermsOfService />} />
       
       <Route path="/" element={<RootRoute />} />
+
+      {/* Staff training: in-app reference library behind the login, so no one
+          hits an external access wall. Any authenticated staff member. */}
+      <Route path="/training" element={
+        <ProtectedRoute>
+          <Layout><Training /></Layout>
+        </ProtectedRoute>
+      } />
 
       <Route path="/portal" element={
         <PortalRoute>

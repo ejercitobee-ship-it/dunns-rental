@@ -1,0 +1,1051 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>MH Dunn Property — Operations Manual</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Hanken+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<style>
+  :root{
+    --canvas:#f6f5f1; --surface:#ffffff; --line:#e7e4dd; --line-strong:#d8d4ca;
+    --ink:#1b1a17; --muted:#6b685f;
+    --primary:#24503f; --primary-soft:#eaf0ec; --gold:#c9a96e; --gold-soft:#f2e8d2;
+    --positive:#2c7a58; --warning:#97671c; --danger:#a23429;
+    --radius:14px; --maxw:1180px;
+  }
+  *{box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  body{
+    margin:0; background:var(--canvas); color:var(--ink);
+    font-family:'Hanken Grotesk',system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+    font-size:16px; line-height:1.6; -webkit-font-smoothing:antialiased;
+  }
+  .display{font-family:'Fraunces',Georgia,serif;}
+  a{color:var(--primary); text-decoration:none;}
+  a:hover{text-decoration:underline;}
+
+  /* Header */
+  header.masthead{
+    background:linear-gradient(135deg,#1f4536,#2c6049);
+    color:#fff; padding:40px 24px 46px; position:relative; overflow:hidden;
+  }
+  header.masthead::after{
+    content:""; position:absolute; right:-80px; top:-80px; width:320px; height:320px;
+    background:radial-gradient(circle,rgba(201,169,110,0.38),transparent 70%); pointer-events:none;
+  }
+  .masthead-inner{max-width:var(--maxw); margin:0 auto; position:relative; z-index:1;}
+  .eyebrow{font-size:12px; letter-spacing:0.18em; text-transform:uppercase; font-weight:600; color:var(--gold);}
+  .masthead h1{font-family:'Fraunces',serif; font-weight:600; font-size:38px; line-height:1.1; margin:10px 0 8px;}
+  .masthead p{margin:0; max-width:640px; color:rgba(255,255,255,0.85); font-size:16px;}
+  .masthead .meta{margin-top:18px; font-size:13px; color:rgba(255,255,255,0.7);}
+
+  /* Layout */
+  .wrap{max-width:var(--maxw); margin:0 auto; padding:0 24px; display:grid; grid-template-columns:260px 1fr; gap:40px; align-items:start;}
+  nav.toc{position:sticky; top:20px; align-self:start; max-height:calc(100vh - 40px); overflow-y:auto; padding:24px 0 40px;}
+  nav.toc .toc-group{margin-bottom:18px;}
+  nav.toc .toc-group > span{display:block; font-size:11px; letter-spacing:0.14em; text-transform:uppercase; color:var(--muted); font-weight:700; margin-bottom:7px; padding-left:12px;}
+  nav.toc a{display:block; padding:6px 12px; font-size:13.5px; color:var(--muted); border-left:2px solid transparent; border-radius:0 6px 6px 0;}
+  nav.toc a:hover{color:var(--ink); background:rgba(36,80,63,0.05); text-decoration:none;}
+  nav.toc a.active{color:var(--primary); border-left-color:var(--gold); background:var(--primary-soft); font-weight:600;}
+
+  main{padding:34px 0 80px; min-width:0;}
+  .intro{background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); padding:22px 26px; margin-bottom:34px;}
+  .intro h2{margin:0 0 8px; font-family:'Fraunces',serif; font-weight:600; font-size:20px;}
+  .intro p{margin:0 0 10px; color:var(--muted); font-size:14.5px;}
+  .intro p:last-child{margin-bottom:0;}
+
+  section.module{margin-bottom:46px; scroll-margin-top:16px;}
+  .module-head{display:flex; align-items:center; gap:12px; margin-bottom:6px; padding-bottom:12px; border-bottom:2px solid var(--line-strong);}
+  .module-head .num{width:34px; height:34px; flex:none; border-radius:9px; background:var(--primary-soft); color:var(--primary); display:grid; place-items:center; font-weight:700; font-family:'Fraunces',serif;}
+  .module-head h2{margin:0; font-family:'Fraunces',serif; font-weight:600; font-size:24px;}
+  .module-sub{color:var(--muted); font-size:14px; margin:10px 0 22px;}
+
+  .sop{background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); padding:22px 24px; margin-bottom:16px; scroll-margin-top:16px;}
+  .sop h3{margin:0 0 4px; font-size:17.5px; font-weight:600; display:flex; align-items:center; gap:9px;}
+  .sop h3 .dot{width:8px; height:8px; border-radius:50%; background:var(--gold); flex:none;}
+  .purpose{color:var(--muted); font-size:14px; margin:0 0 14px;}
+  .sop ol{margin:0; padding-left:0; counter-reset:step; list-style:none;}
+  .sop ol > li{position:relative; padding:0 0 12px 40px; counter-increment:step;}
+  .sop ol > li::before{
+    content:counter(step); position:absolute; left:0; top:-1px; width:26px; height:26px;
+    background:var(--canvas); border:1px solid var(--line-strong); color:var(--primary);
+    border-radius:50%; display:grid; place-items:center; font-size:12.5px; font-weight:700;
+  }
+  .sop ol > li:last-child{padding-bottom:0;}
+  .sop ol ul{margin:6px 0 0; padding-left:18px;}
+  .sop ol ul li{margin-bottom:3px; color:var(--muted); font-size:14px;}
+  .path{display:inline-block; background:var(--primary-soft); color:var(--primary); font-weight:600; font-size:12.5px; padding:1px 8px; border-radius:6px; white-space:nowrap;}
+  .btn{display:inline-block; background:var(--ink); color:#fff; font-weight:600; font-size:12px; padding:1px 8px; border-radius:5px;}
+  kbd{background:#f0eee8; border:1px solid var(--line-strong); border-bottom-width:2px; border-radius:5px; padding:0 6px; font-size:12.5px; font-family:inherit;}
+  .note{margin-top:14px; padding:11px 14px; border-radius:9px; font-size:13.5px; display:flex; gap:9px; align-items:flex-start;}
+  .note.tip{background:var(--primary-soft); color:#204539;}
+  .note.warn{background:#faf0e2; color:var(--warning);}
+  .note.rule{background:#f8eceb; color:var(--danger);}
+  .note b{font-weight:700;}
+  .note .ic{font-weight:700; flex:none;}
+
+  .toolbar{display:flex; gap:10px; flex-wrap:wrap; margin-top:22px;}
+  .toolbar button{font-family:inherit; font-size:13px; font-weight:600; cursor:pointer; border-radius:9px; padding:9px 16px; border:1px solid var(--line-strong); background:var(--surface); color:var(--ink);}
+  .toolbar button.primary{background:var(--primary); color:#fff; border-color:var(--primary);}
+  .toolbar button:hover{filter:brightness(0.97);}
+
+  footer{max-width:var(--maxw); margin:0 auto; padding:30px 24px 50px; color:var(--muted); font-size:12.5px; border-top:1px solid var(--line);}
+
+  @media (max-width:860px){
+    .wrap{grid-template-columns:1fr; gap:0;}
+    nav.toc{position:static; max-height:none; order:2; border-top:1px solid var(--line); margin-top:30px; padding-top:24px;}
+    main{order:1;}
+    .masthead h1{font-size:30px;}
+  }
+  @media print{
+    nav.toc,.toolbar{display:none;}
+    body{background:#fff;}
+    header.masthead{background:#1f4536 !important; -webkit-print-color-adjust:exact; print-color-adjust:exact;}
+    .wrap{display:block;}
+    .sop,.intro{break-inside:avoid; border-color:#ccc;}
+    section.module{break-inside:avoid-page;}
+  }
+</style>
+</head>
+<body>
+<header class="masthead">
+  <div class="masthead-inner">
+    <h1 class="display">MH Dunn Property Operations Manual</h1>
+    <p>Step by step procedures for running the property management app day to day. Written so a new team member can follow each task without training.</p>
+    <div class="meta">Covers the live app at mhdunnproperty.net. Button and tab names match the current build. Updated December 2026.</div>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="toc" id="toc">
+    <div class="toc-group">
+      <span>Start</span>
+      <a href="#getting-started">1. Getting started</a>
+    </div>
+    <div class="toc-group">
+      <span>Property</span>
+      <a href="#properties">2. Properties &amp; units</a>
+      <a href="#tenant-lifecycle">3. Tenant lifecycle</a>
+    </div>
+    <div class="toc-group">
+      <span>Money</span>
+      <a href="#rent">4. Rent &amp; collections</a>
+      <a href="#maintenance">5. Maintenance</a>
+      <a href="#vendors">6. Vendors &amp; expenses</a>
+      <a href="#finances">7. Finances &amp; tax</a>
+    </div>
+    <div class="toc-group">
+      <span>People</span>
+      <a href="#communication">8. Communication</a>
+      <a href="#admin">9. Administration</a>
+    </div>
+    <div class="toc-group">
+      <span>Workflow</span>
+      <a href="#tasks-calendar">10. Tasks &amp; calendar</a>
+    </div>
+  </nav>
+
+  <main>
+    <div class="intro">
+      <h2 class="display">How to use this manual</h2>
+      <p>Each section is one area of the app. Inside it, every procedure is a numbered list you can follow top to bottom. A green tag like <span class="path">Rent Management &rsaquo; Payments</span> shows where to go in the left sidebar. A dark tag like <span class="btn">Add Property</span> is a button to click.</p>
+      <p>Green notes are tips, amber notes are cautions, red notes are firm rules. When in doubt, follow the red notes exactly: they protect the data and the money math.</p>
+      <div class="toolbar">
+        <button class="primary" onclick="window.print()">Print or save as PDF</button>
+        <button onclick="document.getElementById('getting-started').scrollIntoView()">Jump to start</button>
+      </div>
+    </div>
+
+    <!-- 1. GETTING STARTED -->
+    <section class="module" id="getting-started">
+      <div class="module-head"><div class="num">1</div><h2 class="display">Getting started</h2></div>
+      <p class="module-sub">Signing in, finding your way around, and reading the dashboard at a glance.</p>
+
+      <div class="sop" id="sop-signin">
+        <h3><span class="dot"></span>Sign in to the app</h3>
+        <p class="purpose">Every session starts here. The app uses a password plus a one time code for security.</p>
+        <ol>
+          <li>Go to <span class="path">mhdunnproperty.net</span> and enter your email and password.</li>
+          <li>The app emails you a six digit sign in code. Open your email, copy the code, and enter it.</li>
+          <li>Tick <b>Remember this device</b> so you are not asked for a code again on this computer for 30 days.</li>
+          <li>If you set up an authenticator app, enter that code instead of the emailed one.</li>
+        </ol>
+        <div class="note tip"><span class="ic">Tip</span><span>If the code does not arrive, check spam first. Codes only send from the live site, not from preview links that end in <b>.pages.dev</b>.</span></div>
+      </div>
+
+      <div class="sop">
+        <h3><span class="dot"></span>Add an authenticator for a faster sign in</h3>
+        <p class="purpose">Optional, but worth it. An authenticator app replaces the emailed code with a code on your phone, so you are not waiting on email.</p>
+        <ol>
+          <li>Go to <span class="path">Settings &rsaquo; Security</span> and choose <b>Enable two-factor</b>.</li>
+          <li>Scan the code with an authenticator app (Google Authenticator, Authy, or 1Password).</li>
+          <li>From then on, enter the app's six digit code at sign in instead of waiting for an email.</li>
+        </ol>
+        <div class="note tip"><span class="ic">Tip</span><span>This only changes how you log in. It does not affect how tenants sign in to their portal.</span></div>
+      </div>
+
+      <div class="sop" id="sop-navigate">
+        <h3><span class="dot"></span>Find your way around</h3>
+        <p class="purpose">The left sidebar is grouped so related tools sit together.</p>
+        <ol>
+          <li><b>Workspace:</b> Dashboard, the AI Assistant, and Training.</li>
+          <li><b>Property Management:</b> Properties, Tenants, Maintenance, Tasks, Calendar.</li>
+          <li><b>Financial Management:</b> Rent Management, Finances (Expenses &amp; Income, Capital Projects, Reports, Tax Report, Expense Imports), Payment Plans.</li>
+          <li><b>Communication:</b> Messages, Announcements, Email.</li>
+          <li><b>Administration:</b> Settings, Users, Data Migration, Activity Logs.</li>
+          <li>Use the <b>Go to</b> search box at the top of the sidebar to jump to any tenant, property, or page by name.</li>
+        </ol>
+      </div>
+
+      <div class="sop">
+        <h3><span class="dot"></span>If a menu item is missing</h3>
+        <p class="purpose">The sidebar only shows what your account is allowed to use, so two people can see different menus.</p>
+        <ol>
+          <li>If you cannot see a page you expect, your account may not have permission for it.</li>
+          <li>Ask an owner to open <span class="path">Users</span>, find your account, and grant the permission (section 9).</li>
+          <li>Owners see everything. Staff and assistants see only what they have been given.</li>
+        </ol>
+      </div>
+
+      <div class="sop" id="sop-dashboard">
+        <h3><span class="dot"></span>Read the dashboard</h3>
+        <p class="purpose">Your morning glance. It shows the health of the whole portfolio in one screen.</p>
+        <ol>
+          <li>The top band shows portfolio totals: properties, units, tenants, and occupancy.</li>
+          <li>The <b>Action Center</b> lists everything that needs attention right now: tenants behind on rent, deadlines, and vacant units, most urgent first.</li>
+          <li>Click <span class="btn">View all</span> on the Action Center to open the full list in <span class="path">Rent Management &rsaquo; Needs Attention</span>.</li>
+          <li>The pace chart tracks rent collected so far this month against last month. Use the arrows to step between months.</li>
+        </ol>
+      </div>
+
+      <div class="sop">
+        <h3><span class="dot"></span>Ask the AI Assistant</h3>
+        <p class="purpose">A built-in helper that can answer questions about your own data in plain language.</p>
+        <ol>
+          <li>Open <span class="path">AI Assistant</span> from the Workspace group.</li>
+          <li>Ask a question the way you would ask a person, for example "who is behind on rent this month" or "what did I spend on repairs at the Oak Street property."</li>
+          <li>It reads your live records to answer. Treat it as a quick lookup, and confirm anything important on the page that owns that data.</li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- 2. PROPERTIES -->
+    <section class="module" id="properties">
+      <div class="module-head"><div class="num">2</div><h2 class="display">Properties &amp; units</h2></div>
+      <p class="module-sub">Set up the buildings and the units inside them. Everything else hangs off a unit.</p>
+
+      <div class="sop">
+        <h3><span class="dot"></span>Add a property</h3>
+        <p class="purpose">Do this once per building before you can add units or leases.</p>
+        <ol>
+          <li>Go to <span class="path">Properties</span> and click <span class="btn">Add Property</span>.</li>
+          <li>Enter the name and address. Add the purchase price and purchase date if you have them: these feed the depreciation figures in the Tax Report.</li>
+          <li>Save. The new property opens its own profile page.</li>
+        </ol>
+        <div class="note tip"><span class="ic">Tip</span><span>Setting the purchase price and date now saves work at tax time. The app uses them to calculate building depreciation automatically.</span></div>
+      </div>
+
+      <div class="sop">
+        <h3><span class="dot"></span>Add units to a property</h3>
+        <p class="purpose">Each rentable space is a unit. A single family home is one unit, a four flat is four. Leases, rent, and maintenance all attach to a unit, so this has to be right.</p>
+        <ol>
+          <li>Open the property from <span class="path">Properties</span>.</li>
+          <li>Add each unit with its number and its monthly rent.</li>
+          <li>Set the unit status so the app knows how to treat it:
+            <ul>
+              <li><b>Available:</b> empty and ready to rent. These show up as vacant in Needs Attention so you remember to fill them.</li>
+              <li><b>Occupied:</b> has an active lease.</li>
+              <li><b>Under maintenance:</b> temporarily out of service, not counted as a vacancy to fill.</li>
+            </ul>
+          </li>
+        </ol>
+      </div>
+
+      <div class="sop">
+        <h3><span class="dot"></span>Use the property profile</h3>
+        <p class="purpose">Everything about one building in one place.</p>
+        <ol>
+          <li>Click a property in <span class="path">Properties</span> to open its profile.</li>
+          <li>See its units, who is leasing them, and the running notes and activity for the building.</li>
+          <li>Add notes for anything building specific, such as a gate code or a recurring issue, with file attachments if needed.</li>
+        </ol>
+      </div>
+
+      <div class="sop">
+        <h3><span class="dot"></span>Record utility accounts</h3>
+        <p class="purpose">Keep the water, gas, and electric accounts you pay on file, per property, so account numbers are handy when a bill comes in.</p>
+        <ol>
+          <li>On the property, record each utility account you are responsible for, with its account number.</li>
+          <li>When you log a utility bill in Expenses, the account number is right there to copy.</li>
+          <li>Keep these current when an account changes, so whoever pays the bill is never hunting for the number.</li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- 3. TENANT LIFECYCLE -->
+    <section class="module" id="tenant-lifecycle">
+      <div class="module-head"><div class="num">3</div><h2 class="display">Tenant lifecycle</h2></div>
+      <p class="module-sub">From first application through move in, the lease years, and move out.</p>
+
+      <div class="sop">
+        <h3><span class="dot"></span>Add a prospective tenant</h3>
+        <p class="purpose">Track applicants before they sign, separate from your active tenants.</p>
+        <ol>
+          <li>Go to <span class="path">Tenants</span> and switch to the <b>Prospective</b> tab.</li>
+          <li>Add the applicant with their contact details.</li>
+          <li>Upload their application files and supporting documents to their record.</li>
+          <li>Send them any forms they need to sign from your template library (see section 8).</li>
+        </ol>
+      </div>
+
+      <div class="sop">
+        <h3><span class="dot"></span>Convert a prospect into an active tenant</h3>
+        <p class="purpose">When an applicant is approved and ready to move in.</p>
+        <ol>
+          <li>Open the prospective tenant and click <span class="btn">Convert to Tenant</span>.</li>
+          <li>Choose the property and unit, and set the lease details in the modal.</li>
+          <li>Confirm. The app creates the active tenant and their lease, and keeps the original application on file.</li>
+        </ol>
+      </div>
+
+      <div class="sop">
+        <h3><span class="dot"></span>Set up the lease</h3>
+        <p class="purpose">The lease holds the rent, the term, and the move in money. Rent lives on the lease, shared by everyone on it.</p>
+        <ol>
+          <li>Choose the lease type: <b>fixed term</b> (has an end date, warns you before it expires) or <b>month to month</b> (no end date, no expiry warnings).</li>
+          <li>Set the monthly rent and the start date.</li>
+          <li>Record the move in fee and the security deposit in their own fields. The deposit is held, not counted as income. The move in fee is income and generates a receipt.</li>
+          <li>Upload the signed lease document to the tenant record.</li>
+        </ol>
+        <div class="note warn"><span class="ic">Note</span><span>Keep the security deposit separate from the move in fee. The deposit is returned at move out and is not taxable income until you retain it.</span></div>
+      </div>
+
+      <div class="sop">
+        <h3><span class="dot"></span>Invite the tenant to their portal</h3>
+        <p class="purpose">Gives the tenant their own login to pay rent, send requests, and message the office.</p>
+        <ol>
+          <li>Open the tenant profile and find the <b>Portal Access</b> card.</li>
+          <li>Click <span class="btn">Resend invite</span> to email them a set password link.</li>
+          <li>If email is not reaching them, use <span class="btn">Reset Password</span> to set a temporary password you can read to them.</li>
+        </ol>
+        <div class="note tip"><span class="ic">Tip</span><span>Tenant notifications are on by default. Once a tenant signs in on their phone, rent reminders and messages reach them automatically.</span></div>
+      </div>
+
+      <div class="sop">
+        <h3><span class="dot"></span>Link a realtor to a tenant</h3>
+        <p class="purpose">Give a tenant's realtor a time limited portal login to see that tenant's place and the available units, without exposing the rest of your portfolio.</p>
+        <ol>
+          <li>Open the tenant profile and find the <b>Portal Access</b> card.</li>
+          <li>Under realtors, pick the realtor from the list and link them. They get their own portal login, separate from the tenant's.</li>
+          <li>The realtor sees only what they are linked to, for a limited window of about 30 days, then access lapses on its own.</li>
+          <li>Remove a realtor link at any time from the same card.</li>
+        </ol>
+        <div class="note tip"><span class="ic">Tip</span><span>Realtors have their own portal and their own message thread with the office, kept separate from tenants and handymen.</span></div>
+      </div>
+
+      <div class="sop">
+        <h3><span class="dot"></span>Household members and preferred name</h3>
+        <p class="purpose">Record who else lives in the unit, and the name you actually call the tenant.</p>
+        <ol>
+          <li>On the tenant profile, use the <b>Household</b> card to add occupants with their relationship and phone.</li>
+          <li>Set a preferred name if it differs from the legal name. The preferred name shows across the app and portal, while the legal name stays on the lease and receipts.</li>
+        </ol>
+      </div>
+
+      <div class="sop">
+        <h3><span class="dot"></span>Lease renewal and expiry</h3>
+        <p class="purpose">Fixed term leases warn you before they end so renewals never slip.</p>
+        <ol>
+          <li>The app flags leases ending within about 30 days, and the tenant sees a portal notice.</li>
+          <li>Start a renewal from the lease. Set the new rent and term.</li>
+          <li>A pending renewal does not double count rent: the new terms apply only once it begins.</li>
+        </ol>
+      </div>
+
+      <div class="sop">
+        <h3><span class="dot"></span>The move-out sequence</h3>
+        <p class="purpose">When a tenant is leaving, run these steps in order so the unit is freed, the deposit is handled on time, and the paper trail holds up.</p>
+        <ol>
+          <li>Confirm the move-out date, usually from a notice of non-renewal or the tenant's own notice.</li>
+          <li><b>Terminate</b> the tenancy to stop rent and record why they left.</li>
+          <li>Do the <b>move-out inspection</b> and compare it to the move-in inspection.</li>
+          <li>Create the <b>deposit return</b>, with any deductions itemized against what the inspection found.</li>
+          <li>Issue the refund within the legal deadline and mark it complete.</li>
+        </ol>
+        <div class="note tip"><span class="ic">Tip</span><span>Everything below lives on the tenant's profile page. Open the tenant once and work straight down the cards.</span></div>
+      </div>
+
+      <div class="sop">
+        <h3><span class="dot"></span>Pause, resume, or terminate the tenancy</h3>
+        <p class="purpose">End the tenancy cleanly and keep its full history. Choose the action that fits the situation.</p>
+        <ol>
+          <li><b>Pause</b> stops rent from accruing for a stretch, for example while a unit is being repaired, and <b>Resume</b> starts it again. The app stamps the pause and resume dates so the math is exact.</li>
+          <li><b>Terminate</b> is the real move-out. Enter the <b>move-out date</b> and a short <b>reason</b>. This ends rent, closes the tenancy, and saves a snapshot of the property and unit as they were at that moment.</li>
+          <li>After termination, the tenant still shows on their profile as a former tenant, with when and why they left, so you never lose the record.</li>
+        </ol>
+        <div class="note rule"><span class="ic">Rule</span><span>Terminate, do not delete. Only an owner can delete tenancy or financial records, and deleting erases the history. Terminating keeps everything for taxes and disputes.</span></div>
+      </div>
+
+      <div class="sop">
+        <h3><span class="dot"></span>Do the move-out inspection</h3>
+        <p class="purpose">This is your evidence. A move-out inspection next to the move-in one is what justifies every deposit deduction.</p>
+        <ol>
+          <li>On the tenant profile, open the <b>Inspections</b> card and start a <b>Move Out</b> inspection.</li>
+          <li>Work through the rooms the app lays out (living room, kitchen, bedrooms, bathrooms, hallway, exterior) and rate each item: Excellent, Good, Fair, Poor, Damaged, or N/A.</li>
+          <li>Add notes and photos on anything damaged, so a deduction later is backed by proof.</li>
+          <li>Compare it to the <b>Move In</b> inspection from when they arrived. Only new damage beyond normal wear belongs in a deduction.</li>
+        </ol>
+        <div class="note tip"><span class="ic">Tip</span><span>If there was no move-in inspection, you have little to prove a unit's prior condition. Always do a Move In inspection at the start of every tenancy so move-out is defensible.</span></div>
+      </div>
+
+      <div class="sop">
+        <h3><span class="dot"></span>Create the deposit return</h3>
+        <p class="purpose">Settle the security deposit: start from what was held, subtract what you can justify, and the app does the math and the deadline.</p>
+        <ol>
+          <li>On the tenant profile, open the <b>Deposit Return</b> card and start a return. The held security deposit is filled in for you.</li>
+          <li>Enter the <b>move-out date</b>. The app calculates the return <b>deadline</b> automatically (Illinois requires the deposit back within 30 days).</li>
+          <li>Add each <b>deduction</b> as its own line with a category and description: Damage, Unpaid Rent, Cleaning, Repairs, or Other. Tie each one to an inspection finding.</li>
+          <li>The <b>refund amount</b> updates automatically as deposit minus deductions, and never goes below zero.</li>
+          <li>Save it as <b>Pending</b> while you finish the numbers.</li>
+        </ol>
+        <div class="note warn"><span class="ic">Note</span><span>A pending or processing deposit return near its deadline appears in <span class="path">Rent Management &rsaquo; Needs Attention</span> and on the dashboard, and turns red once overdue. Work those first: a missed deadline can cost you the right to withhold anything.</span></div>
+      </div>
+
+      <div class="sop">
+        <h3><span class="dot"></span>Issue the refund and close it out</h3>
+        <p class="purpose">Finish the return once you send the money, or record a forfeiture if nothing is owed back.</p>
+        <ol>
+          <li>Send the tenant the refund amount by your usual method.</li>
+          <li>Reopen the deposit return and record the <b>refund date</b> and <b>method</b>, then set the status to <b>Completed</b>.</li>
+          <li>If deductions used up the whole deposit and none is returned, set it to <b>Forfeited</b> instead.</li>
+          <li>The record shows the amount returned and how, so the closed-out deposit is clear on the tenant's history.</li>
+        </ol>
+      </div>
+
+      <div class="sop">
+        <h3><span class="dot"></span>After the tenant is gone</h3>
+        <p class="purpose">Tie off the loose ends so the unit is ready to re-rent.</p>
+        <ol>
+          <li>The now-empty unit appears under vacant units in <span class="path">Rent Management &rsaquo; Needs Attention</span>, your prompt to re-list it.</li>
+          <li>Set the unit status back to available so it can take a new lease.</li>
+          <li>Start the next applicant through the prospective-tenant flow at the top of this section when you have one.</li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- 4. RENT -->
+    <section class="module" id="rent">
+      <div class="module-head"><div class="num">4</div><h2 class="display">Rent &amp; collections</h2></div>
+      <p class="module-sub">The deep playbook for the money side: a monthly routine, how to record every kind of payment, and the full collections ladder from a friendly reminder to court.</p>
+
+      <div class="sop">
+        <h3><span class="dot"></span>The monthly rent routine</h3>
+        <p class="purpose">Run this short loop every month so nothing slips and the books stay clean.</p>
+        <ol>
+          <li>Around the due day, confirm the automatic reminders went out (see the reminders card below). You do not send these by hand.</li>
+          <li>As payments arrive, record each one the same day in <span class="path">Rent Management &rsaquo; Payments</span>.</li>
+          <li>Mid month, open <span class="path">Rent Management &rsaquo; Needs Attention</span> and work the <b>Money owed</b> list from the top.</li>
+          <li>Send courtesy reminders to anyone one month behind, and escalate anyone two or more months behind (the collections ladder below).</li>
+          <li>At month end, confirm every row shows the right status and check <span class="path">Rent Management &rsaquo; Annual Overview</span> for the month's collection rate.</li>
+        </ol>
+        <div class="note tip"><span class="ic">Tip</span><span>Recording the day money arrives keeps the dashboard pace chart and every report accurate. A backlog of unrecorded checks makes the whole portfolio look behind when it is not.</span></div>
+      </div>
+
+      <div class="sop">
+        <h3><span class="dot"></span>Record a rent payment</h3>
+        <p class="purpose">The core daily task. Each payment is logged against one tenant and the month it pays for.</p>
+        <ol>
+          <li>Go to <span class="path">Rent Management &rsaquo; Payments</span>. Every tenant is one row, and the people who owe are listed first.</li>
+          <li>Click the tenant's row to expand it, then open the <b>Record Payment</b> form for the month being paid.</li>
+          <li>Enter the <b>amount</b> and the <b>date received</b>. Use the real date the money arrived, not today, so the reports line up.</li>
+          <li>Pick the <b>method</b>: check, money order, Zelle, or card.</li>
+          <li>Set the <b>status</b> (see the status guide below). Check and money order start as <b>Pending</b>, Zelle as <b>Succeeded</b>, and card payments settle on their own.</li>
+          <li>Save. A receipt PDF is generated automatically and appears in the tenant's portal and your Google Drive.</li>
+          <li>As soon as it is recorded, the app offers a ready to send confirmation text. Copy it and send it from the office line, <b>(773) 234-6422</b>, through Google Voice, so the tenant gets an instant acknowledgment on top of the emailed receipt. You can turn this prompt off in <span class="path">Settings &rsaquo; Notifications</span>.</li>
+        </ol>
+        <div class="note tip"><span class="ic">Tip</span><span>The same Record Payment form is on the tenant's profile page, so you can log a payment while you are already looking at that tenant.</span></div>
+      </div>
+
+      <div class="sop">
+        <h3><span class="dot"></span>Payment status, in plain terms</h3>
+        <p class="purpose">The status tells everyone whether the money has actually cleared. Get it right so you never count money twice or too early.</p>
+        <ol>
+          <li><b>Pending:</b> recorded but not cleared yet. A check you are holding or have just deposited. It shows the tenant has paid, but the funds are not confirmed.</li>
+          <li><b>Succeeded:</b> the money is in. Mark a check Succeeded once it clears, and Zelle is Succeeded as soon as you see it.</li>
+          <li><b>Declined:</b> the payment failed or bounced. Mark it Declined so the balance goes back to owed and the tenant reappears in Needs Attention. The tenant is notified automatically, by portal and email, that the payment did not clear and the month is owed again.</li>
+          <li>Only money with a settled status counts as collected in the reports and the pace chart.</li>
+        </ol>
+        <div class="note warn"><span class="ic">Note</span><span>A check or money order locks to Succeeded five days after it is marked paid, so it cannot be changed by accident. If a check bounces after that, an <b>owner</b> can still reverse it: open the payment in the tenant's Payment History and use <b>Mark declined</b>. The month goes back to owed and the tenant is notified.</span></div>
+      </div>
+
+      <div class="sop">
+        <h3><span class="dot"></span>Proof of payment</h3>
+        <p class="purpose">Attach the photo of the check or the transfer screenshot to the exact payment.</p>
+        <ol>
+          <li>On the Payments tab, expand the tenant's row and find the payment.</li>
+          <li>Click the <b>pen</b> icon on that payment row.</li>
+          <li>Upload the image or file. It is stored with that single payment, so it is easy to find later in a dispute.</li>
+        </ol>
+      </div>
+
+      <div class="sop">
+        <h3><span class="dot"></span>Partial payments and overpayments</h3>
+        <p class="purpose">The app handles uneven payments for you, so you do not track credits or leftovers on paper.</p>
+        <ol>
+          <li><b>Partial payment:</b> record the amount they actually paid. The month stays partly owed and the remaining balance shows in Needs Attention.</li>
+          <li><b>Overpayment:</b> record the full amount received. Anything above the month's rent carries forward automatically and settles the next month.</li>
+          <li>You do not create a separate credit record. The carry forward is applied for you the next time rent is due.</li>
+        </ol>
+        <div class="note warn"><span class="ic">Note</span><span>Because overpayments auto apply forward, a tenant who paid ahead can show as fully paid next month with no new payment. That is correct, not a missed entry.</span></div>
+      </div>
+
+      <div class="sop">
+        <h3><span class="dot"></span>See who needs attention</h3>
+        <p class="purpose">One ranked list of who is behind and what is time sensitive.</p>
+        <ol>
+          <li>Go to <span class="path">Rent Management &rsaquo; Needs Attention</span>, or click <span class="btn">View all</span> on the dashboard Action Center. Both read from the same source, so they always agree.</li>
+          <li><b>Money owed</b> lists every tenant behind, the most owed first, with their status badges.</li>
+          <li><b>Time sensitive</b> lists deposit return deadlines and leases ending soon.</li>
+          <li>Click any row to open that tenant or property and act on it.</li>
+        </ol>
+      </div>
+
+      <div class="sop">
+        <h3><span class="dot"></span>The collections ladder</h3>
+        <p class="purpose">A consistent, documented path from a friendly nudge to the courthouse. Climb one rung at a time, and only as far as you need to.</p>
+        <ol>
+          <li><b>Rung 1, courtesy reminder.</b> For a tenant newly behind, send a <b>Late Rent Notice</b> from the Notices card on their profile. Friendly tone, just a heads up.</li>
+          <li><b>Rung 2, Pre 5 Day courtesy warning.</b> For tenants two or more months behind, send a <b>Pre 5 Day Notice</b>. It warns, in plain language, that a formal 5 Day Notice is coming if the balance is not paid. You can send these in bulk: on the Payments tab use the <b>Pre 5 Day Notices</b> action to warn everyone who qualifies at once.</li>
+          <li><b>Rung 3, formal notice.</b> If it is still unpaid, serve the <b>5 Day Notice to Pay Rent or Quit</b> from the Notices card. This is the legal step before eviction: the tenant has five days to pay in full or move out.</li>
+          <li><b>Rung 4, eviction.</b> Only if the 5 Day Notice passes with no payment. Open the Eviction card on the tenant profile and track it through its stages (next card).</li>
+          <li>At every rung, offer a <b>payment plan</b> if the tenant wants to catch up. A paying tenant is almost always better than an empty unit.</li>
+        </ol>
+        <div class="note warn"><span class="ic">Note</span><span>Each notice you send is saved on the tenant's record with its date, and the matching status badge appears next to their name across the app, so anyone who opens the tenant sees exactly where things stand.</span></div>
+      </div>
+
+      <div class="sop">
+        <h3><span class="dot"></span>Send a notice</h3>
+        <p class="purpose">All notices come from one place, with ready made templates you only need to review.</p>
+        <ol>
+          <li>Open the tenant profile and find the <b>Notices</b> card.</li>
+          <li>Choose the notice type: Late Rent, Pre 5 Day, 5 Day to Pay Rent or Quit, Lease Violation, Non-Renewal, Rent Increase, or a custom notice.</li>
+          <li>The template fills in the tenant, the balance owed, and the legal language for you. Read it and adjust anything specific to the situation.</li>
+          <li>Set the delivery method and save. The notice is stored on the record with its date for your trail.</li>
+        </ol>
+        <div class="note tip"><span class="ic">Tip</span><span>The 5 Day templates reference the Illinois statute and the balance owed, so the formal notice is correct without you rewriting it each time.</span></div>
+      </div>
+
+      <div class="sop">
+        <h3><span class="dot"></span>Track an eviction</h3>
+        <p class="purpose">When it reaches the legal process, keep every stage and cost in one place for your lawyer and your taxes.</p>
+        <ol>
+          <li>Open the <b>Eviction</b> card on the tenant profile and start a case. Record the reason: nonpayment, lease violation, holdover, or other.</li>
+          <li>Move the case through its stages as it progresses: <b>Notice Served</b>, <b>Filed with Lawyer</b>, <b>Court Date Set</b>, <b>Judgment</b>, then <b>Completed</b> or <b>Dismissed</b>.</li>
+          <li>Log each cost as it comes: lawyer fee, filing fee, service fee, court cost, or other. These become part of your records for the property.</li>
+        </ol>
+      </div>
+
+      <div class="sop">
+        <h3><span class="dot"></span>Offer a payment plan</h3>
+        <p class="purpose">Let a behind tenant catch up in scheduled installments that sit on top of normal rent.</p>
+        <ol>
+          <li>Open the tenant profile, or go to <span class="path">Payment Plans</span>, and create a plan for that tenant.</li>
+          <li>Choose the cadence: monthly, weekly, or daily, and the installment amount.</li>
+          <li>Make clear the installments are <b>in addition to</b> regular rent, not a replacement for it.</li>
+          <li>As each installment arrives, record it like any other payment. The plan tracks progress toward the catch up balance.</li>
+          <li>You can edit a plan until its first payment is recorded. After that, the terms are locked to keep the history honest.</li>
+        </ol>
+      </div>
+
+      <div class="sop">
+        <h3><span class="dot"></span>Assess or waive a late fee</h3>
+        <p class="purpose">Late fees are manual, so you decide case by case. Nothing is charged automatically.</p>
+        <ol>
+          <li>Go to <span class="path">Rent Management &rsaquo; Late Fees</span>.</li>
+          <li>Click <span class="btn">Assess Late Fee</span>, then choose the lease and month, and enter the amount and date.</li>
+          <li>The tab defaults to <b>Unpaid Late Fees</b> so you can see at a glance who still owes one.</li>
+          <li>To forgive a fee, open it and <b>Waive</b> it. The tenant no longer owes it, and a record of the waiver stays in your audit trail.</li>
+        </ol>
+      </div>
+
+      <div class="sop">
+        <h3><span class="dot"></span>Rent reminders and the due day</h3>
+        <p class="purpose">Automatic monthly reminders so you are not chasing every tenant by hand.</p>
+        <ol>
+          <li>Set the rent due day once in <span class="path">Settings</span>.</li>
+          <li>Each month around that day, the app sends every tenant a reminder by push and email on its own schedule. You do not trigger these.</li>
+          <li>To nudge one tenant to pay by card, send a one off <b>payment link</b> from their record.</li>
+        </ol>
+      </div>
+
+      <div class="sop">
+        <h3><span class="dot"></span>Receipts and year-end statements for tenants</h3>
+        <p class="purpose">Tenants get their own paperwork automatically, so you are not generating receipts or statements by hand.</p>
+        <ol>
+          <li>Every settled payment creates a <b>receipt PDF</b> automatically, saved to the tenant's portal and your Google Drive.</li>
+          <li>In their portal, under Payments, the tenant can download a <b>year-end tax statement</b> for any year they paid rent, built from the payments you recorded.</li>
+          <li>Because both come straight from recorded payments, the one thing that keeps them right is recording each payment with the correct date and amount.</li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- 5. MAINTENANCE -->
+    <section class="module" id="maintenance">
+      <div class="module-head"><div class="num">5</div><h2 class="display">Maintenance</h2></div>
+      <p class="module-sub">The full repair playbook: from a tenant's photo of a leak, through the handyman who fixes it, to the invoice that becomes a tracked, paid expense, with nothing recorded twice.</p>
+
+      <div class="sop">
+        <h3><span class="dot"></span>The maintenance lifecycle at a glance</h3>
+        <p class="purpose">Every request moves through the same stages. Knowing the order tells you what to do next at any point.</p>
+        <ol>
+          <li><b>Submitted:</b> the tenant has reported it. It is waiting for the office to triage.</li>
+          <li><b>Available:</b> you released it to your handymen, and an eligible one can claim it.</li>
+          <li><b>Assigned:</b> a specific handyman owns the job.</li>
+          <li><b>Scheduled:</b> a visit is booked.</li>
+          <li><b>In progress:</b> work has started.</li>
+          <li><b>Completed:</b> the work is done and waiting for you to approve the cost.</li>
+          <li><b>Awaiting invoice &rsaquo; Invoice submitted &rsaquo; Invoice approved &rsaquo; Paid:</b> the money side, once you approve a cost.</li>
+          <li>Two off ramps: <b>Resolved (no cost)</b> when nothing needed fixing, and <b>Cancelled</b>.</li>
+        </ol>
+        <div class="note tip"><span class="ic">Tip</span><span>The status badge on each row always tells you the stage. Use the status filter at the top of <span class="path">Maintenance</span> to pull up just the jobs that need you, such as everything waiting for approval.</span></div>
+      </div>
+
+      <div class="sop">
+        <h3><span class="dot"></span>How a tenant reports a problem</h3>
+        <p class="purpose">So you know what the tenant sees and can help them if they call.</p>
+        <ol>
+          <li>The tenant opens their portal and submits a maintenance request with a description, a priority, and photos.</li>
+          <li>It arrives in <span class="path">Maintenance</span> as <b>Submitted</b>, carrying their photos.</li>
+          <li>You can also create a request yourself for something you spotted or a tenant reported by phone.</li>
+        </ol>
+      </div>
+
+      <div class="sop">
+        <h3><span class="dot"></span>Triage a new request</h3>
+        <p class="purpose">Decide, for each new request, what happens to it.</p>
+        <ol>
+          <li>Open the request in <span class="path">Maintenance</span> and read it with the tenant's photos.</li>
+          <li>Check the priority. Urgent jobs are counted separately at the top so they do not get lost.</li>
+          <li>Decide the path: assign a handyman directly, release it for a handyman to claim, or close it as no cost (all below).</li>
+        </ol>
+      </div>
+
+      <div class="sop">
+        <h3><span class="dot"></span>Get a handyman on the job</h3>
+        <p class="purpose">Two ways to do this. Pick whichever fits how you work.</p>
+        <ol>
+          <li><b>Assign directly:</b> on the request, pick a handyman from the list. The app only offers handymen whose trade matches the job, plus anyone marked as general.</li>
+          <li><b>Release to handymen:</b> click <b>Release to handymen</b> on a submitted job. It becomes <b>Available</b>, and any eligible handyman can claim it from their own portal. Good when you do not mind who takes it.</li>
+          <li>Once a handyman owns it, they move it to <b>Scheduled</b> when a visit is booked and <b>Completed</b> when the work is done, from their portal.</li>
+          <li>You can also nudge a job along yourself with the quick <b>Start</b> and <b>Complete</b> buttons on the row.</li>
+        </ol>
+      </div>
+
+      <div class="sop">
+        <h3><span class="dot"></span>Close a request with no cost</h3>
+        <p class="purpose">For requests that turned out to need no paid work, so they do not clutter your open list or create a phantom expense.</p>
+        <ol>
+          <li>On the request, choose <b>Resolve, no cost</b>.</li>
+          <li>Add a short reason, for example "tenant reset the breaker, resolved by phone."</li>
+          <li>Confirm. It closes as <b>Resolved (no cost)</b>, the tenant is notified, and no expense is created.</li>
+        </ol>
+      </div>
+
+      <div class="sop">
+        <h3><span class="dot"></span>Approve the work and its cost</h3>
+        <p class="purpose">Nothing becomes a cost until you approve it. This is your control point.</p>
+        <ol>
+          <li>When a job is <b>Completed</b> (or flagged as needing approval), click <b>Approve</b> on the row.</li>
+          <li>Enter or confirm the cost. If the handyman reported a figure, it is pre-filled.</li>
+          <li>If a handyman is assigned, approving moves the job to <b>Awaiting invoice</b> and notifies them to submit their invoice.</li>
+          <li>If there is no handyman to invoice, you are prompted to simply <b>mark it paid</b> when you send the payment.</li>
+        </ol>
+      </div>
+
+      <div class="sop">
+        <h3><span class="dot"></span>Review the invoice</h3>
+        <p class="purpose">Check what the handyman billed before it becomes a paid expense.</p>
+        <ol>
+          <li>The handyman uploads their invoice, and the job moves to <b>Invoice submitted</b>.</li>
+          <li>Open it and either <b>approve</b> the invoice or <b>request a revision</b> with a note on what to fix.</li>
+          <li>On approval, the app creates the matching <b>expense automatically</b>, so you never type it twice.</li>
+          <li>When you send payment, <b>mark it paid</b>. The job ends at <b>Paid</b> and the expense is recorded against the property.</li>
+        </ol>
+        <div class="note tip"><span class="ic">Tip</span><span>Outside vendors who are not on your handyman roster can submit an invoice through a no-login link. Those land in the same review queue here. See the vendor invoice steps in section 6.</span></div>
+      </div>
+
+      <div class="sop">
+        <h3><span class="dot"></span>Manage the handyman roster</h3>
+        <p class="purpose">Your bench of trusted trades. A good roster is what makes trade matching and claiming work.</p>
+        <ol>
+          <li>Open the handymen manager and add each handyman with their name, company, contact details, and <b>trades</b> (plumbing, electrical, and so on, or general).</li>
+          <li>Mark a handyman <b>active</b> so they can be assigned and can claim jobs. Set inactive to retire them without losing history.</li>
+          <li><b>Invite</b> a handyman to email them a set password link for their portal.</li>
+          <li>The trades you tag drive which jobs each handyman sees: they are offered only work that matches their trade, while anyone tagged general sees everything.</li>
+        </ol>
+      </div>
+
+      <div class="sop">
+        <h3><span class="dot"></span>What the handyman sees in their portal</h3>
+        <p class="purpose">So you can walk a handyman through it over the phone.</p>
+        <ol>
+          <li>They sign in to the portal and land on their jobs list, showing work matched to their trade.</li>
+          <li>They can claim an available job, mark it scheduled when they book a visit, and mark it completed when done.</li>
+          <li>After you approve the cost, they upload their invoice from the same place.</li>
+          <li>They can message the office directly from the portal with questions.</li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- 6. VENDORS & EXPENSES -->
+    <section class="module" id="vendors">
+      <div class="module-head"><div class="num">6</div><h2 class="display">Vendors &amp; expenses</h2></div>
+      <p class="module-sub">Record what you spend, who you paid, and tag capital work correctly for tax.</p>
+
+      <div class="sop">
+        <h3><span class="dot"></span>Record an expense</h3>
+        <p class="purpose">Every cost you want deducted or tracked goes here.</p>
+        <ol>
+          <li>Go to <span class="path">Finances &rsaquo; Expenses &amp; Income</span> and add an expense.</li>
+          <li>Set the category, amount, date, and property. Upload the receipt.</li>
+          <li>Start typing the <b>vendor</b> name: the field suggests from your vendor roster, and a new name is added to the roster when you save.</li>
+          <li>Choose <b>operating</b> for a normal cost, or <b>capital</b> for a big asset. A capital expense asks for a recovery period so it can depreciate.</li>
+          <li>For a mortgage expense, enter the <b>interest portion</b> from your statement, since only interest is deductible.</li>
+        </ol>
+        <div class="note tip"><span class="ic">Tip</span><span>Getting the vendor name and the operating vs capital choice right at entry time means the Tax Report and the 1099 tracker are correct with no cleanup later.</span></div>
+      </div>
+
+      <div class="sop">
+        <h3><span class="dot"></span>Collect an invoice from an outside vendor</h3>
+        <p class="purpose">Let a vendor submit an invoice without a login.</p>
+        <ol>
+          <li>Send the vendor a secure form link from the maintenance or invoice flow.</li>
+          <li>The vendor fills in and submits their invoice through that link, no account needed.</li>
+          <li>Review it and approve, reject, or pay. The lifecycle is tracked by email at each step.</li>
+        </ol>
+      </div>
+
+      <div class="sop">
+        <h3><span class="dot"></span>Capital projects</h3>
+        <p class="purpose">Group big improvements so they depreciate over their useful life.</p>
+        <ol>
+          <li>Go to <span class="path">Finances &rsaquo; Capital Projects</span>.</li>
+          <li>Create a project and set its <b>recovery period</b> and its <b>placed in service</b> date.</li>
+          <li>Both fields are required before the project can depreciate and appear in the Tax Report.</li>
+        </ol>
+      </div>
+
+      <div class="sop">
+        <h3><span class="dot"></span>Import expenses in bulk</h3>
+        <p class="purpose">Bring in a batch of expenses from a spreadsheet.</p>
+        <ol>
+          <li>Go to <span class="path">Finances &rsaquo; Expense Imports</span>.</li>
+          <li>Upload your CSV and map the columns.</li>
+          <li>Review and confirm before the rows are added.</li>
+        </ol>
+      </div>
+
+      <div class="sop">
+        <h3><span class="dot"></span>Manage the vendor roster</h3>
+        <p class="purpose">Keep the list of vendors clean so the type ahead and the 1099 tracker stay accurate.</p>
+        <ol>
+          <li>New vendor names are added automatically when you save an expense.</li>
+          <li>Delete or merge duplicate vendors from the roster.</li>
+        </ol>
+        <div class="note rule"><span class="ic">Rule</span><span>Deleting or merging vendors, and deleting projects, is owner only. This protects the financial history.</span></div>
+      </div>
+    </section>
+
+    <!-- 7. FINANCES & TAX -->
+    <section class="module" id="finances">
+      <div class="module-head"><div class="num">7</div><h2 class="display">Finances &amp; tax</h2></div>
+      <p class="module-sub">The money playbook: where every figure comes from, how to read the reports, and exactly how to produce a clean, filing-ready tax packet for your accountant.</p>
+
+      <div class="sop">
+        <h3><span class="dot"></span>Where the numbers come from</h3>
+        <p class="purpose">Every report adds up the same underlying records. Knowing the sources is why you can trust the totals.</p>
+        <ol>
+          <li><b>Rent collected</b> comes from the settled payments you record in Rent Management (section 4). Only money with a settled status counts.</li>
+          <li><b>Other income</b> comes from the income entries and move-in fees you log in <span class="path">Finances &rsaquo; Expenses &amp; Income</span>.</li>
+          <li><b>Expenses</b> come from what you record there too, including the expenses the app creates automatically when you approve a maintenance invoice (section 5).</li>
+          <li><b>Depreciation</b> is calculated for you from property purchase details and capital projects. You do not type it in.</li>
+          <li>Because every total traces back to these records, the fix for a wrong number is always to correct the record behind it, not the report.</li>
+        </ol>
+      </div>
+
+      <div class="sop">
+        <h3><span class="dot"></span>Read the Reports page</h3>
+        <p class="purpose">Your decision view: which properties perform, where the money goes, and who is behind. Use this during the year, not just at tax time.</p>
+        <ol>
+          <li>Go to <span class="path">Finances &rsaquo; Reports</span>.</li>
+          <li><b>Overview</b>: scheduled rent, collected this month, outstanding, the rent roll, and delinquencies.</li>
+          <li><b>Income</b>: the collection pipeline and income by category and by property.</li>
+          <li><b>Expenses</b>: where the money went, by category and property.</li>
+          <li><b>Profitability</b>: net operating income and net profit per property, so you can see your best and weakest units.</li>
+          <li><b>Maintenance</b>: repair activity and spend.</li>
+          <li><b>Books Health</b>: automatic reconciliation checks that catch bookkeeping slips, such as a late fee that was not tied out, rent counted twice, or a payment split that does not add up. A badge shows how many checks need attention, and zero is the goal.</li>
+          <li>Each tab exports its own CSV with the download control on that tab.</li>
+        </ol>
+        <div class="note tip"><span class="ic">Tip</span><span>Reports is for running the business. The Tax Report below is for filing. They draw on the same records but present them differently, so use the one that fits the question.</span></div>
+      </div>
+
+      <div class="sop">
+        <h3><span class="dot"></span>Understand the Tax Report</h3>
+        <p class="purpose">This page turns your year into the figures a US rental return needs. Read it top to bottom before you export.</p>
+        <ol>
+          <li>Go to <span class="path">Finances &rsaquo; Tax Report</span>. Set the <b>Period</b> to Year, Quarter, or Month, and turn on <b>Compare</b> to see it against the period before.</li>
+          <li><b>Schedule E mapping</b>: your income and expenses mapped to the exact IRS Schedule E line numbers, per property (Property A, B, C). This is what you hand your accountant.</li>
+          <li><b>Depreciation schedule</b>: the non-cash deduction for buildings and capital assets, calculated for you. These go on Form 4562.</li>
+          <li><b>Mortgage interest</b>: only the interest is deductible, not the principal, so the report uses the interest amount you enter for each mortgage.</li>
+          <li><b>Mileage</b>: your deductible auto and travel, which lands on Schedule E Line 6.</li>
+          <li><b>QBI</b>: the 20 percent qualified business income deduction for rental landlords, estimated for you.</li>
+          <li><b>1099 vendor tracker</b>: every vendor you paid 600 dollars or more, who typically needs a 1099-NEC.</li>
+        </ol>
+      </div>
+
+      <div class="sop">
+        <h3><span class="dot"></span>Clear the three readiness banners before you file</h3>
+        <p class="purpose">The Tax Report flags data that is not yet clean. Clear all three so your deductions are complete and exact. This is the single most important tax task.</p>
+        <ol>
+          <li><b>Capital projects need setup.</b> Each flagged project needs a <b>recovery period</b> and a <b>placed-in-service date</b> before it can depreciate. Set them on the <span class="path">Finances &rsaquo; Capital Projects</span> page.</li>
+          <li><b>Capital expenses on a default period.</b> Standalone capital expenses that are depreciating on a default recovery period. Open each flagged expense and set the correct period for an exact figure.</li>
+          <li><b>Mortgage missing its interest split.</b> Mortgage entries with no interest portion are left out of your deductions entirely. Open each one and enter the interest amount from your <b>Form 1098</b> or monthly statement.</li>
+          <li>Each banner shows a count. As you fix the records behind it, the count falls and the banner clears when it reaches zero.</li>
+        </ol>
+        <div class="note warn"><span class="ic">Note</span><span>The mortgage banner is the costly one. An unsplit mortgage means that interest is silently dropped from your deductions, so you would pay more tax than you owe.</span></div>
+      </div>
+
+      <div class="sop">
+        <h3><span class="dot"></span>Close the year before you file</h3>
+        <p class="purpose">A short checklist so the packet you hand over is final, not a draft.</p>
+        <ol>
+          <li>Confirm every December rent payment is recorded with the right date and a settled status.</li>
+          <li>Enter all December expenses, including any receipts still on your desk.</li>
+          <li>Clear the three readiness banners above.</li>
+          <li>Confirm each property has its purchase price and date so building depreciation is included.</li>
+          <li>Skim the Schedule E mapping for anything that looks off, and fix the record behind it.</li>
+        </ol>
+      </div>
+
+      <div class="sop">
+        <h3><span class="dot"></span>Pull the tax packet</h3>
+        <p class="purpose">One export with everything your accountant needs, after the year is closed.</p>
+        <ol>
+          <li>On <span class="path">Finances &rsaquo; Tax Report</span>, set the Period to the full <b>Year</b>.</li>
+          <li>Open the <b>Export</b> menu and choose <b>Tax Packet (ZIP)</b> at the top.</li>
+          <li>The ZIP bundles the Schedule E summary, the income and expenses CSVs, the depreciation schedule, and the 1099 vendor tracker.</li>
+          <li>Send that one file to your accountant.</li>
+        </ol>
+        <div class="note tip"><span class="ic">Tip</span><span>The same Export menu also offers single pieces when you need just one: Print / Save as PDF, Schedule E (CSV), Schedule E Per Property (ZIP), Expenses (CSV), Income (CSV), 1099 Vendor (CSV), and Full Report (JSON).</span></div>
+      </div>
+
+      <div class="sop">
+        <h3><span class="dot"></span>Two tax dates to remember</h3>
+        <p class="purpose">The Tax Report lists these, but keep them in mind.</p>
+        <ol>
+          <li><b>January 31</b>: file a 1099-NEC for any vendor you paid 600 dollars or more during the year. The 1099 vendor tracker gives you the list.</li>
+          <li><b>April 15</b>: file Schedule E with your Form 1040 for the prior year.</li>
+        </ol>
+      </div>
+
+      <div class="sop">
+        <h3><span class="dot"></span>Annual rent collection view</h3>
+        <p class="purpose">Month by month expected, collected, and outstanding across the year.</p>
+        <ol>
+          <li>Go to <span class="path">Rent Management &rsaquo; Annual Overview</span>.</li>
+          <li>Read the collection rate for each month and the totals for the year.</li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- 8. COMMUNICATION -->
+    <section class="module" id="communication">
+      <div class="module-head"><div class="num">8</div><h2 class="display">Communication</h2></div>
+      <p class="module-sub">Five ways to reach people, each for a different job: a phone call or text on the office line, a private thread with one tenant, a broadcast to many, a document to sign, or a styled email send.</p>
+
+      <div class="sop">
+        <h3><span class="dot"></span>Pick the right channel</h3>
+        <p class="purpose">Match the message to the tool so tenants get the right thing in the right place.</p>
+        <ol>
+          <li><b>A phone call or a text, about rent, a payment, or a repair:</b> the office line on Google Voice, <b>(773) 234-6422</b>. This is the everyday phone system for anything outside the app.</li>
+          <li><b>One tenant, back and forth in the app:</b> use Messages.</li>
+          <li><b>Many tenants, one-way notice</b> (a water shutoff, a holiday office closure): use Announcements.</li>
+          <li><b>A form or document to read or sign:</b> send from the template library.</li>
+          <li><b>A larger or designed email:</b> use an Email campaign.</li>
+        </ol>
+      </div>
+
+      <div class="sop">
+        <h3><span class="dot"></span>Message a tenant</h3>
+        <p class="purpose">A private two-way thread between the office and one tenant, so the whole conversation stays in one place.</p>
+        <ol>
+          <li>Go to <span class="path">Messages</span> and open the tenant's thread, or start a new one.</li>
+          <li>Type your message and send. The tenant receives it by push and email, and their reply comes back into the same thread.</li>
+          <li>Unread threads show a badge, so you can see at a glance who is waiting on a reply.</li>
+          <li>Handymen and realtors have their own threads with the office too, kept separate from tenants.</li>
+        </ol>
+      </div>
+
+      <div class="sop">
+        <h3><span class="dot"></span>Post an announcement</h3>
+        <p class="purpose">Send one notice to many tenants at once, for anything that is not a conversation.</p>
+        <ol>
+          <li>Go to <span class="path">Announcements</span> and write the notice.</li>
+          <li>Send it to the tenants it applies to.</li>
+          <li>Tenants see it in their portal and are notified, so a building-wide heads up reaches everyone without separate messages.</li>
+        </ol>
+      </div>
+
+      <div class="sop">
+        <h3><span class="dot"></span>Send a document from the template library</h3>
+        <p class="purpose">Reuse your standard forms instead of rewriting them, and keep a record of what you sent.</p>
+        <ol>
+          <li>Build and store your reusable documents in <span class="path">Settings &rsaquo; Templates</span> (applications, lease addenda, policies, and the like).</li>
+          <li>Open a prospective tenant, pick a template, and send it to them by email.</li>
+          <li>The sent document is recorded on that person's file, so you know what went out and when.</li>
+        </ol>
+      </div>
+
+      <div class="sop">
+        <h3><span class="dot"></span>Run an email campaign</h3>
+        <p class="purpose">For a larger or styled email to a group, beyond a plain announcement.</p>
+        <ol>
+          <li>Go to <span class="path">Email &rsaquo; Campaigns</span> to build the email and choose who receives it.</li>
+          <li>Save layouts you reuse under <span class="path">Email &rsaquo; Email Templates</span> so you are not rebuilding them each time.</li>
+          <li>Review the recipients before you send, since this goes to many people at once.</li>
+        </ol>
+      </div>
+
+      <div class="sop">
+        <h3><span class="dot"></span>The office phone and text line (Google Voice)</h3>
+        <p class="purpose">Our regular phone system, separate from the app. One number for calls and texts, so people always have a live way to reach the office.</p>
+        <ol>
+          <li>The office number is <b>(773) 234-6422</b>, run on <b>Google Voice</b>. Calls and texts both come through here.</li>
+          <li>Tenants can call or text it for help with <b>rent, payments, and repairs</b>. Give this number out as the main contact alongside the portal.</li>
+          <li>Use it for the day to day conversations that happen by phone, the way any office line works, on top of what the app already sends.</li>
+          <li>When a call or text settles something that matters, note it back in the app, on the tenant's Messages thread or their profile notes, so the record stays in one place.</li>
+        </ol>
+        <div class="note rule"><span class="ic">Rule</span><span>Every payment, the moment you record it, the app drafts a confirmation text for you to copy and send from this number. The emailed receipt is automatic, this text is our instant human acknowledgment.</span></div>
+        <div class="note tip"><span class="ic">Tip</span><span>The app's messages, receipts, and reminders still go out as usual. The phone line is the human, real time channel on top of them, for anyone who would rather call or text.</span></div>
+      </div>
+    </section>
+
+    <!-- 9. ADMIN -->
+    <section class="module" id="admin">
+      <div class="module-head"><div class="num">9</div><h2 class="display">Administration</h2></div>
+      <p class="module-sub">Team access, permissions, company settings, and the audit trail: the controls that keep the app secure and the records trustworthy.</p>
+
+      <div class="sop">
+        <h3><span class="dot"></span>Tour of Settings</h3>
+        <p class="purpose">What lives behind each tab in <span class="path">Settings</span>, so you know where to go.</p>
+        <ol>
+          <li><b>Company:</b> your business name, tax ID, and address. These print on receipts, reminders, and notices.</li>
+          <li><b>Rent:</b> the rent due day that drives tenant due dates and the monthly reminder.</li>
+          <li><b>Finances:</b> finance defaults for the app.</li>
+          <li><b>Notifications:</b> which alerts you receive, by email and text, and the rent reminder toggle.</li>
+          <li><b>Security:</b> turn on two-factor sign in for your own account.</li>
+          <li><b>Team Access:</b> team-level access settings.</li>
+          <li><b>Templates:</b> your document template library (section 8).</li>
+        </ol>
+      </div>
+
+      <div class="sop">
+        <h3><span class="dot"></span>Add a team member</h3>
+        <p class="purpose">Give a new staff member or assistant their own login, never a shared one.</p>
+        <ol>
+          <li>Go to <span class="path">Users</span> and add the person with their name, email, and role.</li>
+          <li>The app emails them a branded set-password invite, and they choose their own password from the link.</li>
+          <li>If the invite email does not go through, the app shows a <b>temporary password</b> you can read to them as a fallback.</li>
+          <li>Then set what they can see and do with permissions (next card).</li>
+        </ol>
+        <div class="note tip"><span class="ic">Tip</span><span>The Users page is for internal staff. Tenants, realtors, and handymen get their portal logins from their own records, not here.</span></div>
+      </div>
+
+      <div class="sop">
+        <h3><span class="dot"></span>Set permissions</h3>
+        <p class="purpose">Control exactly what each person can reach, so an assistant sees only what their job needs.</p>
+        <ol>
+          <li>In <span class="path">Users</span>, open a person and review their permissions across the app's modules.</li>
+          <li>A role gives a sensible starting set. Use per-person <b>overrides</b> to add or remove a specific permission for that one person.</li>
+          <li>Save. Their sidebar and buttons immediately reflect what they can do.</li>
+          <li>Remember: if someone says a page is missing, this is where you grant it.</li>
+        </ol>
+        <div class="note rule"><span class="ic">Rule</span><span>Deleting any data is owner only, by design. Give team members what they need and nothing more, and keep deletion in the owner's hands.</span></div>
+      </div>
+
+      <div class="sop">
+        <h3><span class="dot"></span>Review the activity log</h3>
+        <p class="purpose">A dated record of who did what, for accountability and for sorting out "who changed this."</p>
+        <ol>
+          <li>Go to <span class="path">Activity Logs</span>.</li>
+          <li>Filter by person, action, or date to find what you need, and export to CSV.</li>
+          <li>Tenant and property profiles also show their own activity timeline, so you can see a single record's history in context.</li>
+        </ol>
+      </div>
+
+      <div class="sop">
+        <h3><span class="dot"></span>Data migration</h3>
+        <p class="purpose">For bringing records in in bulk. A heavy tool, so use it deliberately.</p>
+        <ol>
+          <li>Go to <span class="path">Data Migration</span> when you need to import a batch of records rather than add them one by one.</li>
+          <li>Follow the on-screen steps and review carefully before you confirm, since a bulk import touches many records at once.</li>
+          <li>When in doubt, add a few records by hand first to see how they should look, then import to match.</li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- 10. TASKS & CALENDAR -->
+    <section class="module" id="tasks-calendar">
+      <div class="module-head"><div class="num">10</div><h2 class="display">Tasks &amp; calendar</h2></div>
+      <p class="module-sub">Two tools that keep the day organized: a task tracker for the work to be done, and a calendar for the dates that must not be missed.</p>
+
+      <div class="sop">
+        <h3><span class="dot"></span>Track work with Tasks</h3>
+        <p class="purpose">A to-do system for everything the office owes, tied to the property, unit, tenant, or vendor it is about.</p>
+        <ol>
+          <li>Go to <span class="path">Tasks</span> and add a task. Give it a title, a <b>category</b> (maintenance, leasing, finance, and so on), a <b>priority</b>, and a due date.</li>
+          <li>Link it to the property, unit, tenant, or vendor it concerns, and assign it to a team member.</li>
+          <li>Move it along its status as you work it: To Do, In Progress, Waiting, then Completed, or Cancelled.</li>
+          <li>Switch views to focus: <b>My tasks</b>, <b>Today</b>, <b>Overdue</b>, <b>All</b>, or <b>Completed</b>. Use the list or the board view, whichever you prefer.</li>
+        </ol>
+        <div class="note tip"><span class="ic">Tip</span><span>Group related tasks under a <b>Project</b> from the Projects view when a job has several steps, such as turning over a unit.</span></div>
+      </div>
+
+      <div class="sop">
+        <h3><span class="dot"></span>Keep dates on the Calendar</h3>
+        <p class="purpose">One place for every recurring and one-off date across the portfolio, so nothing slips.</p>
+        <ol>
+          <li>Go to <span class="path">Calendar</span> and add an event with its date, category, and property.</li>
+          <li>Categories cover the real work: rent and utility due dates, mortgage, property tax, insurance, inspections, HVAC and pest control, lease move in and move out, licensing and city inspections, plus personal and custom events.</li>
+          <li>Set a <b>reminder</b> so you are alerted ahead of time, and a <b>recurrence</b> for anything that repeats, such as a monthly or yearly date.</li>
+          <li>Read it by month or as a list, and filter by property when you only want one building.</li>
+        </ol>
+      </div>
+    </section>
+  </main>
+</div>
+
+<footer>
+  MH Dunn Property Operations Manual. Reflects the live app at mhdunnproperty.net as of December 2026. If a button or tab name looks different in the app, the app is the source of truth: tell the office and this manual will be updated.
+</footer>
+
+<script>
+  // Highlight the table of contents entry for the section in view.
+  const links = Array.from(document.querySelectorAll('nav.toc a'));
+  const map = new Map(links.map(a => [a.getAttribute('href').slice(1), a]));
+  const modules = Array.from(document.querySelectorAll('section.module'));
+  const obs = new IntersectionObserver((entries) => {
+    entries.forEach(e => {
+      if (e.isIntersecting) {
+        links.forEach(l => l.classList.remove('active'));
+        const a = map.get(e.target.id);
+        if (a) a.classList.add('active');
+      }
+    });
+  }, { rootMargin: '-10% 0px -80% 0px', threshold: 0 });
+  modules.forEach(m => obs.observe(m));
+</script>
+</body>
+</html>
