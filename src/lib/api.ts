@@ -328,6 +328,13 @@ export const tenantsApi = {
   // to share. 400s with a message if they have no login yet.
   resetPassword: (id: string): Promise<{ tempPassword: string; message: string }> =>
     apiRequest(`/tenants/${id}/reset-password`, { method: 'POST' }),
+  // The years a tenant has paid rent in, for the office tax-statement picker.
+  taxStatementYears: (id: string): Promise<{ years: number[] }> =>
+    apiRequest(`/tenants/${id}/tax-statement`),
+  // A direct, cookie-authenticated download link for a tenant's year-end rent
+  // statement PDF (office side; requires rents_view).
+  taxStatementUrl: (id: string, year: number) =>
+    `${API_BASE}/tenants/${id}/tax-statement?year=${year}`,
   // Outbound email to the tenant + the office correspondence log (backend only).
   emails: (id: string): Promise<TenantEmail[]> => apiRequest(`/tenants/${id}/emails`),
   sendEmail: (id: string, subject: string, body: string): Promise<TenantEmail> =>
@@ -1171,6 +1178,10 @@ export const portalApi = {
   // A tenant adds their emergency contact (only allowed when none is on file).
   setEmergencyContact: (data: { name: string; phone: string; relationship: string }): Promise<{ name: string; phone: string; relationship: string }> =>
     apiRequest('/portal/emergency-contact', { method: 'POST', body: JSON.stringify(data) }),
+  // The years this tenant has paid rent in, for the tax-statement year picker.
+  taxStatementYears: (): Promise<{ years: number[] }> => apiRequest('/portal/tax-statement'),
+  // A direct, cookie-authenticated download link for a year's rent statement PDF.
+  taxStatementUrl: (year: number) => `${API_BASE}/portal/tax-statement?year=${year}`,
   documents: (tenantId?: string): Promise<AppDocument[]> =>
     apiRequest(`/portal/documents${tenantId ? `?tenantId=${encodeURIComponent(tenantId)}` : ''}`),
   // Multipart, like documentsApi.upload: no Content-Type header, so the

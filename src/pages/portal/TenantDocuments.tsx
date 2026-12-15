@@ -83,12 +83,15 @@ export function TenantDocuments() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <p className="eyebrow">Your files</p>
-        <h1 className="font-display text-[26px] text-ink mt-1">Documents</h1>
-        <p className="text-sm text-muted mt-1">
-          Documents you upload can be seen by the realtor who placed you, for the first 30 days of your tenancy.
-        </p>
+      <div className="flex items-start gap-3">
+        <span className="w-1 self-stretch rounded-full flex-shrink-0" style={{ background: 'linear-gradient(180deg,#e8cf9a,#c2a05e)' }} />
+        <div>
+          <p className="text-[11px] uppercase tracking-[0.1em] font-medium" style={{ color: '#97671c' }}>Your files</p>
+          <h1 className="font-display text-[26px] text-ink leading-tight">Documents</h1>
+          <p className="text-sm text-muted mt-1">
+            Documents you upload can be seen by the realtor who placed you, for the first 30 days of your tenancy.
+          </p>
+        </div>
       </div>
 
       <Card>
