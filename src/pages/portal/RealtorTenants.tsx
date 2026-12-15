@@ -152,12 +152,15 @@ export function RealtorTenants() {
   return (
     <div className="space-y-6">
       <div className="flex items-start justify-between gap-4">
-        <div>
-          <p className="eyebrow">Your tenants</p>
-          <h1 className="font-display text-[26px] text-ink mt-1">My tenants</h1>
-          <p className="text-sm text-muted mt-1">
-            People you placed, for the first 30 days after they move in.
-          </p>
+        <div className="flex items-start gap-3">
+          <span className="w-1 self-stretch rounded-full flex-shrink-0" style={{ background: 'linear-gradient(180deg,#e8cf9a,#c2a05e)' }} />
+          <div>
+            <p className="text-[11px] uppercase tracking-[0.1em] font-medium" style={{ color: '#97671c' }}>Your tenants</p>
+            <h1 className="font-display text-[26px] text-ink leading-tight">My tenants</h1>
+            <p className="text-sm text-muted mt-1">
+              People you placed, for the first 30 days after they move in.
+            </p>
+          </div>
         </div>
         <Button size="sm" variant="outline" onClick={openForm}>
           {showForm ? 'Cancel' : 'New Tenant'}

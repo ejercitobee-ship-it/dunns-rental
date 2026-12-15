@@ -74,10 +74,13 @@ export function RealtorAvailableUnits() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <p className="eyebrow">Marketing</p>
-        <h1 className="font-display text-[26px] text-ink mt-1">Available Units</h1>
-        <p className="text-sm text-muted mt-1">Vacant units you can market, by address. Place a tenant from the New Tenant form.</p>
+      <div className="flex items-start gap-3">
+        <span className="w-1 self-stretch rounded-full flex-shrink-0" style={{ background: 'linear-gradient(180deg,#e8cf9a,#c2a05e)' }} />
+        <div>
+          <p className="text-[11px] uppercase tracking-[0.1em] font-medium" style={{ color: '#97671c' }}>Marketing</p>
+          <h1 className="font-display text-[26px] text-ink leading-tight">Available Units</h1>
+          <p className="text-sm text-muted mt-1">Vacant units you can market, by address. Place a tenant from the New Tenant form.</p>
+        </div>
       </div>
 
       {groups.length === 0 ? (
