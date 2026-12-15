@@ -1355,6 +1355,10 @@ export function TenantDetail() {
   // Drive folder named for the month; it is not shown to the tenant.
   const [proofUploadingId, setProofUploadingId] = useState<string | null>(null);
   const [proofModalPayment, setProofModalPayment] = useState<{ id: string; month: number; year: number; amount: number } | null>(null);
+  // Owner override: decline a check / money order whose Succeeded status has
+  // already locked (a bounced check often surfaces after the 5-day window).
+  // Confirmed through a modal because it re-flags the month as owed.
+  const [declineLockedPayment, setDeclineLockedPayment] = useState<{ id: string; month: number; year: number; amount: number } | null>(null);
   const handleAddProof = async (p: { id: string; month: number; year: number }, file: File) => {
     if (!file || !id) return;
     setProofUploadingId(p.id);
@@ -2918,6 +2922,19 @@ export function TenantDetail() {
                             <option key={o.value} value={o.value}>{o.label}</option>
                           ))}
                         </select>
+                      ) : isManuallySettled(p.paymentMethod) && isSuperAdmin() && p.status === 'paid' && manualStatusLocked(p.status, p.paidDate ?? p.dueDate) ? (
+                        <span className="inline-flex items-center gap-2">
+                          <Badge variant={settlementDisplay(p.status).variant}>{settlementDisplay(p.status).label}</Badge>
+                          <button
+                            type="button"
+                            onClick={() => setDeclineLockedPayment({ id: p.id, month: p.month, year: p.year, amount: p.amount })}
+                            disabled={statusUpdating === p.id}
+                            className="text-xs font-medium text-danger hover:underline disabled:opacity-50"
+                            title="Owner override: mark this bounced check as Declined and re-flag the month as owed"
+                          >
+                            Mark declined
+                          </button>
+                        </span>
                       ) : (
                         <Badge variant={settlementDisplay(p.status).variant}>{settlementDisplay(p.status).label}</Badge>
                       )}
@@ -3248,6 +3265,40 @@ export function TenantDetail() {
                 onChange={(e) => { const f = e.target.files?.[0]; if (f && proofModalPayment) handleAddProof(proofModalPayment, f); e.target.value = ''; }}
               />
             </label>
+          </div>
+        )}
+      </Modal>
+
+      {/* Owner override: decline a locked (bounced) check / money order */}
+      <Modal
+        isOpen={!!declineLockedPayment}
+        onClose={() => (statusUpdating ? undefined : setDeclineLockedPayment(null))}
+        title="Mark this check as Declined?"
+        size="sm"
+      >
+        {declineLockedPayment && (
+          <div className="space-y-4">
+            <p className="text-sm text-muted">
+              This marks the{' '}
+              <span className="font-medium text-ink">{formatMonthYear(declineLockedPayment.month, declineLockedPayment.year)}</span>{' '}
+              check of <span className="font-medium text-ink">{formatCurrency(declineLockedPayment.amount)}</span> as{' '}
+              <span className="font-medium text-danger">Declined</span>. The month goes back to owed and the amount comes out of collected. Use this when a check bounced after it was marked Succeeded.
+            </p>
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" onClick={() => setDeclineLockedPayment(null)} disabled={!!statusUpdating}>
+                Cancel
+              </Button>
+              <Button
+                variant="destructive"
+                disabled={!!statusUpdating}
+                onClick={async () => {
+                  await handleSettlementChange(declineLockedPayment.id, 'failed');
+                  setDeclineLockedPayment(null);
+                }}
+              >
+                {statusUpdating ? 'Updating…' : 'Mark Declined'}
+              </Button>
+            </div>
           </div>
         )}
       </Modal>
