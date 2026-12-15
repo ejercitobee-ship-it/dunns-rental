@@ -1,10 +1,12 @@
 import { GraduationCap, FolderOpen, ExternalLink, BookOpen, Presentation } from 'lucide-react';
 
 // The handbook and the deck are standalone HTML pages served by the app itself
-// (under /public/training), so they open full-screen in a new tab with no
-// sign-in and no access wall. Keep these paths in step with those files.
-const HANDBOOK_URL = '/training/operations-manual.html';
-const DECK_URL = '/training/operations-manual-deck.html';
+// (from public/training/*.html), so they open full-screen in a new tab with no
+// sign-in and no access wall. Cloudflare Pages serves them at these clean,
+// extensionless URLs (the .html form 308-redirects here), so link straight to
+// these to skip the redirect hop. Keep in step with the files in public/training.
+const HANDBOOK_URL = '/training/operations-manual';
+const DECK_URL = '/training/operations-manual-deck';
 
 interface RoleCard {
   title: string;
