@@ -23,6 +23,8 @@ import {
   Bot,
   ListChecks,
   Bell,
+  GraduationCap,
+  ExternalLink,
   type LucideIcon,
 } from 'lucide-react';
 import { cn } from '../../lib/utils';
@@ -51,6 +53,9 @@ interface NavItem {
   /** Extra routes that should also mark this item active (e.g. the Finances
    *  entry stays highlighted across all of its tabbed sub-pages). */
   matchPaths?: string[];
+  /** When set, this item is an external link (opens in a new tab) rather than
+   *  an in-app route. Used for the Training Hub. */
+  external?: boolean;
 }
 
 interface SubGroup {
@@ -213,6 +218,9 @@ export function Layout({ children }: LayoutProps) {
       children: [
         item('Dashboard', '/', LayoutDashboard, true),
         item('AI Assistant', '/ai-assistant', Bot, hasPermission('ai_assistant_use')),
+        // Training Hub lives outside the app (a shared reference library), so
+        // this opens in a new tab rather than routing in-app. Visible to all.
+        { kind: 'item', name: 'Training', path: 'https://claude.ai/artifact/762RmVk62ByqFFNjrQvvrj', icon: GraduationCap, show: true, badge: 0, external: true },
       ],
     },
     {
@@ -303,6 +311,33 @@ export function Layout({ children }: LayoutProps) {
   // Render a single nav link. `indent` is for sub-group children (2 levels deep).
   const renderLink = (item: NavItem, indent = false) => {
     const Icon = item.icon;
+
+    // External items (the Training Hub) open in a new tab and never show an
+    // active state, since they are not in-app routes.
+    if (item.external) {
+      return (
+        <a
+          key={item.name}
+          href={item.path}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={() => { setSidebarOpen(false); setFlyoutGroup(null); }}
+          title={showLabels ? undefined : item.name}
+          className={cn(
+            'relative w-full flex items-center rounded-lg text-sm transition-colors duration-150 group',
+            showLabels
+              ? cn('gap-3 py-2.5', indent ? 'pl-9 pr-3' : 'px-3')
+              : 'justify-center py-2.5 px-0',
+            'text-sidebar-muted hover:bg-white/[0.04] hover:text-white'
+          )}
+        >
+          <Icon className="h-[18px] w-[18px] transition-colors flex-shrink-0 text-sidebar-muted group-hover:text-white" />
+          {showLabels && <span className="flex-1 text-left truncate">{item.name}</span>}
+          {showLabels && <ExternalLink className="h-3.5 w-3.5 flex-shrink-0 text-white/30" />}
+        </a>
+      );
+    }
+
     const isActive = location.pathname === item.path
       || (item.matchPaths?.includes(location.pathname) ?? false);
     return (
