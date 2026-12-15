@@ -2,7 +2,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Search, Users, Home, DoorOpen, Mail, Phone, Calendar,
-  Plus, Trash2, UserPlus, Check, X, ChevronDown, Download,
+  Plus, Trash2, UserPlus, Check, X, ChevronDown, Download, PauseCircle, UserCheck, KeyRound,
 } from 'lucide-react';
 import { Card, CardContent } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
@@ -19,6 +19,7 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { monthlyRevenue, isLeaseExpiringSoon, leasesOwingMonth, settleMonthWithCredit } from '../lib/rent';
 import { tenantDisplayName } from '../lib/tenantName';
+import { useTenantFlagMaps, TenantFlags, type TenantFlag } from '../components/TenantFlags';
 import type { Lease, LeaseStatus, Property, Unit, Tenant } from '../types';
 
 interface PersonRow {
@@ -69,6 +70,12 @@ const leaseStatusLabel: Record<LeaseStatus, string> = {
   ended: 'Ended',
 };
 
+const leaseStatusIcon: Record<LeaseStatus, typeof Check> = {
+  active: Check,
+  paused: PauseCircle,
+  ended: DoorOpen,
+};
+
 export function Tenants() {
   const {
     tenants, properties, units, leases, rentPayments, paymentAllocations,
@@ -77,6 +84,7 @@ export function Tenants() {
   } = useApp();
   const { showToast } = useToast();
   const { hasPermission } = useAuth();
+  const { flagsFor } = useTenantFlagMaps();
   const canCreateTenant = hasPermission('tenants_create');
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -736,9 +744,15 @@ export function Tenants() {
                                       {t.tenantNumber && (
                                         <span className="text-[11px] text-faint font-medium">{t.tenantNumber}</span>
                                       )}
-                                      {t.verified && (
-                                        <Check className="h-3.5 w-3.5 text-positive" aria-label="Verified: has logged in" />
-                                      )}{i < occupants.length - 1 ? ',' : ''}
+                                      {t.verified ? (
+                                        <span title="Signed in to the portal" aria-label="Signed in to the portal" className="inline-flex">
+                                          <UserCheck className="h-3.5 w-3.5 text-positive" aria-hidden="true" />
+                                        </span>
+                                      ) : t.hasLogin ? (
+                                        <span title="Has a portal login, not signed in yet" aria-label="Has a portal login, not signed in yet" className="inline-flex">
+                                          <KeyRound className="h-3.5 w-3.5 text-faint" aria-hidden="true" />
+                                        </span>
+                                      ) : null}{i < occupants.length - 1 ? ',' : ''}
                                     </span>
                                   ))}
                                 </div>
@@ -811,7 +825,19 @@ export function Tenants() {
                                 <Badge variant="warning">Pending review</Badge>
                               ) : (
                                 <div className="inline-flex flex-col items-center gap-1">
-                                  <Badge variant={leaseStatusBadge[lease.status]}>{leaseStatusLabel[lease.status]}</Badge>
+                                  {(() => {
+                                    const StatusIcon = leaseStatusIcon[lease.status];
+                                    return (
+                                      <Badge
+                                        variant={leaseStatusBadge[lease.status]}
+                                        title={leaseStatusLabel[lease.status]}
+                                        aria-label={leaseStatusLabel[lease.status]}
+                                        className="px-1.5 py-1"
+                                      >
+                                        <StatusIcon className="h-3.5 w-3.5" />
+                                      </Badge>
+                                    );
+                                  })()}
                                   {lease.status !== 'ended' && lease.startDate && lease.startDate > today && (
                                     <Badge variant="default">Moving in {formatDate(lease.startDate)}</Badge>
                                   )}
@@ -823,6 +849,24 @@ export function Tenants() {
                                       {lease.endReason}
                                     </span>
                                   )}
+                                  {(() => {
+                                    // Collections/notice chips (Judgment, 5 Day, Pre 5 Day, Payment
+                                    // plan) for any housemate. Paused and move-out are already shown
+                                    // by this column, so drop them to avoid a duplicate chip.
+                                    const seen = new Set<string>();
+                                    const flags: TenantFlag[] = [];
+                                    for (const occ of occupants) {
+                                      for (const f of flagsFor(occ.id, lease)) {
+                                        if (f.key === 'paused' || f.key === 'moveout') continue;
+                                        if (seen.has(f.key)) continue;
+                                        seen.add(f.key);
+                                        flags.push(f);
+                                      }
+                                    }
+                                    return flags.length > 0 ? (
+                                      <TenantFlags flags={flags} iconOnly className="justify-center" />
+                                    ) : null;
+                                  })()}
                                 </div>
                               )
                             ) : (
