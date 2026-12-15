@@ -4,7 +4,7 @@ export interface Permission {
   id: string;
   name: string;
   description: string;
-  module: 'dashboard' | 'properties' | 'tenants' | 'rents' | 'finances' | 'leases' | 'maintenance' | 'documents' | 'reports' | 'users' | 'settings' | 'announcements' | 'ai_assistant' | 'tasks' | 'evictions';
+  module: 'dashboard' | 'properties' | 'tenants' | 'rents' | 'finances' | 'leases' | 'maintenance' | 'documents' | 'reports' | 'users' | 'settings' | 'announcements' | 'ai_assistant' | 'tasks' | 'evictions' | 'training';
   /** If true, this permission is only available for granular user grants, not
    * included in the basic role builder. Keeps the role editor clean. */
   advanced?: boolean;
@@ -135,6 +135,9 @@ export const SYSTEM_PERMISSIONS: Permission[] = [
   // AI Assistant
   { id: 'ai_assistant_use', name: 'Use AI Assistant', description: 'Can use the AI operations assistant to query property data', module: 'ai_assistant' },
 
+  // Training
+  { id: 'training_view', name: 'Access Training', description: 'Can open the Training hub, Operations Manual, and role slides', module: 'training' },
+
   // Tasks
   { id: 'tasks_view', name: 'View Tasks', description: 'Can view tasks and projects', module: 'tasks' },
   { id: 'tasks_create', name: 'Create Tasks', description: 'Can create new tasks and projects', module: 'tasks' },
@@ -165,6 +168,7 @@ export const PERMISSION_MODULES: Record<Permission['module'], string> = {
   ai_assistant: 'AI Assistant',
   tasks: 'Task Management',
   evictions: 'Evictions',
+  training: 'Training',
 };
 
 // Default System Roles

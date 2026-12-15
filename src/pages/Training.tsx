@@ -12,6 +12,7 @@ interface RoleCard {
   title: string;
   who: string;
   points: string[];
+  slidesUrl: string;
   driveUrl: string;
 }
 
@@ -29,6 +30,7 @@ const ROLES: RoleCard[] = [
       'Use Tasks and the Calendar',
       'Link a realtor to a tenant',
     ],
+    slidesUrl: '/training/role-office-admin',
     driveUrl: 'https://drive.google.com/drive/folders/1hPXFwu1keA0JVKzIfHthrXOkIXMqMkDv',
   },
   {
@@ -39,6 +41,7 @@ const ROLES: RoleCard[] = [
       'Submit an invoice for approval',
       'Use the no login vendor form',
     ],
+    slidesUrl: '/training/role-handymen-vendors',
     driveUrl: 'https://drive.google.com/drive/folders/17ssdKsTMbeiHay9E3sHiR8GOZAY9rEdU',
   },
   {
@@ -49,6 +52,7 @@ const ROLES: RoleCard[] = [
       'Submit a maintenance request',
       'Find receipts and the year-end statement',
     ],
+    slidesUrl: '/training/role-tenants',
     driveUrl: 'https://drive.google.com/drive/folders/1BK7glXhZpoodVXgM4aNQhCIgPsQfQTmR',
   },
 ];
@@ -145,7 +149,16 @@ export function Training() {
                 ))}
               </ul>
               <div className="mt-4 pt-3 border-t border-line flex items-center justify-between gap-2">
-                <span className="text-xs text-muted">Step by step in the Operations Manual above.</span>
+                <a
+                  href={role.slidesUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline whitespace-nowrap"
+                >
+                  <Presentation className="h-4 w-4" />
+                  Role slides
+                  <ExternalLink className="h-3 w-3 opacity-60" />
+                </a>
                 <a
                   href={role.driveUrl}
                   target="_blank"

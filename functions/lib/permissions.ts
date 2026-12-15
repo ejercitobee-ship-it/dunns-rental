@@ -24,6 +24,7 @@ export const ALL_PERMISSIONS = [
   'tasks_view', 'tasks_create', 'tasks_edit', 'tasks_delete', 'tasks_assign',
   'projects_manage',
   'evictions_view', 'evictions_manage',
+  'training_view',
 ] as const;
 
 export const ROLE_PERMISSIONS: Record<string, readonly string[]> = {
