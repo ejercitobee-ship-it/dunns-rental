@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Gavel, CreditCard, PauseCircle, CalendarClock, FileWarning } from 'lucide-react';
+import { Gavel, HandCoins, PauseCircle, DoorOpen, FileWarning, FileClock } from 'lucide-react';
 import { Badge } from './ui/Badge';
 import { STATUS_LABEL as EVICTION_STATUS_LABEL, STATUS_BADGE as EVICTION_STATUS_BADGE } from './EvictionSection';
 import { evictionsApi, paymentPlansApi, noticesApi, type PaymentPlan } from '../lib/api';
@@ -110,20 +110,40 @@ export function buildTenantFlags(opts: {
 const FLAG_ICON: Record<TenantFlag['key'], typeof Gavel> = {
   eviction: Gavel,
   fiveday: FileWarning,
-  pre5day: FileWarning,
-  plan: CreditCard,
+  pre5day: FileClock,
+  plan: HandCoins,
   paused: PauseCircle,
-  moveout: CalendarClock,
+  moveout: DoorOpen,
 };
 
-/** Renders the chips. Returns null when there are none. */
-export function TenantFlags({ flags, className }: { flags: TenantFlag[]; className?: string }) {
+/** Renders the chips. Returns null when there are none. Pass `iconOnly` for
+ *  compact, icon-only pills (the label moves to a hover tooltip + aria-label),
+ *  used where the row is tight such as the Tenants list. */
+export function TenantFlags({
+  flags,
+  className,
+  iconOnly,
+}: {
+  flags: TenantFlag[];
+  className?: string;
+  iconOnly?: boolean;
+}) {
   if (flags.length === 0) return null;
   return (
     <span className={`inline-flex flex-wrap items-center gap-1 ${className ?? ''}`}>
       {flags.map(f => {
         const Icon = FLAG_ICON[f.key];
-        return (
+        return iconOnly ? (
+          <Badge
+            key={f.key}
+            variant={f.variant}
+            title={f.label}
+            aria-label={f.label}
+            className="px-1.5 py-1"
+          >
+            <Icon className="h-3.5 w-3.5" />
+          </Badge>
+        ) : (
           <Badge key={f.key} variant={f.variant} className="flex items-center gap-1 whitespace-nowrap">
             <Icon className="h-3 w-3" /> {f.label}
           </Badge>
@@ -218,7 +238,7 @@ export function PaymentPlanBadge({ tenantId }: { tenantId: string }) {
   const behind = planIsBehind(plan);
   return (
     <Badge variant={behind ? 'destructive' : 'secondary'} className="flex items-center gap-1">
-      <CreditCard className="h-3 w-3" /> {behind ? 'Payment plan behind' : 'Payment plan'}
+      <HandCoins className="h-3 w-3" /> {behind ? 'Payment plan behind' : 'Payment plan'}
     </Badge>
   );
 }
@@ -240,9 +260,10 @@ export function NoticeFlagBadge({ tenantId }: { tenantId: string }) {
 
   if (!notice) return null;
   const isFive = notice === 'five_day';
+  const Icon = isFive ? FileWarning : FileClock;
   return (
     <Badge variant={isFive ? 'destructive' : 'warning'} className="flex items-center gap-1">
-      <FileWarning className="h-3 w-3" /> {isFive ? '5 Day Notice' : 'Pre 5 Day'}
+      <Icon className="h-3 w-3" /> {isFive ? '5 Day Notice' : 'Pre 5 Day'}
     </Badge>
   );
 }
