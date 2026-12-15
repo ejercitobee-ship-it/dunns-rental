@@ -176,6 +176,8 @@ export interface AppSettings {
   notifications: {
     emailNotifications: boolean; smsNotifications: boolean; rentReminders: boolean;
     leaseExpiryAlerts: boolean; maintenanceAlerts: boolean; paymentConfirmations: boolean;
+    /** Prompt the office to text a confirmation (Google Voice) after recording a payment. Defaults on. */
+    smsPaymentPrompt?: boolean;
   };
   finances: {
     capitalThreshold: number;
@@ -363,6 +365,10 @@ export const tenantsApi = {
     apiRequest(`/tenants/${tenantId}/credits/${creditId}`, { method: 'PUT', body: JSON.stringify(data) }),
   deleteCredit: (tenantId: string, creditId: string): Promise<{ success: boolean; balance: number }> =>
     apiRequest(`/tenants/${tenantId}/credits/${creditId}`, { method: 'DELETE' }),
+  // Record that the office texted a payment confirmation to this tenant via
+  // Google Voice. Audit only; the SMS itself is sent by hand (no integration).
+  logSmsConfirmation: (id: string, data: { amount: number; month: number; year: number; method?: string }): Promise<{ success: boolean }> =>
+    apiRequest(`/tenants/${id}/log-sms-confirmation`, { method: 'POST', body: JSON.stringify(data) }),
 };
 
 export interface TenantNote {

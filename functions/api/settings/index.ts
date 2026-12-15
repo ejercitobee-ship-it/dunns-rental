@@ -38,6 +38,8 @@ const DEFAULTS = {
     leaseExpiryAlerts: true,
     maintenanceAlerts: true,
     paymentConfirmations: true,
+    // Prompt the office to text a confirmation (Google Voice) after recording a payment.
+    smsPaymentPrompt: true,
   },
   finances: {
     /** Configurable capitalization threshold. Expenses above this amount are
