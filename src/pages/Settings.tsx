@@ -81,6 +81,7 @@ export function Settings() {
     leaseExpiryAlerts: true,
     maintenanceAlerts: true,
     paymentConfirmations: true,
+    smsPaymentPrompt: true,
   });
 
   const [financeSettings, setFinanceSettings] = useState({
@@ -104,7 +105,7 @@ export function Settings() {
         if (!active || !data) return;
         if (data.company) setCompanySettings(data.company);
         if (data.rent) setRentSettings(data.rent);
-        if (data.notifications) setNotificationSettings(data.notifications);
+        if (data.notifications) setNotificationSettings(n => ({ ...n, ...data.notifications }));
         if (data.finances) setFinanceSettings(data.finances);
       })
       .catch(() => {
@@ -725,6 +726,7 @@ export function Settings() {
                 { key: 'leaseExpiryAlerts', label: 'Lease Expiry Alerts', icon: Bell, desc: 'Alert when leases are expiring soon' },
                 { key: 'maintenanceAlerts', label: 'Maintenance Alerts', icon: SettingsIcon, desc: 'Notify about maintenance requests' },
                 { key: 'paymentConfirmations', label: 'Payment Confirmations', icon: CreditCard, desc: 'Send confirmation when rent is paid' },
+                { key: 'smsPaymentPrompt', label: 'Text Confirmation Prompt', icon: Smartphone, desc: 'After recording a payment, prompt the office to text the tenant a confirmation through Google Voice' },
               ].map((item) => (
                 <div key={item.key} className="flex items-center justify-between p-4 border rounded-lg">
                   <div className="flex items-center gap-3">

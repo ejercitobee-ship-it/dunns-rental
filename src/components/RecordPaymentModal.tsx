@@ -1,16 +1,24 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle, AlertTriangle, CheckCircle, CreditCard, Banknote, Wallet, Smartphone, Receipt,
+  MessageSquare, Copy, ExternalLink, Pencil,
 } from 'lucide-react';
 import { Modal } from './ui/Modal';
 import { Button } from './ui/Button';
 import { formatCurrency, formatMonthYear, todayLocalDate } from '../lib/utils';
-import { documentsApi, tenantsApi, paymentPlansApi, type PaymentPlan } from '../lib/api';
+import { documentsApi, tenantsApi, paymentPlansApi, settingsApi, type PaymentPlan } from '../lib/api';
 import { useApp } from '../context/AppContext';
 import { useToast } from '../context/ToastContext';
 import { settleMonthWithCredit, leasesOwingMonth, unsettledMonths, type MonthSettlement } from '../lib/rent';
+import { buildConfirmationSms, type SmsAppliedMonth, type SmsRemainingMonth } from '../lib/confirmationSms';
 import { defaultStatusForMethod, isManuallySettled } from '../lib/paymentStatus';
 import type { Lease, PaymentMethod, Property, Unit, Tenant } from '../types';
+
+// Whether the office wants the "text a confirmation" prompt after recording a
+// payment. Fetched once per session from settings and cached; defaults on.
+let cachedSmsPrompt: boolean | null = null;
+
+const round2 = (n: number) => Math.round(n * 100) / 100;
 
 /** One row of the payments table: a single lease, a single month, settled. */
 export interface LeaseMonthRow {
@@ -75,6 +83,17 @@ export function RecordPaymentModal({ row, onClose, onRecorded }: Props) {
   // have it count as income.
   const [activePlan, setActivePlan] = useState<PaymentPlan | null>(null);
 
+  // Post-save step: advise the office to text the tenant a confirmation through
+  // Google Voice (which is not wired into the app, so this only drafts the
+  // message for them to copy and send by hand).
+  const [smsStep, setSmsStep] = useState(false);
+  const [smsText, setSmsText] = useState('');
+  const [smsPhone, setSmsPhone] = useState('');
+  const [smsTenantId, setSmsTenantId] = useState('');
+  const [smsMeta, setSmsMeta] = useState<{ amount: number; month: number; year: number } | null>(null);
+  const [smsEditing, setSmsEditing] = useState(false);
+  const [smsCopied, setSmsCopied] = useState(false);
+
   // Initialize the form (and fetch the tenant's credit balance) each time the
   // modal opens on a new row. recordRow is stable per-open, so this runs once.
   useEffect(() => {
@@ -96,6 +115,16 @@ export function RecordPaymentModal({ row, onClose, onRecorded }: Props) {
     setAllocMode('auto');
     setManualAllocations([]);
     setActivePlan(null);
+    setSmsStep(false);
+    setSmsEditing(false);
+    setSmsCopied(false);
+
+    // Learn once whether the office wants the confirmation-text prompt.
+    if (cachedSmsPrompt === null) {
+      settingsApi.get()
+        .then(s => { cachedSmsPrompt = s.notifications?.smsPaymentPrompt !== false; })
+        .catch(() => { cachedSmsPrompt = true; });
+    }
 
     const tenantId = row.occupants[0]?.id;
     if (tenantId) {
@@ -120,6 +149,8 @@ export function RecordPaymentModal({ row, onClose, onRecorded }: Props) {
     if (isRecording) return;
     setProofFile(null);
     if (proofInputRef.current) proofInputRef.current.value = '';
+    setSmsStep(false);
+    setSmsEditing(false);
     onClose();
   };
 
@@ -190,6 +221,76 @@ export function RecordPaymentModal({ row, onClose, onRecorded }: Props) {
   }, [row, recordForm.amount, applyCredit, creditAmount, creditBalance, rentPayments, leases, paymentAllocations]);
 
   const isMultiMonth = autoAllocPreview.length > 1;
+
+  /**
+   * Compose the confirmation SMS from the payment just entered, using the
+   * pre-save state captured in this render so the "remaining balance" reflects
+   * what was owed minus what this payment covered. Returns null when there is
+   * nothing to text (no cash received).
+   */
+  const buildSmsDraft = (
+    cashAmount: number
+  ): { text: string; phone: string; tenantId: string; meta: { amount: number; month: number; year: number } } | null => {
+    if (!row || cashAmount <= 0) return null;
+
+    const names = row.occupants
+      .map(t => (t.preferredName?.trim() || t.firstName || '').trim())
+      .filter(Boolean);
+
+    const creditUsed = applyCredit
+      ? Math.min(Number(creditAmount) || 0, creditBalance, row.settlement.balance)
+      : 0;
+
+    const allocList = allocMode === 'manual' && manualAllocations.length > 0
+      ? manualAllocations.filter(a => Number(a.amount) > 0).map(a => ({ month: a.month, year: a.year, amount: Number(a.amount) }))
+      : (isMultiMonth ? autoAllocPreview : [{ month: row.month, year: row.year, amount: cashAmount }]);
+
+    const applied: SmsAppliedMonth[] = [];
+    const appliedByYm: Record<number, number> = {};
+    for (const a of allocList) {
+      const bal = settleMonthWithCredit(row.lease, rentPayments, a.month, a.year, leases, paymentAllocations).balance;
+      const creditHere = a.month === row.month && a.year === row.year ? creditUsed : 0;
+      applied.push({ month: a.month, year: a.year, amount: a.amount, clearedMonth: a.amount + creditHere + 0.005 >= bal });
+      const key = a.year * 12 + a.month;
+      appliedByYm[key] = (appliedByYm[key] || 0) + a.amount + creditHere;
+    }
+
+    const today = todayLocalDate();
+    const owedBefore = unsettledMonths(row.lease, rentPayments, Number(today.slice(5, 7)), Number(today.slice(0, 4)), leases, paymentAllocations);
+    const remaining: SmsRemainingMonth[] = owedBefore
+      .map(o => ({ month: o.month, year: o.year, balance: round2(o.amount - (appliedByYm[o.year * 12 + o.month] || 0)) }))
+      .filter(r => r.balance > 0.005);
+
+    const text = buildConfirmationSms({ names, amount: cashAmount, method: recordForm.paymentMethod, applied, remaining });
+    const payer = row.occupants.find(t => t.id === recordForm.paidByTenantId);
+    const withPhone = payer?.phone ? payer : row.occupants.find(t => t.phone);
+    return {
+      text,
+      phone: withPhone?.phone || '',
+      tenantId: recordForm.paidByTenantId || row.occupants[0]?.id || '',
+      meta: { amount: cashAmount, month: row.month, year: row.year },
+    };
+  };
+
+  const copySms = async () => {
+    try {
+      await navigator.clipboard.writeText(smsText);
+      setSmsCopied(true);
+      showToast('Message copied. Paste it into Google Voice.', 'success');
+    } catch {
+      showToast('Could not copy automatically. Select the text and copy it.', 'error');
+    }
+  };
+
+  const finishSms = async (logIt: boolean) => {
+    if (logIt && smsTenantId && smsMeta) {
+      try {
+        await tenantsApi.logSmsConfirmation(smsTenantId, { ...smsMeta, method: recordForm.paymentMethod });
+      } catch { /* audit only, never block closing */ }
+    }
+    setSmsStep(false);
+    onClose();
+  };
 
   const handleRecordPayment = async () => {
     if (isRecordingRef.current || !row) return;
@@ -306,6 +407,20 @@ export function RecordPaymentModal({ row, onClose, onRecorded }: Props) {
       onRecorded?.();
       setProofFile(null);
       if (proofInputRef.current) proofInputRef.current.value = '';
+
+      // Offer to text the tenant a confirmation (Google Voice, sent by hand).
+      const cashForSms = Number(recordForm.amount) || 0;
+      const draft = cachedSmsPrompt !== false ? buildSmsDraft(cashForSms) : null;
+      if (draft) {
+        setSmsText(draft.text);
+        setSmsPhone(draft.phone);
+        setSmsTenantId(draft.tenantId);
+        setSmsMeta(draft.meta);
+        setSmsEditing(false);
+        setSmsCopied(false);
+        setSmsStep(true);
+        return; // keep the modal open on the SMS step; finishSms closes it
+      }
       onClose();
     } catch (err) {
       showToast((err as Error).message, 'error');
@@ -319,10 +434,10 @@ export function RecordPaymentModal({ row, onClose, onRecorded }: Props) {
     <Modal
       isOpen={!!row}
       onClose={isRecording ? () => {} : handleClose}
-      title="Record Payment"
+      title={smsStep ? 'Text the tenant a confirmation' : 'Record Payment'}
       size="md"
     >
-      {row && (
+      {row && !smsStep && (
         <div className="space-y-4">
           <div className="bg-primary-soft border border-primary-line rounded-lg p-4">
             <h4 className="font-semibold text-primary mb-1">
@@ -627,6 +742,82 @@ export function RecordPaymentModal({ row, onClose, onRecorded }: Props) {
             <Button className="flex-1" onClick={handleRecordPayment} disabled={isRecording}>
               <CheckCircle className="h-4 w-4 mr-2" />
               {isRecording ? 'Saving...' : 'Record Payment'}
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {row && smsStep && (
+        <div className="space-y-4">
+          <div className="flex items-start gap-3 p-3 bg-primary-soft border border-primary-line rounded-lg">
+            <CheckCircle className="h-5 w-5 text-primary flex-shrink-0 mt-0.5" />
+            <div>
+              <p className="text-sm font-medium text-primary">Payment recorded.</p>
+              <p className="text-xs text-primary-hover mt-0.5">
+                Now text the tenant a confirmation from the office line on Google Voice,{' '}
+                <span className="font-semibold">(773) 234-6422</span>. The emailed receipt already went out automatically.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between gap-2 text-sm">
+            <div className="flex items-center gap-2 text-ink">
+              <Smartphone className="h-4 w-4 text-muted" />
+              {smsPhone
+                ? <span>Send to <span className="font-semibold">{smsPhone}</span></span>
+                : <span className="text-muted">No phone on file for this tenant</span>}
+            </div>
+            <button
+              type="button"
+              onClick={() => setSmsEditing(e => !e)}
+              className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+            >
+              <Pencil className="h-3.5 w-3.5" /> {smsEditing ? 'Done editing' : 'Edit message'}
+            </button>
+          </div>
+
+          <textarea
+            readOnly={!smsEditing}
+            value={smsText}
+            onChange={(e) => setSmsText(e.target.value)}
+            rows={11}
+            className={`w-full px-3 py-2 border rounded-lg text-sm leading-relaxed resize-none focus:outline-none focus:ring-2 focus:ring-primary/10 ${smsEditing ? 'border-primary bg-surface' : 'border-line bg-wash text-ink'}`}
+          />
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <Button type="button" onClick={copySms}>
+              <Copy className="h-4 w-4 mr-2" />
+              {smsCopied ? 'Copied ✓' : 'Copy message'}
+            </Button>
+            <a
+              href="https://voice.google.com/u/0/messages"
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => { if (!smsCopied) copySms(); }}
+              className="inline-flex items-center justify-center gap-2 rounded-lg border border-line bg-surface px-4 py-2 text-sm font-medium text-ink hover:border-primary/50"
+            >
+              <ExternalLink className="h-4 w-4" />
+              Open Google Voice
+            </a>
+          </div>
+
+          {smsPhone && (
+            <a
+              href={`sms:${smsPhone.replace(/[^+\d]/g, '')}?&body=${encodeURIComponent(smsText)}`}
+              className="flex items-center justify-center gap-2 text-xs text-muted hover:text-primary"
+            >
+              <MessageSquare className="h-3.5 w-3.5" />
+              On a phone? Open your texting app with this message ready.
+            </a>
+          )}
+
+          <div className="flex gap-3 pt-1">
+            <Button type="button" variant="outline" className="flex-1" onClick={() => finishSms(false)}>
+              Skip
+            </Button>
+            <Button className="flex-1" onClick={() => finishSms(true)}>
+              <CheckCircle className="h-4 w-4 mr-2" />
+              Mark as sent &amp; close
             </Button>
           </div>
         </div>
