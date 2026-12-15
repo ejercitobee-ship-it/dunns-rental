@@ -296,6 +296,54 @@ export function rentReminderEmail(opts: {
   return { subject: `Your rent for ${opts.monthLabel} is due`, html, text };
 }
 
+/** Tell a tenant a check or money order did not clear, so the month is owed
+ *  again. Sent automatically when a payment is set to Declined. */
+export function paymentDeclinedEmail(opts: {
+  monthLabel: string;
+  amountLabel: string;
+  portalUrl: string;
+  phone: string;
+  name?: string;
+}) {
+  const greeting = opts.name ? `Hi ${opts.name},` : 'Hi,';
+
+  const text = [
+    greeting,
+    '',
+    `We wanted to let you know that your ${opts.monthLabel} rent payment of ${opts.amountLabel} did not clear with the bank, so that month is showing as unpaid again on your account.`,
+    '',
+    `Please arrange payment at your earliest convenience. You can pay or check your balance in your resident portal, or call the office at ${opts.phone} with any questions.`,
+    '',
+    'Thank you,',
+    'MH Dunn Property',
+  ].join('\n');
+
+  const html = `
+  <div style="background:#f6f5f1;padding:32px 16px;font-family:'Hanken Grotesk',Helvetica,Arial,sans-serif;color:#1b1a17;">
+    <div style="max-width:520px;margin:0 auto;background:#ffffff;border:1px solid #e7e4dd;border-radius:12px;padding:32px;">
+      <div style="font-family:Georgia,serif;font-size:20px;color:#1b1a17;margin-bottom:24px;">MH Dunn Property</div>
+      <p style="margin:0 0 16px;font-size:15px;">${greeting}</p>
+      <p style="margin:0 0 16px;font-size:15px;line-height:1.55;">
+        We wanted to let you know that your <strong>${escapeHtml(opts.monthLabel)}</strong> rent payment of <strong>${escapeHtml(opts.amountLabel)}</strong> did not clear with the bank, so that month is showing as unpaid again on your account.
+      </p>
+      <p style="margin:0 0 24px;font-size:15px;line-height:1.55;">
+        Please arrange payment at your earliest convenience. You can pay or check your balance in your resident portal, or call the office at ${escapeHtml(opts.phone)} with any questions.
+      </p>
+      <p style="margin:0 0 24px;">
+        <a href="${opts.portalUrl}"
+           style="display:inline-block;background:#24503f;color:#ffffff;text-decoration:none;padding:11px 22px;border-radius:8px;font-size:15px;font-weight:500;">
+          View your portal
+        </a>
+      </p>
+      <p style="margin:0;font-size:13px;color:#75726a;line-height:1.55;">
+        Thank you,<br>MH Dunn Property
+      </p>
+    </div>
+  </div>`;
+
+  return { subject: `Your rent payment didn't clear`, html, text };
+}
+
 /** An itemized rent statement / invoice: rent owed plus any outstanding late
  *  fees, the total due, the due date, and how to pay. Sent on demand. */
 export function rentStatementEmail(opts: {
