@@ -6,6 +6,12 @@ import { generateReceipt } from '../../../lib/receipts';
 import { logActivityStmt, ACTIVITY_LOGGED_HEADER } from '../../../lib/activity';
 import { getManagementUserIds, notifyMultiple } from '../../../lib/notify';
 import { linkPaymentToInstallment } from '../../../lib/payment-plan-link';
+import { sendPushToUser } from '../../../lib/push';
+import { sendEmail, paymentDeclinedEmail } from '../../../lib/email';
+import { SITE_URL } from '../../../lib/site';
+
+const OFFICE_PHONE = '(773) 234-6422';
+const money = (n: number) => '$' + Number(n).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 
 /**
  * POST /api/payments/:id/status — move a check or money order between
@@ -101,6 +107,48 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           })))
         ).catch(() => {})
       );
+    }
+
+    // When a check bounces (-> failed), tell the tenants on the lease so they
+    // know the month is owed again. Best-effort email + push; a mail/push hiccup
+    // never fails the status change. prevStatus !== status is guaranteed above.
+    if (status === 'failed') {
+      const monthLabel = new Date(payment.year, payment.month - 1, 1)
+        .toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+      const amountLabel = money(payment.amount);
+      const portalUrl = `${SITE_URL}/portal/payments`;
+      context.waitUntil((async () => {
+        try {
+          const { results: tenantRows } = await env.DB.prepare(
+            `SELECT t.id, t.user_id, t.first_name, t.email
+               FROM lease_tenants lt JOIN tenants t ON t.id = lt.tenant_id
+              WHERE lt.lease_id = ?`
+          ).bind(payment.lease_id).all<{ id: string; user_id: string | null; first_name: string | null; email: string | null }>();
+          for (const t of (tenantRows || [])) {
+            if (t.user_id) {
+              try {
+                await sendPushToUser(env, t.user_id, {
+                  title: "Rent payment didn't clear",
+                  body: `Your ${monthLabel} payment of ${amountLabel} didn't go through, so the balance is owed again.`,
+                  url: '/portal/payments',
+                });
+              } catch (err) { console.error('decline push failed (non-fatal):', err); }
+            }
+            if (t.email) {
+              try {
+                const mail = paymentDeclinedEmail({
+                  monthLabel,
+                  amountLabel,
+                  portalUrl,
+                  phone: OFFICE_PHONE,
+                  name: t.first_name || undefined,
+                });
+                await sendEmail(env, { to: t.email, ...mail });
+              } catch (err) { console.error('decline email failed (non-fatal):', err); }
+            }
+          }
+        } catch (err) { console.error('decline notify failed (non-fatal):', err); }
+      })());
     }
 
     const row = await env.DB.prepare('SELECT * FROM rent_payments WHERE id = ?').bind(id).first();
