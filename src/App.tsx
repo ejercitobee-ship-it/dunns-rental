@@ -220,10 +220,10 @@ function AppRoutes() {
       
       <Route path="/" element={<RootRoute />} />
 
-      {/* Staff training: in-app reference library behind the login, so no one
-          hits an external access wall. Any authenticated staff member. */}
+      {/* Staff training: in-app reference library behind the login. Access is
+          owner-granted per user via the training_view permission. */}
       <Route path="/training" element={
-        <ProtectedRoute>
+        <ProtectedRoute requiredPermission="training_view">
           <Layout><Training /></Layout>
         </ProtectedRoute>
       } />

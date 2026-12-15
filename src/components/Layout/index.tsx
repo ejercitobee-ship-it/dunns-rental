@@ -218,9 +218,9 @@ export function Layout({ children }: LayoutProps) {
       children: [
         item('Dashboard', '/', LayoutDashboard, true),
         item('AI Assistant', '/ai-assistant', Bot, hasPermission('ai_assistant_use')),
-        // Training lives in-app, behind the staff login, so no one hits an
-        // external access wall. Visible to all staff.
-        item('Training', '/training', GraduationCap, true),
+        // Training is owner-granted: the super admin gives staff access via the
+        // training_view permission, so it only shows for those who have it.
+        item('Training', '/training', GraduationCap, hasPermission('training_view')),
       ],
     },
     {
