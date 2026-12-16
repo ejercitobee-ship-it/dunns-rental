@@ -26,6 +26,7 @@ import {
   accumulatedProjectDepreciation,
   canDepreciateProject,
   defaultRecoveryYears,
+  propertyDepreciationReadiness,
 } from '../lib/depreciation';
 import { buildScheduleE, buildScheduleETotals, type ScheduleEProperty } from '../lib/schedule-e';
 import JSZip from 'jszip';
@@ -485,6 +486,9 @@ export function TaxReport() {
       cp => cp.totalCost > 0 && (!cp.recoveryYears || !cp.placedInServiceDate)
     ).length;
 
+    // Property depreciation data completeness, for the "ready to file" gate.
+    const propertyDeprStatus = propertyDepreciationReadiness(properties);
+
     const depreciationSchedule: DepreciationRow[] = [...propertyRows, ...projectRows, ...expenseDeprRows];
 
     const propertyDepr = properties.reduce((s, p) => s + (depreciationByProperty.get(p.id) || 0), 0);
@@ -597,7 +601,7 @@ export function TaxReport() {
     const vacancyLoss = vacancyData.items.filter(item => monthSet.has(item.month)).reduce((s, item) => s + item.loss, 0);
     const grossPotentialRent = rentIncome + vacancyLoss;
 
-    return { totalIncome, rentIncome, lateFeeIncome, lateFeeAllocRows, moveInFeeIncome, utilityReimbursement, hoaReimbursement, applicationFeeIncome, petFeeIncome, parkingFeeIncome, depositRetainedIncome, otherIncome, depositsReceived, totalDeductibleExpenses, operatingExpenses, capitalExpenses, capitalItems, capitalItemsNeedingReview, projectsNeedingSetup, depreciation, depreciationSchedule, mortgageInterestDeducted, mortgagePrincipalExcluded, mortgageNeedsSplit, netIncome, expensesByCategory, propertyBreakdown, breakdown, pExpenses, pIncome, pPaidRent, vendors1099, scheduleEPerProperty, scheduleETotals, vacancyLoss, grossPotentialRent };
+    return { totalIncome, rentIncome, lateFeeIncome, lateFeeAllocRows, moveInFeeIncome, utilityReimbursement, hoaReimbursement, applicationFeeIncome, petFeeIncome, parkingFeeIncome, depositRetainedIncome, otherIncome, depositsReceived, totalDeductibleExpenses, operatingExpenses, capitalExpenses, capitalItems, capitalItemsNeedingReview, projectsNeedingSetup, propertyDeprStatus, depreciation, depreciationSchedule, mortgageInterestDeducted, mortgagePrincipalExcluded, mortgageNeedsSplit, netIncome, expensesByCategory, propertyBreakdown, breakdown, pExpenses, pIncome, pPaidRent, vendors1099, scheduleEPerProperty, scheduleETotals, vacancyLoss, grossPotentialRent };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [expenses, incomes, properties, units, rentPayments, leases, paymentAllocations, capitalProjects, capitalThreshold]);
 
@@ -605,6 +609,66 @@ export function TaxReport() {
   const comp = useMemo(() => (compare ? periodData(cYear, monthsFor(scope, cQuarter, cMonth)) : null), [compare, periodData, cYear, scope, cQuarter, cMonth]);
   const mainLabel = periodLabel(scope, year, quarter, month);
   const compLabel = periodLabel(scope, cYear, cQuarter, cMonth);
+
+  // ── Filing readiness gate ──────────────────────────────────────────────
+  // Surfaces, in one place, the data gaps that silently reduce deductions
+  // (a property losing all depreciation, an unsplit mortgage, a capital
+  // project that can't depreciate yet) plus softer accuracy items.
+  interface FilingCheck { key: string; text: string; where: string }
+  const filingChecks = useMemo(() => {
+    const s = main.propertyDeprStatus;
+    const fixBeforeFile: FilingCheck[] = [];
+    const reviewForAccuracy: FilingCheck[] = [];
+    const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
+
+    if (s.noDate.length) {
+      fixBeforeFile.push({
+        key: 'noDate',
+        text: `${s.noDate.length} ${plural(s.noDate.length, 'property has', 'properties have')} a purchase price but no purchase date, so ${plural(s.noDate.length, 'it is', 'they are')} losing all building depreciation (${s.noDate.join(', ')}).`,
+        where: 'Add the purchase date on the Properties page.',
+      });
+    }
+    if (main.mortgageNeedsSplit > 0) {
+      fixBeforeFile.push({
+        key: 'mortgage',
+        text: `${main.mortgageNeedsSplit} mortgage ${plural(main.mortgageNeedsSplit, 'entry is', 'entries are')} missing the interest portion, so that interest is not deducted.`,
+        where: 'Enter the interest amount (from Form 1098) on each mortgage expense.',
+      });
+    }
+    if (main.projectsNeedingSetup > 0) {
+      fixBeforeFile.push({
+        key: 'projects',
+        text: `${main.projectsNeedingSetup} capital ${plural(main.projectsNeedingSetup, 'project cannot', 'projects cannot')} depreciate yet.`,
+        where: 'Set a recovery period and a placed in service date on the Capital Projects page.',
+      });
+    }
+
+    if (s.noPrice.length) {
+      reviewForAccuracy.push({
+        key: 'noPrice',
+        text: `${s.noPrice.length} ${plural(s.noPrice.length, 'property has', 'properties have')} no purchase price, so ${plural(s.noPrice.length, 'it produces', 'they produce')} $0 depreciation (${s.noPrice.join(', ')}). Ignore this if that is intentional.`,
+        where: 'Add a purchase price and date on the Properties page to depreciate it.',
+      });
+    }
+    if (s.defaultLand.length) {
+      reviewForAccuracy.push({
+        key: 'land',
+        text: `${s.defaultLand.length} ${plural(s.defaultLand.length, 'property uses', 'properties use')} the 20% default land split (${s.defaultLand.join(', ')}).`,
+        where: 'Enter the assessed land value from the county tax bill for an exact basis.',
+      });
+    }
+    if (main.capitalItemsNeedingReview > 0) {
+      reviewForAccuracy.push({
+        key: 'cap',
+        text: `${main.capitalItemsNeedingReview} standalone capital ${plural(main.capitalItemsNeedingReview, 'expense is', 'expenses are')} using a default recovery period.`,
+        where: 'Set the correct period on each expense for an exact figure.',
+      });
+    }
+
+    return { fixBeforeFile, reviewForAccuracy };
+  }, [main]);
+  const filingReady = filingChecks.fixBeforeFile.length === 0;
+  const filingClear = filingReady && filingChecks.reviewForAccuracy.length === 0;
 
   const expenseChartData = useMemo(() => {
     const all = Object.entries(main.expensesByCategory)
@@ -1015,6 +1079,66 @@ export function TaxReport() {
           </div>
         )}
       </div>
+
+      {/* Filing readiness gate */}
+      <Card>
+        <CardContent className="p-5">
+          {filingClear ? (
+            <div className="flex items-start gap-3">
+              <span className="w-10 h-10 rounded-xl bg-positive-soft text-positive grid place-items-center shrink-0 shadow-[inset_0_1px_0_rgba(255,255,255,0.5)]"><Check className="h-5 w-5" /></span>
+              <div>
+                <p className="font-semibold text-ink">Ready to extract for filing</p>
+                <p className="text-sm text-muted mt-0.5">Everything Schedule E needs is in place for {mainLabel}. Export the Tax Packet and hand it to your preparer.</p>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              <div className="flex items-start gap-3">
+                <span className={cn('w-10 h-10 rounded-xl grid place-items-center shrink-0 shadow-[inset_0_1px_0_rgba(255,255,255,0.5)]', filingReady ? 'bg-positive-soft text-positive' : 'bg-warning-soft text-warning')}>
+                  {filingReady ? <Check className="h-5 w-5" /> : <AlertCircle className="h-5 w-5" />}
+                </span>
+                <div>
+                  <p className="font-semibold text-ink">{filingReady ? 'No blocking issues for filing' : 'Not ready to file yet'}</p>
+                  <p className="text-sm text-muted mt-0.5">
+                    {filingReady
+                      ? `Nothing is silently reducing your deductions for ${mainLabel}. The items below only refine accuracy.`
+                      : `These gaps are shrinking your deductions for ${mainLabel}. Clear them before you file.`}
+                  </p>
+                </div>
+              </div>
+
+              {filingChecks.fixBeforeFile.length > 0 && (
+                <div className="rounded-lg border border-warning/40 bg-warning-soft/50 px-4 py-3">
+                  <p className="text-sm font-semibold text-warning">Fix before you file</p>
+                  <ul className="mt-1.5 space-y-2">
+                    {filingChecks.fixBeforeFile.map(c => (
+                      <li key={c.key} className="text-[13px] text-ink leading-relaxed">
+                        {c.text} <span className="text-muted">{c.where}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {filingChecks.reviewForAccuracy.length > 0 && (
+                <div className="rounded-lg border border-line bg-canvas/50 px-4 py-3">
+                  <p className="text-sm font-semibold text-ink">Review for an exact figure</p>
+                  <ul className="mt-1.5 space-y-2">
+                    {filingChecks.reviewForAccuracy.map(c => (
+                      <li key={c.key} className="text-[13px] text-ink leading-relaxed">
+                        {c.text} <span className="text-muted">{c.where}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+          )}
+          {scope !== 'year' && (
+            <p className="text-xs text-muted mt-3">Showing checks for {mainLabel}. Select a full year to review everything on the return.</p>
+          )}
+        </CardContent>
+      </Card>
 
       {/* Comparison summary (main vs comparison period) */}
       {comp && (
