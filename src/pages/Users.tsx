@@ -515,14 +515,19 @@ export function Users() {
                                 <KeyRound className="h-4 w-4 text-muted" />
                               </button>
                             )}
-                            {/* Per-user permission overrides (internal users only) */}
+                            {/* Per-user permission overrides (internal users
+                                only). A labeled pill, not a bare icon, so it is
+                                obvious this is where you grant a staff member
+                                access to a feature (the Team channel, payment
+                                plans, maintenance, and so on). */}
                             {tab === 'internal' && hasPermission('users_permissions') && currentUser?.id !== user.id && (
                               <button
                                 onClick={() => setPermissionsUser(user)}
-                                title="Manage permissions"
-                                className="p-2 hover:bg-primary-soft rounded-lg transition-colors"
+                                title="Grant or revoke this person's access to features"
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-primary bg-primary-soft hover:bg-primary-soft/70 transition-colors"
                               >
-                                <ShieldCheck className="h-4 w-4 text-primary" />
+                                <ShieldCheck className="h-4 w-4" />
+                                Permissions
                               </button>
                             )}
                             {/* Show delete to anyone who can delete users, for
