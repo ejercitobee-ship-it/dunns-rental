@@ -3,6 +3,7 @@ import { Send, AtSign, Pencil, Trash2, Check, Megaphone, Pin, PinOff, X } from '
 import { Button } from './ui/Button';
 import { staffApi, type StaffMessage, type StaffScope, type StaffUser, type StaffSeenBy } from '../lib/api';
 import { orderTeamFeed, toggleReaction, STAFF_REACTION_EMOJI } from '../lib/staffAnnouncements';
+import { useAuth } from '../context/AuthContext';
 
 /** A real instant (unix seconds) -> short local date and time. */
 function formatWhen(createdAt: number): string {
@@ -15,11 +16,19 @@ function escapeRegExp(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-/** Render a body, styling each "@Name" that matches a real mention. */
-function renderBody(body: string, mentions: StaffUser[]): React.ReactNode {
+/**
+ * Render a body, styling each "@Name" that matches a real mention. On a dark
+ * bubble (the viewer's own green message) the mention inherits the white text
+ * and is underlined instead of tinted, so it stays readable; elsewhere it uses
+ * the primary accent on the light background.
+ */
+function renderBody(body: string, mentions: StaffUser[], onDark = false): React.ReactNode {
   const names = mentions.map((m) => m.name).filter(Boolean).sort((a, b) => b.length - a.length);
   if (names.length === 0) return body;
   const pattern = new RegExp(`@(?:${names.map(escapeRegExp).join('|')})`, 'g');
+  const mentionClass = onDark
+    ? 'font-semibold text-white underline underline-offset-2'
+    : 'font-semibold text-primary';
   const out: React.ReactNode[] = [];
   let last = 0;
   let match: RegExpExecArray | null;
@@ -27,7 +36,7 @@ function renderBody(body: string, mentions: StaffUser[]): React.ReactNode {
   while ((match = pattern.exec(body)) !== null) {
     if (match.index > last) out.push(body.slice(last, match.index));
     out.push(
-      <span key={`m${key++}`} className="font-semibold text-primary">{match[0]}</span>
+      <span key={`m${key++}`} className={mentionClass}>{match[0]}</span>
     );
     last = match.index + match[0].length;
   }
@@ -64,6 +73,10 @@ export function StaffThread({
   /** Called after a load marks the viewer's mentions read, so a nav badge can refresh. */
   onRead?: () => void;
 }) {
+  const { user } = useAuth();
+  // A super admin can delete any staff message, not only their own.
+  const isSuperAdmin = user?.roleId === 'super_admin';
+
   const [messages, setMessages] = useState<StaffMessage[]>([]);
   const [users, setUsers] = useState<StaffUser[]>([]);
   const [loading, setLoading] = useState(true);
@@ -335,15 +348,20 @@ export function StaffThread({
           >
             {m.pinned ? <PinOff className="h-3.5 w-3.5" /> : <Pin className="h-3.5 w-3.5" />}
           </button>
-          {m.mine && editingId !== m.id && (
-            <>
-              <button type="button" onClick={() => beginEdit(m)} title="Edit" className="hover:text-primary">
-                <Pencil className="h-3.5 w-3.5" />
-              </button>
-              <button type="button" onClick={() => remove(m.id)} title="Delete" className="hover:text-danger">
-                <Trash2 className="h-3.5 w-3.5" />
-              </button>
-            </>
+          {editingId !== m.id && m.mine && (
+            <button type="button" onClick={() => beginEdit(m)} title="Edit" className="hover:text-primary">
+              <Pencil className="h-3.5 w-3.5" />
+            </button>
+          )}
+          {editingId !== m.id && (m.mine || isSuperAdmin) && (
+            <button
+              type="button"
+              onClick={() => remove(m.id)}
+              title={m.mine ? 'Delete' : 'Delete as super admin'}
+              className="hover:text-danger"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </button>
           )}
         </div>
       </div>
@@ -398,7 +416,7 @@ export function StaffThread({
               m.mine ? 'bg-primary text-white rounded-br-sm' : 'bg-canvas border border-line text-ink rounded-bl-sm'
             }`}
           >
-            {renderBody(m.body, m.mentions)}
+            {renderBody(m.body, m.mentions, m.mine)}
           </div>
         )}
         <span className="text-[11px] text-faint mt-1 px-1 flex items-center gap-1.5">
@@ -406,15 +424,20 @@ export function StaffThread({
           {!m.mine && <span>·</span>}
           <span>{formatWhen(m.createdAt)}</span>
           {m.edited && <span className="italic">(edited)</span>}
-          {m.mine && editingId !== m.id && (
-            <>
-              <button type="button" onClick={() => beginEdit(m)} title="Edit" className="ml-1 hover:text-primary">
-                <Pencil className="h-3 w-3" />
-              </button>
-              <button type="button" onClick={() => remove(m.id)} title="Delete" className="hover:text-danger">
-                <Trash2 className="h-3 w-3" />
-              </button>
-            </>
+          {editingId !== m.id && m.mine && (
+            <button type="button" onClick={() => beginEdit(m)} title="Edit" className="ml-1 hover:text-primary">
+              <Pencil className="h-3 w-3" />
+            </button>
+          )}
+          {editingId !== m.id && (m.mine || isSuperAdmin) && (
+            <button
+              type="button"
+              onClick={() => remove(m.id)}
+              title={m.mine ? 'Delete' : 'Delete as super admin'}
+              className={`${m.mine ? '' : 'ml-1 '}hover:text-danger`}
+            >
+              <Trash2 className="h-3 w-3" />
+            </button>
           )}
         </span>
       </div>
