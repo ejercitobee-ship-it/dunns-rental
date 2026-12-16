@@ -136,6 +136,10 @@ export function Layout({ children }: LayoutProps) {
   const [collapsed, setCollapsed] = useState(loadCollapsed);
   const [flyoutGroup, setFlyoutGroup] = useState<string | null>(null);
   const flyoutTimeout = useRef<number | null>(null);
+  // Instant hover tooltip for the collapsed rail. Positioned with fixed
+  // coordinates (read from the hovered row) so it escapes the nav's scroll
+  // overflow instead of being clipped by it. Desktop-collapsed only.
+  const [tip, setTip] = useState<{ label: string; top: number } | null>(null);
   const scrolled = useScrolled();
 
   // On mobile overlay the sidebar always shows labels (expanded).
@@ -148,9 +152,19 @@ export function Layout({ children }: LayoutProps) {
       const next = !prev;
       try { localStorage.setItem('sidebar-collapsed', String(next)); } catch { /* noop */ }
       if (next) setFlyoutGroup(null);
+      setTip(null);
       return next;
     });
   };
+
+  // Show/hide the instant tooltip. No-op while labels are visible (expanded or
+  // mobile overlay), so it only ever appears on the desktop collapsed rail.
+  const showTip = (e: React.MouseEvent<HTMLElement>, label: string) => {
+    if (showLabels) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    setTip({ label, top: r.top + r.height / 2 });
+  };
+  const hideTip = () => setTip(null);
 
   const showFlyout = (label: string) => {
     if (flyoutTimeout.current) { clearTimeout(flyoutTimeout.current); flyoutTimeout.current = null; }
@@ -355,7 +369,9 @@ export function Layout({ children }: LayoutProps) {
           target="_blank"
           rel="noopener noreferrer"
           onClick={() => { setSidebarOpen(false); setFlyoutGroup(null); }}
-          title={showLabels ? undefined : item.name}
+          onMouseEnter={(e) => showTip(e, item.name)}
+          onMouseLeave={hideTip}
+          aria-label={showLabels ? undefined : item.name}
           className={cn(
             'relative w-full flex items-center rounded-lg text-sm transition-colors duration-150 group',
             showLabels
@@ -378,7 +394,9 @@ export function Layout({ children }: LayoutProps) {
         key={item.name}
         to={item.path}
         onClick={() => { setSidebarOpen(false); setFlyoutGroup(null); }}
-        title={showLabels ? undefined : item.name}
+        onMouseEnter={(e) => showTip(e, item.name)}
+        onMouseLeave={hideTip}
+        aria-label={showLabels ? undefined : item.name}
         className={cn(
           'relative w-full flex items-center rounded-lg text-sm transition-colors duration-150 group',
           showLabels
@@ -697,6 +715,21 @@ export function Layout({ children }: LayoutProps) {
           )}
         </div>
       </aside>
+
+      {/* Instant label for the collapsed rail. Fixed-positioned beside the
+          sidebar (w-16 = 4rem) so the nav's scroll overflow never clips it.
+          Desktop only; pointer-events-none so it never blocks the icon. */}
+      {collapsed && tip && (
+        <div
+          className="hidden lg:block fixed z-[80] pointer-events-none"
+          style={{ top: tip.top, left: '4.25rem', transform: 'translateY(-50%)' }}
+          role="tooltip"
+        >
+          <span className="whitespace-nowrap rounded-lg border border-sidebar-line bg-sidebar px-2.5 py-1.5 text-xs font-medium text-white shadow-xl">
+            {tip.label}
+          </span>
+        </div>
+      )}
 
       {profileOpen && <ProfileModal onClose={() => setProfileOpen(false)} />}
 
