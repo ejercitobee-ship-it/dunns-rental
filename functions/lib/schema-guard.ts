@@ -18,12 +18,12 @@
 // version is not kept in step with the highest migration file.
 
 /** Highest migration the deployed code expects to be applied. */
-export const EXPECTED_SCHEMA_VERSION = 106;
+export const EXPECTED_SCHEMA_VERSION = 107;
 
 // A probe that only succeeds when the newest expected migration is applied.
 // Migrations run in order, so if the latest object exists, every earlier one
 // does too. LIMIT 0 means we never actually read a row.
-const SENTINEL_SQL = 'SELECT id FROM staff_messages LIMIT 0';
+const SENTINEL_SQL = 'SELECT is_announcement FROM staff_messages LIMIT 0';
 
 export interface SchemaStatus {
   ok: boolean;

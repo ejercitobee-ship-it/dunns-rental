@@ -19,9 +19,87 @@ export const PORTAL_ROLES = ['tenant', 'realtor', 'handyman'] as const;
 
 export const MAX_STAFF_BODY = 4000;
 
+/** The small, fixed set of reactions a staff message can carry, in the order
+ * they render. One toggle per user per emoji. */
+export const STAFF_REACTION_EMOJI = ['👍', '❤️', '🎉', '👀', '✅'] as const;
+export type StaffReactionEmoji = (typeof STAFF_REACTION_EMOJI)[number];
+
+/** True when `emoji` is one of the allowed reaction emoji. */
+export function isReactionEmoji(emoji: unknown): emoji is StaffReactionEmoji {
+  return typeof emoji === 'string' && (STAFF_REACTION_EMOJI as readonly string[]).includes(emoji);
+}
+
 /** True when `scope` is one of the known staff surfaces. */
 export function isStaffScope(scope: unknown): scope is StaffScope {
   return typeof scope === 'string' && (STAFF_SCOPES as readonly string[]).includes(scope);
+}
+
+export interface ReactionGroup {
+  emoji: string;
+  count: number;
+  /** Whether the viewer is one of the people who reacted with this emoji. */
+  mine: boolean;
+}
+
+/**
+ * Group raw reaction rows into one entry per emoji, in the canonical emoji
+ * order, dropping emoji nobody used. `mine` marks the viewer's own toggles.
+ * Pure, so it is unit tested.
+ */
+export function groupReactions(
+  rows: { emoji: string; userId: string }[],
+  viewerId: string
+): ReactionGroup[] {
+  const tally = new Map<string, { count: number; mine: boolean }>();
+  for (const r of rows) {
+    const g = tally.get(r.emoji) || { count: 0, mine: false };
+    g.count += 1;
+    if (r.userId === viewerId) g.mine = true;
+    tally.set(r.emoji, g);
+  }
+  return STAFF_REACTION_EMOJI.filter((e) => tally.has(e)).map((e) => {
+    const g = tally.get(e)!;
+    return { emoji: e, count: g.count, mine: g.mine };
+  });
+}
+
+export interface SeenBy {
+  seen: { id: string; name: string }[];
+  notYet: { id: string; name: string }[];
+  seenCount: number;
+  total: number;
+}
+
+/**
+ * Split the current team into who has acknowledged an announcement and who has
+ * not. The author always counts as having seen it. `internalUsers` is the
+ * current team (Y in "Seen by X of Y"); acks from people no longer on the team
+ * are ignored, so the count never exceeds Y. Pure, so it is unit tested.
+ */
+export function computeSeenBy(
+  internalUsers: { id: string; name: string }[],
+  ackUserIds: Iterable<string>,
+  authorId: string
+): SeenBy {
+  const acked = new Set<string>(ackUserIds);
+  acked.add(authorId);
+  const seen: { id: string; name: string }[] = [];
+  const notYet: { id: string; name: string }[] = [];
+  for (const u of internalUsers) {
+    if (acked.has(u.id)) seen.push(u);
+    else notYet.push(u);
+  }
+  return { seen, notYet, seenCount: seen.length, total: internalUsers.length };
+}
+
+/**
+ * The Team badge combines two independent sources: unread @mentions and
+ * announcements the viewer has not acknowledged. Kept as one function so the
+ * two counts are never silently merged inside a single query. Pure, so it is
+ * unit tested.
+ */
+export function unreadTotal(mentionCount: number, announcementCount: number): number {
+  return Math.max(0, mentionCount) + Math.max(0, announcementCount);
 }
 
 /**
@@ -50,8 +128,25 @@ export function scopeLabel(scope: StaffScope): string {
 
 type Row = Record<string, unknown>;
 
-/** One staff message, camelCased for the app. `viewerId` decides `mine`. */
-export function serializeStaffMessage(r: Row, viewerId: string, mentions: { id: string; name: string }[]) {
+/** Acknowledgment summary carried on an announcement. */
+export interface AckInfo {
+  acknowledgedByMe: boolean;
+  seenCount: number;
+  total: number;
+}
+
+/**
+ * One staff message, camelCased for the app. `viewerId` decides `mine`. The
+ * `extra` bag carries the Team board additions: an announcement's pin state is
+ * read off the row, while reactions and acknowledgment are passed in by the
+ * loader (null ack for a plain message that is not an announcement).
+ */
+export function serializeStaffMessage(
+  r: Row,
+  viewerId: string,
+  mentions: { id: string; name: string }[],
+  extra?: { reactions?: ReactionGroup[]; ack?: AckInfo | null }
+) {
   return {
     id: r.id as string,
     scope: r.scope as string,
@@ -65,7 +160,56 @@ export function serializeStaffMessage(r: Row, viewerId: string, mentions: { id: 
     edited: r.updated_at != null,
     mine: r.author_id === viewerId,
     mentions,
+    isAnnouncement: Boolean(r.is_announcement),
+    pinned: Boolean(r.pinned),
+    reactions: extra?.reactions ?? [],
+    ack: extra?.ack ?? null,
   };
+}
+
+/**
+ * Load one staff message fully: mentions, reactions, and (for an announcement)
+ * its acknowledgment summary. Shared by the single-message, ack, pin, and
+ * reaction endpoints so they all return the same enriched shape as the thread.
+ */
+export async function loadStaffMessageById(env: Env, id: string, viewerId: string) {
+  const m = await env.DB.prepare(
+    `SELECT m.id, m.scope, m.record_id, m.author_id, m.body, m.created_at, m.updated_at,
+            m.is_announcement, m.pinned,
+            u.name AS author_name, u.image AS author_image
+       FROM staff_messages m LEFT JOIN user u ON u.id = m.author_id
+      WHERE m.id = ?`
+  ).bind(id).first<Record<string, unknown>>();
+  if (!m) return null;
+
+  const { results: mentionRows } = await env.DB.prepare(
+    `SELECT sm.mentioned_user_id AS userId, u.name AS name
+       FROM staff_mentions sm LEFT JOIN user u ON u.id = sm.mentioned_user_id
+      WHERE sm.message_id = ?`
+  ).bind(id).all<{ userId: string; name: string | null }>();
+  const mentions = (mentionRows || []).map((r) => ({ id: r.userId, name: r.name || 'Unnamed' }));
+
+  const { results: reactionRows } = await env.DB.prepare(
+    'SELECT emoji, user_id AS userId FROM staff_message_reactions WHERE message_id = ?'
+  ).bind(id).all<{ emoji: string; userId: string }>();
+  const reactions = groupReactions(reactionRows || [], viewerId);
+
+  let ack: AckInfo | null = null;
+  if (m.is_announcement) {
+    const { results: ackRows } = await env.DB.prepare(
+      'SELECT user_id AS userId FROM staff_message_acks WHERE message_id = ?'
+    ).bind(id).all<{ userId: string }>();
+    const ackIds = new Set((ackRows || []).map((r) => r.userId));
+    const team = await internalUsers(env);
+    const seen = computeSeenBy(team, ackIds, m.author_id as string);
+    ack = {
+      acknowledgedByMe: ackIds.has(viewerId) || m.author_id === viewerId,
+      seenCount: seen.seenCount,
+      total: seen.total,
+    };
+  }
+
+  return serializeStaffMessage(m, viewerId, mentions, { reactions, ack });
 }
 
 /** Every active internal (non-portal) user: the @mention candidate list. */
@@ -130,6 +274,45 @@ export async function notifyStaffMentions(
     await sendPushToUser(env, uid, { title: heading, body: opts.body, url });
     const row = await env.DB.prepare('SELECT email FROM user WHERE id = ? AND is_active = 1')
       .bind(uid)
+      .first<{ email: string | null }>();
+    if (row?.email) {
+      await sendEmail(env, { to: row.email, subject: heading, html, text }).catch(() => {});
+    }
+  }
+}
+
+/**
+ * Notify the whole internal team of a new Team announcement, by push and email.
+ * This is deliberately separate from notifyStaffMentions: an announcement goes
+ * to everyone, not only mentioned people. The author is never notified of their
+ * own announcement. Best-effort: callers run this in waitUntil.
+ */
+export async function notifyAnnouncement(
+  env: Env,
+  opts: { authorId: string; authorName: string; body: string }
+): Promise<void> {
+  const everyone = await internalUsers(env);
+  const recipients = everyone.filter((u) => u.id !== opts.authorId);
+  if (recipients.length === 0) return;
+
+  const heading = `${opts.authorName} posted a Team announcement`;
+  const url = `${SITE_URL}/team`;
+  const c = await companySettings(env).catch(() => null);
+  const companyName = c?.companyName || 'MH Dunn Property';
+
+  const html = `<div style="font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;max-width:520px;margin:0 auto;padding:24px;">
+    <div style="font-size:18px;font-weight:bold;color:#24503f;margin-bottom:4px;">${esc(companyName)}</div>
+    <div style="display:inline-block;background:#f8f3ea;color:#97671c;font-size:12px;font-weight:600;padding:3px 10px;border-radius:999px;margin:8px 0 4px;">Announcement</div>
+    <h2 style="font-size:17px;color:#1a1a1a;margin:8px 0 16px;">${esc(heading)}</h2>
+    <p style="font-size:14px;color:#1a1a1a;white-space:pre-wrap;margin:0 0 16px;">${esc(opts.body)}</p>
+    <p style="margin:20px 0 0;"><a href="${url}" style="background:#24503f;color:#fff;text-decoration:none;padding:10px 18px;border-radius:8px;display:inline-block;font-weight:600;">Open the Team channel</a></p>
+  </div>`;
+  const text = [companyName, '', 'Announcement', heading, '', opts.body, '', url].join('\n');
+
+  for (const u of recipients) {
+    await sendPushToUser(env, u.id, { title: heading, body: opts.body, url });
+    const row = await env.DB.prepare('SELECT email FROM user WHERE id = ? AND is_active = 1')
+      .bind(u.id)
       .first<{ email: string | null }>();
     if (row?.email) {
       await sendEmail(env, { to: row.email, subject: heading, html, text }).catch(() => {});

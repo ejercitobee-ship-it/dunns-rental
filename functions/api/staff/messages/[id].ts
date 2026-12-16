@@ -1,9 +1,9 @@
 import type { PagesFunction } from '@cloudflare/workers-types';
 import { type Env, requirePermission, jsonOk, jsonError, forbidden, serverError } from '../../../lib/session';
 import {
-  serializeStaffMessage,
   internalUserIds,
   notifyStaffMentions,
+  loadStaffMessageById,
   recordLabel,
   MAX_STAFF_BODY,
   type StaffScope,
@@ -14,23 +14,6 @@ interface MsgRow {
   scope: string;
   record_id: string | null;
   author_id: string;
-}
-
-async function loadOne(env: Env, id: string, viewerId: string) {
-  const m = await env.DB.prepare(
-    `SELECT m.id, m.scope, m.record_id, m.author_id, m.body, m.created_at, m.updated_at,
-            u.name AS author_name, u.image AS author_image
-       FROM staff_messages m LEFT JOIN user u ON u.id = m.author_id
-      WHERE m.id = ?`
-  ).bind(id).first<Record<string, unknown>>();
-  if (!m) return null;
-  const { results } = await env.DB.prepare(
-    `SELECT sm.mentioned_user_id AS userId, u.name AS name
-       FROM staff_mentions sm LEFT JOIN user u ON u.id = sm.mentioned_user_id
-      WHERE sm.message_id = ?`
-  ).bind(id).all<{ userId: string; name: string | null }>();
-  const mentions = (results || []).map((r) => ({ id: r.userId, name: r.name || 'Unnamed' }));
-  return serializeStaffMessage(m, viewerId, mentions);
 }
 
 /** PATCH /api/staff/messages/:id — edit your own message (body + mentions). */
@@ -99,7 +82,7 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
       );
     }
 
-    return jsonOk({ success: true, data: await loadOne(env, id, auth.id) });
+    return jsonOk({ success: true, data: await loadStaffMessageById(env, id, auth.id) });
   } catch {
     return serverError();
   }
@@ -119,8 +102,10 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
     if (!existing) return jsonError('Message not found.', 404);
     if (existing.author_id !== auth.id) return forbidden();
 
-    // Delete mentions first: D1 does not always enforce ON DELETE CASCADE.
+    // Delete child rows first: D1 does not always enforce ON DELETE CASCADE.
     await env.DB.prepare('DELETE FROM staff_mentions WHERE message_id = ?').bind(id).run();
+    await env.DB.prepare('DELETE FROM staff_message_acks WHERE message_id = ?').bind(id).run();
+    await env.DB.prepare('DELETE FROM staff_message_reactions WHERE message_id = ?').bind(id).run();
     await env.DB.prepare('DELETE FROM staff_messages WHERE id = ?').bind(id).run();
     return jsonOk({ success: true });
   } catch {

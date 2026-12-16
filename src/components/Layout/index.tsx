@@ -199,7 +199,9 @@ export function Layout({ children }: LayoutProps) {
     };
   }, [canSeeMessages, location.pathname]);
 
-  // Badge for unread staff @mentions (record discussions + the Team channel).
+  // Badge for unread staff activity: @mentions across every discussion plus
+  // Team announcements the viewer has not acknowledged yet (combined server
+  // side in /staff/messages?unread=1).
   const canUseStaffMessaging = hasPermission('staff_messaging');
   useEffect(() => {
     if (!canUseStaffMessaging) return;
@@ -270,8 +272,9 @@ export function Layout({ children }: LayoutProps) {
       kind: 'section', label: 'Communication', collapsible: true, show: false,
       children: [
         item('Messages', '/messages', MessageSquare, hasModuleAccess('tenants'), unreadMessages),
-        // The shared staff-only Team channel. The badge counts unread @mentions
-        // across every staff discussion, not just this channel.
+        // The shared staff-only Team channel and announcements board. The badge
+        // counts unread @mentions across every staff discussion plus Team
+        // announcements the viewer has not acknowledged.
         item('Team', '/team', Hash, hasPermission('staff_messaging'), unreadStaff),
         // Broadcast is one entry that opens a tabbed page (Announcements,
         // Campaigns, Email Templates). It stays highlighted across those routes.
