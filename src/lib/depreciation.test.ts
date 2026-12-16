@@ -6,6 +6,7 @@ import {
   accumulatedDepreciation,
   defaultRecoveryYears,
   projectDepreciationForYear,
+  propertyDepreciationReadiness,
   RESIDENTIAL_RECOVERY_YEARS,
   DEFAULT_LAND_RATIO,
 } from './depreciation';
@@ -116,6 +117,63 @@ describe('depreciationForYear (straight-line, mid-month, 27.5yr)', () => {
 
   it('is zero without a purchase price', () => {
     expect(depreciationForYear({ purchaseDate: '2020-01-10' }, 2024)).toBe(0);
+  });
+});
+
+describe('propertyDepreciationReadiness (filing gate)', () => {
+  it('flags a property with a price but no purchase date as a lost deduction', () => {
+    const r = propertyDepreciationReadiness([
+      { name: 'Maple', purchasePrice: 300000 }, // no date
+    ]);
+    expect(r.noDate).toEqual(['Maple']);
+    expect(r.noPrice).toEqual([]);
+    expect(r.readyCount).toBe(0);
+  });
+
+  it('flags a property with no purchase price as a soft review item', () => {
+    const r = propertyDepreciationReadiness([
+      { name: 'Oak' }, // no price at all
+    ]);
+    expect(r.noPrice).toEqual(['Oak']);
+    expect(r.noDate).toEqual([]);
+    expect(r.readyCount).toBe(0);
+  });
+
+  it('flags a ready property that is using the default land ratio', () => {
+    const r = propertyDepreciationReadiness([
+      { name: 'Birch', purchasePrice: 300000, purchaseDate: '2020-01-10' }, // no landValue
+    ]);
+    expect(r.defaultLand).toEqual(['Birch']);
+    expect(r.noPrice).toEqual([]);
+    expect(r.noDate).toEqual([]);
+    expect(r.readyCount).toBe(1);
+  });
+
+  it('does not flag default land when a land value (including 0) is set', () => {
+    const r = propertyDepreciationReadiness([
+      { name: 'Cedar', purchasePrice: 300000, purchaseDate: '2020-01-10', landValue: 60000 },
+      { name: 'Elm', purchasePrice: 300000, purchaseDate: '2020-01-10', landValue: 0 },
+    ]);
+    expect(r.defaultLand).toEqual([]);
+    expect(r.readyCount).toBe(2);
+  });
+
+  it('classifies a mixed portfolio correctly', () => {
+    const r = propertyDepreciationReadiness([
+      { name: 'Ready', purchasePrice: 300000, purchaseDate: '2020-01-10', landValue: 60000 },
+      { name: 'DefaultLand', purchasePrice: 275000, purchaseDate: '2021-03-01' },
+      { name: 'NoDate', purchasePrice: 275000 },
+      { name: 'NoPrice' },
+    ]);
+    expect(r.readyCount).toBe(2); // Ready + DefaultLand both depreciate
+    expect(r.defaultLand).toEqual(['DefaultLand']);
+    expect(r.noDate).toEqual(['NoDate']);
+    expect(r.noPrice).toEqual(['NoPrice']);
+  });
+
+  it('is all-clear for an empty portfolio', () => {
+    const r = propertyDepreciationReadiness([]);
+    expect(r).toEqual({ noPrice: [], noDate: [], defaultLand: [], readyCount: 0 });
   });
 });
 

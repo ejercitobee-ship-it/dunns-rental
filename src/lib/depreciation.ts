@@ -169,3 +169,54 @@ export function projectDepreciationForYear(
   const current = accumulatedProjectDepreciation(input, taxYear);
   return round2(current - prior);
 }
+
+// ---------------------------------------------------------------------------
+// Filing readiness: property depreciation data completeness
+// ---------------------------------------------------------------------------
+
+export interface PropertyDepreciationStatus {
+  /** Properties with NO purchase price at all, so they produce $0 building
+   *  depreciation and are silently dropped from the schedule today. This is the
+   *  highest-value thing to surface before filing, but it is phrased as a soft
+   *  review item because carrying a property at no basis can be intentional. */
+  noPrice: string[];
+  /** Properties that HAVE a purchase price but still cannot depreciate because
+   *  the purchase (placed-in-service) date is missing or invalid. The intent to
+   *  depreciate is clear here, so the lost deduction is a firm "fix before file". */
+  noDate: string[];
+  /** Properties that depreciate but rely on the default land ratio because no
+   *  land value was entered. The figure is an estimate until a land value is set. */
+  defaultLand: string[];
+  /** Count of properties that are fully ready to depreciate (price + date set). */
+  readyCount: number;
+}
+
+/**
+ * Classify a set of properties by how complete their depreciation data is.
+ * Used to drive the "ready to file" gate so a missing purchase price can no
+ * longer silently zero out a property's depreciation.
+ */
+export function propertyDepreciationReadiness<
+  T extends DepreciationInput & { name: string },
+>(properties: T[]): PropertyDepreciationStatus {
+  const noPrice: string[] = [];
+  const noDate: string[] = [];
+  const defaultLand: string[] = [];
+  let readyCount = 0;
+
+  for (const p of properties) {
+    const hasPrice = !!p.purchasePrice && p.purchasePrice > 0;
+    if (!hasPrice) {
+      noPrice.push(p.name); // no basis entered: $0 depreciation, possibly on purpose
+      continue;
+    }
+    if (!canDepreciate(p)) {
+      noDate.push(p.name); // price set but cannot place in service (missing/invalid date)
+      continue;
+    }
+    readyCount += 1;
+    if (p.landValue == null) defaultLand.push(p.name); // using the 20% default
+  }
+
+  return { noPrice, noDate, defaultLand, readyCount };
+}
