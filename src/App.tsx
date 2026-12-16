@@ -62,6 +62,7 @@ const Announcements = lazy(() => import('./pages/Announcements').then(m => ({ de
 const AIAssistant = lazy(() => import('./pages/AIAssistant').then(m => ({ default: m.AIAssistant })));
 const Tasks = lazy(() => import('./pages/Tasks').then(m => ({ default: m.Tasks })));
 const Training = lazy(() => import('./pages/Training').then(m => ({ default: m.Training })));
+const Team = lazy(() => import('./pages/Team').then(m => ({ default: m.Team })));
 const NotificationsPage = lazy(() => import('./pages/Notifications').then(m => ({ default: m.Notifications })));
 const PrivacyPolicy = lazy(() => import('./pages/PrivacyPolicy').then(m => ({ default: m.PrivacyPolicy })));
 const TermsOfService = lazy(() => import('./pages/TermsOfService').then(m => ({ default: m.TermsOfService })));
@@ -319,6 +320,14 @@ function AppRoutes() {
       <Route path="/messages" element={
         <ProtectedRoute requiredPermission="tenants_view">
           <Layout><Messages /></Layout>
+        </ProtectedRoute>
+      } />
+
+      {/* Shared staff-only Team channel. Owner grants access per user via the
+          staff_messaging permission (super admin always has it). */}
+      <Route path="/team" element={
+        <ProtectedRoute requiredPermission="staff_messaging">
+          <Layout><Team /></Layout>
         </ProtectedRoute>
       } />
 

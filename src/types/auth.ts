@@ -4,7 +4,7 @@ export interface Permission {
   id: string;
   name: string;
   description: string;
-  module: 'dashboard' | 'properties' | 'tenants' | 'rents' | 'finances' | 'leases' | 'maintenance' | 'documents' | 'reports' | 'users' | 'settings' | 'announcements' | 'ai_assistant' | 'tasks' | 'evictions' | 'training';
+  module: 'dashboard' | 'properties' | 'tenants' | 'rents' | 'finances' | 'leases' | 'maintenance' | 'documents' | 'reports' | 'users' | 'settings' | 'announcements' | 'ai_assistant' | 'tasks' | 'evictions' | 'training' | 'staff_messaging';
   /** If true, this permission is only available for granular user grants, not
    * included in the basic role builder. Keeps the role editor clean. */
   advanced?: boolean;
@@ -138,6 +138,9 @@ export const SYSTEM_PERMISSIONS: Permission[] = [
   // Training
   { id: 'training_view', name: 'Access Training', description: 'Can open the Training hub, Operations Manual, and role slides', module: 'training' },
 
+  // Staff Messaging
+  { id: 'staff_messaging', name: 'Use Staff Messaging', description: 'Can post in record discussions and the Team channel, and be mentioned', module: 'staff_messaging' },
+
   // Tasks
   { id: 'tasks_view', name: 'View Tasks', description: 'Can view tasks and projects', module: 'tasks' },
   { id: 'tasks_create', name: 'Create Tasks', description: 'Can create new tasks and projects', module: 'tasks' },
@@ -169,6 +172,7 @@ export const PERMISSION_MODULES: Record<Permission['module'], string> = {
   tasks: 'Task Management',
   evictions: 'Evictions',
   training: 'Training',
+  staff_messaging: 'Staff Messaging',
 };
 
 // Default System Roles

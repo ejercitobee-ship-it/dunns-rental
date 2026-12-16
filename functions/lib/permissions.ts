@@ -25,6 +25,7 @@ export const ALL_PERMISSIONS = [
   'projects_manage',
   'evictions_view', 'evictions_manage',
   'training_view',
+  'staff_messaging',
 ] as const;
 
 export const ROLE_PERMISSIONS: Record<string, readonly string[]> = {

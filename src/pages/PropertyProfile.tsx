@@ -4,8 +4,10 @@ import {
   ArrowLeft, Building, Home, MapPin, Calendar, DollarSign,
   FileText, Users, ChevronDown, ChevronRight,
   Download, Zap, Droplets, Flame, Plus, Pencil, Trash2,
-  ShieldCheck, AlertTriangle, XCircle, X, Camera, Loader2,
+  ShieldCheck, AlertTriangle, XCircle, X, Camera, Loader2, MessageSquare,
 } from 'lucide-react';
+import { StaffThread } from '../components/StaffThread';
+import { useAuth } from '../context/AuthContext';
 import { Card, CardContent } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
@@ -112,7 +114,8 @@ export function PropertyProfile() {
   const [data, setData] = useState<ProfileData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<Tab>('Overview');
+  const [activeTab, setActiveTab] = useState<Tab | 'Discussion'>('Overview');
+  const { hasPermission } = useAuth();
   const [financialYear, setFinancialYear] = useState(String(new Date().getFullYear()));
   const [expandedLeases, setExpandedLeases] = useState<Set<string>>(new Set());
   const [drillTitle, setDrillTitle] = useState('');
@@ -381,8 +384,34 @@ export function PropertyProfile() {
               {tab}
             </button>
           ))}
+          {hasPermission('staff_messaging') && (
+            <button
+              role="tab"
+              aria-selected={activeTab === 'Discussion'}
+              onClick={() => setActiveTab('Discussion')}
+              className={`px-4 py-2.5 text-sm font-medium whitespace-nowrap border-b-2 transition-colors ${
+                activeTab === 'Discussion'
+                  ? 'border-primary text-primary'
+                  : 'border-transparent text-muted hover:text-ink hover:border-line-strong'
+              }`}
+            >
+              Discussion
+            </button>
+          )}
         </nav>
       </div>
+
+      {activeTab === 'Discussion' && hasPermission('staff_messaging') && id && (
+        <Card>
+          <CardContent className="p-5">
+            <h3 className="font-semibold text-ink flex items-center gap-2 mb-3">
+              <MessageSquare className="h-4 w-4 text-faint" /> Staff discussion
+            </h3>
+            <p className="text-sm text-muted mb-4">A private thread for the team about this property.</p>
+            <StaffThread scope="property" recordId={id} />
+          </CardContent>
+        </Card>
+      )}
 
       {/* Tab content */}
       {activeTab === 'Overview' && (

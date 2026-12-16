@@ -7,6 +7,7 @@ import {
   ChevronDown, AlertCircle, Wrench, ClipboardList, Paperclip, X,
 } from 'lucide-react';
 import { Card, CardContent } from '../components/ui/Card';
+import { StaffThread } from '../components/StaffThread';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
 import { Avatar } from '../components/ui/Avatar';
@@ -89,7 +90,7 @@ const PROFILE_TABS = [
   { key: 'legal', label: 'Documents & Legal' },
   { key: 'history', label: 'History' },
 ] as const;
-type ProfileTab = typeof PROFILE_TABS[number]['key'];
+type ProfileTab = typeof PROFILE_TABS[number]['key'] | 'discussion';
 
 function formatMethod(method?: PaymentMethod): string {
   if (!method) return '—';
@@ -1701,7 +1702,28 @@ export function TenantDetail() {
             {t.label}
           </button>
         ))}
+        {hasPermission('staff_messaging') && (
+          <button
+            type="button"
+            onClick={() => setProfileTab('discussion')}
+            className={`px-3.5 py-2 text-sm font-medium whitespace-nowrap border-b-2 -mb-px transition-colors ${profileTab === 'discussion' ? 'border-primary text-primary' : 'border-transparent text-muted hover:text-ink'}`}
+          >
+            Discussion
+          </button>
+        )}
       </div>
+
+      {profileTab === 'discussion' && hasPermission('staff_messaging') && id && (
+        <Card>
+          <CardContent className="p-5">
+            <h3 className="font-semibold text-ink flex items-center gap-2 mb-3">
+              <MessageSquare className="h-4 w-4 text-faint" /> Staff discussion
+            </h3>
+            <p className="text-sm text-muted mb-4">A private thread for the team about this tenant. Tenants never see this.</p>
+            <StaffThread scope="tenant" recordId={id} />
+          </CardContent>
+        </Card>
+      )}
 
       {profileTab === 'overview' && (<>
       <div className="grid gap-6 lg:grid-cols-3">

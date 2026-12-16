@@ -1,5 +1,6 @@
 import { useState, useMemo, useEffect, useCallback } from 'react';
-import { Plus, Wrench, Search, Edit2, Trash2, Clock, FileText, Download, User, MapPin, Calendar, ChevronRight, Image, Send, Copy, Check } from 'lucide-react';
+import { Plus, Wrench, Search, Edit2, Trash2, Clock, FileText, Download, User, MapPin, Calendar, ChevronRight, Image, Send, Copy, Check, MessageSquare } from 'lucide-react';
+import { StaffThread } from '../components/StaffThread';
 import { Card, CardContent } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { PageHeader } from '../components/ui/PageHeader';
@@ -1490,6 +1491,16 @@ export function Maintenance() {
                   </Button>
                 )}
               </div>
+
+              {hasPermission('staff_messaging') && (
+                <div className="border-t border-line pt-5">
+                  <h3 className="font-semibold text-ink flex items-center gap-2 mb-1">
+                    <MessageSquare className="h-4 w-4 text-faint" /> Staff discussion
+                  </h3>
+                  <p className="text-sm text-muted mb-4">A private thread for the team about this work order.</p>
+                  <StaffThread scope="maintenance" recordId={m.id} heightClass="max-h-[40vh]" />
+                </div>
+              )}
             </div>
           );
         })()}
