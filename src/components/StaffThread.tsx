@@ -320,7 +320,7 @@ export function StaffThread({
   const renderAnnouncement = (m: StaffMessage) => (
     <div
       key={m.id}
-      className="rounded-xl border border-gold-line bg-gold-soft/60 border-l-4 border-l-gold px-4 py-3"
+      className="rounded-xl border border-gold-line bg-gold-soft/60 px-4 py-3"
     >
       <div className="flex items-center justify-between gap-2">
         <span className="inline-flex items-center gap-1.5 rounded-full bg-gold-soft px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-warning">
