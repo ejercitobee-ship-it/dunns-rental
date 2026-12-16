@@ -244,6 +244,12 @@ export function Layout({ children }: LayoutProps) {
       kind: 'section', label: 'Workspace', collapsible: false, show: false,
       children: [
         item('Dashboard', '/', LayoutDashboard, true),
+        // The shared staff-only Team channel and announcements board. It lives
+        // here in the staff Workspace (not under tenant-facing Communication)
+        // so it reads clearly as an internal space. Owner-granted via the
+        // staff_messaging permission. The badge counts unread @mentions across
+        // every staff discussion plus Team announcements not yet acknowledged.
+        item('Team', '/team', Hash, hasPermission('staff_messaging'), unreadStaff),
         item('AI Assistant', '/ai-assistant', Bot, hasPermission('ai_assistant_use')),
         // Training is owner-granted: the super admin gives staff access via the
         // training_view permission, so it only shows for those who have it.
@@ -272,10 +278,6 @@ export function Layout({ children }: LayoutProps) {
       kind: 'section', label: 'Communication', collapsible: true, show: false,
       children: [
         item('Messages', '/messages', MessageSquare, hasModuleAccess('tenants'), unreadMessages),
-        // The shared staff-only Team channel and announcements board. The badge
-        // counts unread @mentions across every staff discussion plus Team
-        // announcements the viewer has not acknowledged.
-        item('Team', '/team', Hash, hasPermission('staff_messaging'), unreadStaff),
         // Broadcast is one entry that opens a tabbed page (Announcements,
         // Campaigns, Email Templates). It stays highlighted across those routes.
         item(
