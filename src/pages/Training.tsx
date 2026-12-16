@@ -1,4 +1,4 @@
-import { GraduationCap, FolderOpen, ExternalLink, BookOpen, Presentation } from 'lucide-react';
+import { GraduationCap, ExternalLink, BookOpen, Presentation } from 'lucide-react';
 
 // The handbook and the deck are standalone HTML pages served by the app itself
 // (from public/training/*.html), so they open full-screen in a new tab with no
@@ -13,7 +13,6 @@ interface RoleCard {
   who: string;
   points: string[];
   slidesUrl: string;
-  driveUrl: string;
 }
 
 const ROLES: RoleCard[] = [
@@ -31,7 +30,6 @@ const ROLES: RoleCard[] = [
       'Link a realtor to a tenant',
     ],
     slidesUrl: '/training/role-office-admin',
-    driveUrl: 'https://drive.google.com/drive/folders/1hPXFwu1keA0JVKzIfHthrXOkIXMqMkDv',
   },
   {
     title: 'Handymen & vendors',
@@ -42,7 +40,6 @@ const ROLES: RoleCard[] = [
       'Use the no login vendor form',
     ],
     slidesUrl: '/training/role-handymen-vendors',
-    driveUrl: 'https://drive.google.com/drive/folders/17ssdKsTMbeiHay9E3sHiR8GOZAY9rEdU',
   },
   {
     title: 'Tenants',
@@ -53,7 +50,6 @@ const ROLES: RoleCard[] = [
       'Find receipts and the year-end statement',
     ],
     slidesUrl: '/training/role-tenants',
-    driveUrl: 'https://drive.google.com/drive/folders/1BK7glXhZpoodVXgM4aNQhCIgPsQfQTmR',
   },
 ];
 
@@ -148,7 +144,7 @@ export function Training() {
                   </li>
                 ))}
               </ul>
-              <div className="mt-4 pt-3 border-t border-line flex items-center justify-between gap-2">
+              <div className="mt-4 pt-3 border-t border-line">
                 <a
                   href={role.slidesUrl}
                   target="_blank"
@@ -159,23 +155,10 @@ export function Training() {
                   Role slides
                   <ExternalLink className="h-3 w-3 opacity-60" />
                 </a>
-                <a
-                  href={role.driveUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline whitespace-nowrap"
-                >
-                  <FolderOpen className="h-4 w-4" />
-                  Videos &amp; files
-                  <ExternalLink className="h-3 w-3 opacity-60" />
-                </a>
               </div>
             </div>
           ))}
         </div>
-        <p className="text-xs text-muted mt-2">
-          The Videos &amp; files links open Google Drive. Ask the office if you need access to a training folder.
-        </p>
       </div>
     </div>
   );
