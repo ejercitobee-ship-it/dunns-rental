@@ -1701,6 +1701,48 @@ export const realtorMessagesApi = {
     postMessageForm(`/realtor-messages/${realtorId}`, body, file),
 };
 
+// Internal staff communicator: record discussions + the shared Team channel.
+// Entirely separate from tenant/vendor/realtor messaging above.
+export interface StaffUser {
+  id: string;
+  name: string;
+}
+
+export type StaffScope = 'tenant' | 'property' | 'maintenance' | 'task' | 'team';
+
+export interface StaffMessage {
+  id: string;
+  scope: StaffScope;
+  recordId: string | null;
+  authorId: string;
+  authorName: string;
+  authorImage: string | null;
+  body: string;
+  createdAt: number;
+  updatedAt: number | null;
+  edited: boolean;
+  mine: boolean;
+  mentions: StaffUser[];
+}
+
+export const staffApi = {
+  users: (): Promise<{ users: StaffUser[] }> => apiRequest('/staff/users'),
+  unreadCount: (): Promise<{ count: number }> => apiRequest('/staff/messages?unread=1'),
+  thread: (scope: StaffScope, recordId?: string | null): Promise<{
+    scope: StaffScope; recordId: string | null; messages: StaffMessage[];
+  }> => {
+    const qs = new URLSearchParams({ scope });
+    if (scope !== 'team' && recordId) qs.set('recordId', recordId);
+    return apiRequest(`/staff/messages?${qs.toString()}`);
+  },
+  post: (input: { scope: StaffScope; recordId?: string | null; body: string; mentions: string[] }): Promise<StaffMessage> =>
+    apiRequest('/staff/messages', { method: 'POST', body: JSON.stringify(input) }),
+  edit: (id: string, body: string, mentions: string[]): Promise<StaffMessage> =>
+    apiRequest(`/staff/messages/${id}`, { method: 'PATCH', body: JSON.stringify({ body, mentions }) }),
+  remove: (id: string): Promise<void> =>
+    apiRequest(`/staff/messages/${id}`, { method: 'DELETE' }),
+};
+
 export const expenseImportApi = {
   list: (): Promise<ExpenseImport[]> => apiRequest('/expense-imports'),
   upload: async (file: File, columnMapping?: Record<string, string>): Promise<{ id: string; fileName: string; totalRows: number; validRows: number; errorRows: number; duplicateRows: number; columnMapping: Record<string, string> }> => {

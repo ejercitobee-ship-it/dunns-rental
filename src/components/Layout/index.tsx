@@ -16,6 +16,7 @@ import {
   Settings,
   Wrench,
   MessageSquare,
+  Hash,
   CalendarDays,
   Search,
   CalendarClock,
@@ -28,7 +29,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { cn } from '../../lib/utils';
-import { messagesApi, vendorMessagesApi, realtorMessagesApi } from '../../lib/api';
+import { messagesApi, vendorMessagesApi, realtorMessagesApi, staffApi } from '../../lib/api';
 import { useAuth } from '../../context/AuthContext';
 import { useScrolled } from '../../lib/useScrolled';
 import { Avatar } from '../ui/Avatar';
@@ -130,6 +131,7 @@ export function Layout({ children }: LayoutProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [unreadMessages, setUnreadMessages] = useState(0);
+  const [unreadStaff, setUnreadStaff] = useState(0);
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(loadOpenGroups);
   const [collapsed, setCollapsed] = useState(loadCollapsed);
   const [flyoutGroup, setFlyoutGroup] = useState<string | null>(null);
@@ -197,6 +199,29 @@ export function Layout({ children }: LayoutProps) {
     };
   }, [canSeeMessages, location.pathname]);
 
+  // Badge for unread staff @mentions (record discussions + the Team channel).
+  const canUseStaffMessaging = hasPermission('staff_messaging');
+  useEffect(() => {
+    if (!canUseStaffMessaging) return;
+    let cancelled = false;
+    const load = () =>
+      staffApi.unreadCount()
+        .then((r) => { if (!cancelled) setUnreadStaff(r.count); })
+        .catch(() => {});
+    load();
+    const tick = () => { if (document.visibilityState === 'visible') load(); };
+    const id = window.setInterval(tick, 15000);
+    window.addEventListener('focus', load);
+    // A thread/channel marks mentions read on open and asks for a refresh.
+    window.addEventListener('staff-unread-changed', load);
+    return () => {
+      cancelled = true;
+      window.clearInterval(id);
+      window.removeEventListener('focus', load);
+      window.removeEventListener('staff-unread-changed', load);
+    };
+  }, [canUseStaffMessaging, location.pathname]);
+
   // Build the grouped navigation. `show` expressions are the existing
   // permission gates — unchanged — so visibility matches the backend exactly.
   const item = (name: string, path: string, icon: LucideIcon, show: boolean, badge = 0, matchPaths?: string[]): NavItem =>
@@ -245,6 +270,9 @@ export function Layout({ children }: LayoutProps) {
       kind: 'section', label: 'Communication', collapsible: true, show: false,
       children: [
         item('Messages', '/messages', MessageSquare, hasModuleAccess('tenants'), unreadMessages),
+        // The shared staff-only Team channel. The badge counts unread @mentions
+        // across every staff discussion, not just this channel.
+        item('Team', '/team', Hash, hasPermission('staff_messaging'), unreadStaff),
         // Broadcast is one entry that opens a tabbed page (Announcements,
         // Campaigns, Email Templates). It stays highlighted across those routes.
         item(

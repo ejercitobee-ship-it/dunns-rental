@@ -3,9 +3,10 @@ import {
   Plus, Search, ListChecks, Clock, AlertTriangle, CheckCircle2,
   Calendar, User, Building2, ChevronRight,
   Filter, FolderKanban, Loader2, X, Send, Pause, Circle,
-  LayoutList, Columns3, GripVertical, Pencil, Trash2,
+  LayoutList, Columns3, GripVertical, Pencil, Trash2, MessageSquare,
 } from 'lucide-react';
 import { Card } from '../components/ui/Card';
+import { StaffThread } from '../components/StaffThread';
 import { Button } from '../components/ui/Button';
 import { PageHeader } from '../components/ui/PageHeader';
 import { Badge } from '../components/ui/Badge';
@@ -977,6 +978,7 @@ function TaskDetailDrawer({ detail, loading, onClose, onStatusChange, onEdit, on
   setCommentText: (v: string) => void;
   onComment: () => void;
 }) {
+  const { hasPermission } = useAuth();
   const task = detail?.task;
   const categoryLabel = CATEGORY_OPTIONS.find(c => c.value === task?.category)?.label;
 
@@ -1078,6 +1080,17 @@ function TaskDetailDrawer({ detail, loading, onClose, onStatusChange, onEdit, on
                         </div>
                       ))}
                     </div>
+                  </div>
+                )}
+
+                {/* Staff discussion: threaded conversation with @mentions,
+                    separate from the quick comment box below. */}
+                {hasPermission('staff_messaging') && (
+                  <div className="px-6 py-4 border-t border-line">
+                    <p className="text-[10px] font-bold tracking-widest uppercase text-muted/40 mb-3 flex items-center gap-1.5">
+                      <MessageSquare className="h-3 w-3" /> Staff discussion
+                    </p>
+                    <StaffThread scope="task" recordId={task.id} heightClass="max-h-[32vh]" />
                   </div>
                 )}
               </div>
