@@ -629,8 +629,10 @@ export function Layout({ children }: LayoutProps) {
           </button>
         </div>
 
-        {/* Quick search — only when expanded */}
-        {showLabels && (
+        {/* Quick search. Expanded: a full "Go to..." field. Collapsed: an icon
+            button on the rail that opens the same command palette, so search
+            stays reachable when collapsed. */}
+        {showLabels ? (
           <div className="px-3 pt-3 pb-1 flex-shrink-0">
             <button
               onClick={() => { setSidebarOpen(false); window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true })); }}
@@ -639,6 +641,18 @@ export function Layout({ children }: LayoutProps) {
               <Search className="h-3 w-3" />
               <span className="flex-1 text-left">Go to...</span>
               <kbd className="text-[10px] font-mono px-1 py-px rounded border border-sidebar-line">⌘K</kbd>
+            </button>
+          </div>
+        ) : (
+          <div className="px-1.5 pt-3 pb-1 flex-shrink-0">
+            <button
+              onClick={() => { setSidebarOpen(false); window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true })); }}
+              onMouseEnter={(e) => showTip(e, 'Go to...')}
+              onMouseLeave={hideTip}
+              aria-label="Go to..."
+              className="w-full flex items-center justify-center py-2.5 rounded-lg text-sidebar-muted hover:bg-white/[0.04] hover:text-white transition-colors"
+            >
+              <Search className="h-[18px] w-[18px]" />
             </button>
           </div>
         )}
