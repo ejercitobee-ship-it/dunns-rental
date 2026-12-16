@@ -1710,6 +1710,21 @@ export interface StaffUser {
 
 export type StaffScope = 'tenant' | 'property' | 'maintenance' | 'task' | 'team';
 
+/** One grouped reaction on a staff message: the emoji, how many people used it,
+ * and whether the viewer is one of them. */
+export interface StaffReaction {
+  emoji: string;
+  count: number;
+  mine: boolean;
+}
+
+/** Acknowledgment summary carried on an announcement. */
+export interface StaffAck {
+  acknowledgedByMe: boolean;
+  seenCount: number;
+  total: number;
+}
+
 export interface StaffMessage {
   id: string;
   scope: StaffScope;
@@ -1723,11 +1738,25 @@ export interface StaffMessage {
   edited: boolean;
   mine: boolean;
   mentions: StaffUser[];
+  // Team announcements board (migration 0107).
+  isAnnouncement: boolean;
+  pinned: boolean;
+  reactions: StaffReaction[];
+  ack: StaffAck | null;
+}
+
+/** The "Seen by" breakdown for one announcement. */
+export interface StaffSeenBy {
+  seen: StaffUser[];
+  notYet: StaffUser[];
+  seenCount: number;
+  total: number;
 }
 
 export const staffApi = {
   users: (): Promise<{ users: StaffUser[] }> => apiRequest('/staff/users'),
-  unreadCount: (): Promise<{ count: number }> => apiRequest('/staff/messages?unread=1'),
+  unreadCount: (): Promise<{ count: number; mentions: number; announcements: number }> =>
+    apiRequest('/staff/messages?unread=1'),
   thread: (scope: StaffScope, recordId?: string | null): Promise<{
     scope: StaffScope; recordId: string | null; messages: StaffMessage[];
   }> => {
@@ -1735,12 +1764,21 @@ export const staffApi = {
     if (scope !== 'team' && recordId) qs.set('recordId', recordId);
     return apiRequest(`/staff/messages?${qs.toString()}`);
   },
-  post: (input: { scope: StaffScope; recordId?: string | null; body: string; mentions: string[] }): Promise<StaffMessage> =>
+  post: (input: { scope: StaffScope; recordId?: string | null; body: string; mentions: string[]; isAnnouncement?: boolean }): Promise<StaffMessage> =>
     apiRequest('/staff/messages', { method: 'POST', body: JSON.stringify(input) }),
   edit: (id: string, body: string, mentions: string[]): Promise<StaffMessage> =>
     apiRequest(`/staff/messages/${id}`, { method: 'PATCH', body: JSON.stringify({ body, mentions }) }),
   remove: (id: string): Promise<void> =>
     apiRequest(`/staff/messages/${id}`, { method: 'DELETE' }),
+  // Team announcements board.
+  acknowledge: (id: string): Promise<StaffMessage> =>
+    apiRequest(`/staff/messages/${id}/ack`, { method: 'POST' }),
+  seenBy: (id: string): Promise<StaffSeenBy> =>
+    apiRequest(`/staff/messages/${id}/ack`),
+  setPinned: (id: string, pinned: boolean): Promise<StaffMessage> =>
+    apiRequest(`/staff/messages/${id}/pin`, { method: 'POST', body: JSON.stringify({ pinned }) }),
+  react: (id: string, emoji: string): Promise<StaffMessage> =>
+    apiRequest(`/staff/messages/${id}/reactions`, { method: 'POST', body: JSON.stringify({ emoji }) }),
 };
 
 export const expenseImportApi = {

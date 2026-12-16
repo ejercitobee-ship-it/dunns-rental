@@ -1,5 +1,15 @@
 import { describe, it, expect } from 'vitest';
-import { isStaffScope, mentionDeepLink, scopeLabel, serializeStaffMessage } from './staff-messages';
+import {
+  isStaffScope,
+  isReactionEmoji,
+  mentionDeepLink,
+  scopeLabel,
+  serializeStaffMessage,
+  groupReactions,
+  computeSeenBy,
+  unreadTotal,
+  STAFF_REACTION_EMOJI,
+} from './staff-messages';
 
 describe('isStaffScope', () => {
   it('accepts the five known scopes', () => {
@@ -71,5 +81,110 @@ describe('serializeStaffMessage', () => {
     const out = serializeStaffMessage({ ...base, author_name: null, author_image: null }, 'u1', []);
     expect(out.authorName).toBe('Removed user');
     expect(out.authorImage).toBeNull();
+  });
+
+  it('defaults the announcement board fields for a plain message', () => {
+    const out = serializeStaffMessage(base, 'u1', []);
+    expect(out.isAnnouncement).toBe(false);
+    expect(out.pinned).toBe(false);
+    expect(out.reactions).toEqual([]);
+    expect(out.ack).toBeNull();
+  });
+
+  it('surfaces announcement flags and the passed reactions and ack', () => {
+    const out = serializeStaffMessage(
+      { ...base, is_announcement: 1, pinned: 1 },
+      'u1',
+      [],
+      { reactions: [{ emoji: '👍', count: 2, mine: true }], ack: { acknowledgedByMe: true, seenCount: 2, total: 5 } }
+    );
+    expect(out.isAnnouncement).toBe(true);
+    expect(out.pinned).toBe(true);
+    expect(out.reactions).toEqual([{ emoji: '👍', count: 2, mine: true }]);
+    expect(out.ack).toEqual({ acknowledgedByMe: true, seenCount: 2, total: 5 });
+  });
+});
+
+describe('isReactionEmoji', () => {
+  it('accepts the fixed reaction set', () => {
+    for (const e of STAFF_REACTION_EMOJI) expect(isReactionEmoji(e)).toBe(true);
+  });
+  it('rejects anything outside the set', () => {
+    expect(isReactionEmoji('🤡')).toBe(false);
+    expect(isReactionEmoji('')).toBe(false);
+    expect(isReactionEmoji(null)).toBe(false);
+    expect(isReactionEmoji(42)).toBe(false);
+  });
+});
+
+describe('groupReactions', () => {
+  it('tallies per emoji in the canonical order and drops unused ones', () => {
+    const rows = [
+      { emoji: '❤️', userId: 'a' },
+      { emoji: '👍', userId: 'a' },
+      { emoji: '👍', userId: 'b' },
+    ];
+    expect(groupReactions(rows, 'z')).toEqual([
+      { emoji: '👍', count: 2, mine: false },
+      { emoji: '❤️', count: 1, mine: false },
+    ]);
+  });
+
+  it('marks the viewer\'s own reactions as mine', () => {
+    const rows = [
+      { emoji: '👍', userId: 'me' },
+      { emoji: '👍', userId: 'b' },
+      { emoji: '🎉', userId: 'b' },
+    ];
+    const out = groupReactions(rows, 'me');
+    expect(out).toEqual([
+      { emoji: '👍', count: 2, mine: true },
+      { emoji: '🎉', count: 1, mine: false },
+    ]);
+  });
+
+  it('returns an empty list when there are no reactions', () => {
+    expect(groupReactions([], 'me')).toEqual([]);
+  });
+});
+
+describe('computeSeenBy', () => {
+  const team = [
+    { id: 'author', name: 'Belle' },
+    { id: 'u2', name: 'Sam' },
+    { id: 'u3', name: 'Dana' },
+  ];
+
+  it('always counts the author as having seen it', () => {
+    const out = computeSeenBy(team, [], 'author');
+    expect(out.seenCount).toBe(1);
+    expect(out.total).toBe(3);
+    expect(out.seen.map((u) => u.id)).toEqual(['author']);
+    expect(out.notYet.map((u) => u.id)).toEqual(['u2', 'u3']);
+  });
+
+  it('adds acknowledgers to the seen list', () => {
+    const out = computeSeenBy(team, ['u2'], 'author');
+    expect(out.seenCount).toBe(2);
+    expect(out.seen.map((u) => u.id).sort()).toEqual(['author', 'u2']);
+    expect(out.notYet.map((u) => u.id)).toEqual(['u3']);
+  });
+
+  it('ignores acks from people no longer on the team', () => {
+    const out = computeSeenBy(team, ['gone', 'u3'], 'author');
+    expect(out.seenCount).toBe(2);
+    expect(out.total).toBe(3);
+    expect(out.notYet.map((u) => u.id)).toEqual(['u2']);
+  });
+});
+
+describe('unreadTotal', () => {
+  it('sums the two independent sources', () => {
+    expect(unreadTotal(3, 2)).toBe(5);
+    expect(unreadTotal(0, 0)).toBe(0);
+  });
+  it('never goes negative on odd input', () => {
+    expect(unreadTotal(-4, -1)).toBe(0);
+    expect(unreadTotal(2, -1)).toBe(2);
   });
 });
