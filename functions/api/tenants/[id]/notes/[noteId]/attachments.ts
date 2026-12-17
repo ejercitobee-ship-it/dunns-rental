@@ -83,11 +83,6 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
     ).bind(attachmentId, noteId).first<{ uploaded_by: string | null }>();
     if (!att) return jsonError('Attachment not found', 404);
 
-    // Only the uploader or a super admin can remove.
-    if (auth.role !== 'super_admin' && att.uploaded_by !== auth.id) {
-      return jsonError('Only the uploader or a super admin can remove attachments', 403);
-    }
-
     await env.DB.prepare('DELETE FROM tenant_note_attachments WHERE id = ?').bind(attachmentId).run();
     return jsonOk({ success: true });
   } catch {

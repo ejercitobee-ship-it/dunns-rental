@@ -73,9 +73,10 @@ export function StaffThread({
   /** Called after a load marks the viewer's mentions read, so a nav badge can refresh. */
   onRead?: () => void;
 }) {
-  const { user } = useAuth();
-  // A super admin can delete any staff message, not only their own.
-  const isSuperAdmin = user?.roleId === 'super_admin';
+  const { user, hasPermission } = useAuth();
+  // A moderator (super admin, or anyone granted staff_messaging_moderate) can
+  // delete any staff message, not only their own.
+  const canModerate = user?.roleId === 'super_admin' || hasPermission('staff_messaging_moderate');
 
   const [messages, setMessages] = useState<StaffMessage[]>([]);
   const [users, setUsers] = useState<StaffUser[]>([]);
@@ -353,7 +354,7 @@ export function StaffThread({
               <Pencil className="h-3.5 w-3.5" />
             </button>
           )}
-          {editingId !== m.id && (m.mine || isSuperAdmin) && (
+          {editingId !== m.id && (m.mine || canModerate) && (
             <button
               type="button"
               onClick={() => remove(m.id)}
@@ -429,7 +430,7 @@ export function StaffThread({
               <Pencil className="h-3 w-3" />
             </button>
           )}
-          {editingId !== m.id && (m.mine || isSuperAdmin) && (
+          {editingId !== m.id && (m.mine || canModerate) && (
             <button
               type="button"
               onClick={() => remove(m.id)}

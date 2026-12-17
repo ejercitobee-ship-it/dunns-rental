@@ -97,7 +97,7 @@ const emptyForm = {
 
 export function Tasks() {
   const { properties, units } = useApp();
-  const { hasPermission, isSuperAdmin } = useAuth();
+  const { hasPermission } = useAuth();
   const { showToast } = useToast();
 
   const canCreate = hasPermission('tasks_create');
@@ -523,7 +523,7 @@ export function Tasks() {
       ) : view === 'projects' ? (
         <ProjectsList
           projects={projects}
-          onDelete={isSuperAdmin() ? (project) => setDeleteProject(project) : undefined}
+          onDelete={hasPermission('projects_delete') ? (project) => setDeleteProject(project) : undefined}
         />
       ) : tasks.length === 0 ? (
         <EmptyState view={view} />

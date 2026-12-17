@@ -100,9 +100,11 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
       'SELECT author_id FROM staff_messages WHERE id = ?'
     ).bind(id).first<{ author_id: string }>();
     if (!existing) return jsonError('Message not found.', 404);
-    // The author can delete their own message; a super admin can delete any
-    // staff message, so the owner can always clear something inappropriate.
-    if (existing.author_id !== auth.id && auth.role !== 'super_admin') return forbidden();
+    // The author can delete their own message; a moderator (super admin, or
+    // anyone granted staff_messaging_moderate) can delete any staff message, so
+    // the office can always clear something inappropriate.
+    const canModerate = auth.role === 'super_admin' || (auth.permissions?.includes('staff_messaging_moderate') ?? false);
+    if (existing.author_id !== auth.id && !canModerate) return forbidden();
 
     // Delete child rows first: D1 does not always enforce ON DELETE CASCADE.
     await env.DB.prepare('DELETE FROM staff_mentions WHERE message_id = ?').bind(id).run();

@@ -1,5 +1,5 @@
 import type { PagesFunction } from '@cloudflare/workers-types';
-import { type Env, requireSuperAdmin, jsonOk, jsonError, serverError } from '../../lib/session';
+import { type Env, requirePermission, jsonOk, jsonError, serverError } from '../../lib/session';
 import { logActivityStmt } from '../../lib/activity';
 
 /**
@@ -14,12 +14,12 @@ import { logActivityStmt } from '../../lib/activity';
  *
  * The caller confirms the group first, so this just applies an explicit rename.
  *
- * Reserved to the workspace owner (super admin): it rewrites vendor names across
- * expenses and maintenance in bulk, so it is not delegated to other roles.
+ * Held behind the vendors_manage permission: it rewrites vendor names across
+ * expenses and maintenance in bulk, so it is granted deliberately, not by role.
  */
 export const onRequestPost: PagesFunction<Env> = async (context) => {
   const { env, request } = context;
-  const auth = await requireSuperAdmin(env, request);
+  const auth = await requirePermission(env, request, 'vendors_manage');
   if (auth instanceof Response) return auth;
 
   try {

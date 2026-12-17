@@ -9,9 +9,11 @@ export const ALL_PERMISSIONS = [
   'units_view', 'units_create', 'units_edit', 'units_delete',
   'tenants_view', 'tenants_create', 'tenants_edit', 'tenants_delete', 'tenants_archive',
   'rents_view', 'rents_record', 'rents_edit', 'rents_export',
+  'rents_credits_manage', 'rents_reverse_locked',
   'finances_view', 'finances_expenses', 'finances_expenses_delete', 'finances_import',
   'finances_import_merge', 'finances_import_rollback', 'finances_history',
   'finances_capital_projects', 'finances_capital_projects_delete', 'finances_income', 'finances_export',
+  'vendors_manage',
   'leases_generate', 'leases_renewals', 'leases_history', 'leases_move_in',
   'leases_terminate', 'leases_pause',
   'maintenance_approve', 'maintenance_close', 'maintenance_history',
@@ -22,10 +24,10 @@ export const ALL_PERMISSIONS = [
   'announcements_send',
   'ai_assistant_use',
   'tasks_view', 'tasks_create', 'tasks_edit', 'tasks_delete', 'tasks_assign',
-  'projects_manage',
+  'projects_manage', 'projects_delete',
   'evictions_view', 'evictions_manage',
   'training_view',
-  'staff_messaging',
+  'staff_messaging', 'staff_messaging_moderate',
 ] as const;
 
 export const ROLE_PERMISSIONS: Record<string, readonly string[]> = {

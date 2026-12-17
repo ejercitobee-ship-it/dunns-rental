@@ -39,7 +39,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 // DELETE /api/documents/:id — trash the file in Drive, then remove the row.
 export const onRequestDelete: PagesFunction<Env> = async (context) => {
   const { env, request, params } = context;
-  const auth = await requirePermission(env, request, 'tenants_edit');
+  const auth = await requirePermission(env, request, 'documents_delete');
   if (auth instanceof Response) return auth;
 
   try {

@@ -56,7 +56,7 @@ function isInMonth(dateStr: string, month: number, year: number): boolean {
 
 export function Expenses() {
   const { expenses, incomes, properties, units, rentPayments, leases, tenants, getLeaseTenants, maintenance, utilityAccounts, addExpense, updateExpense, addIncome, updateIncome, deleteExpense, deleteIncome, dispatch, refreshData } = useApp();
-  const { hasPermission, isSuperAdmin } = useAuth();
+  const { hasPermission } = useAuth();
   const { showToast } = useToast();
   const canAddExpense = hasPermission('finances_expenses');
   const canAddIncome = hasPermission('finances_income');
@@ -618,7 +618,7 @@ export function Expenses() {
         title="Finances"
         actions={
           <div className="flex flex-col sm:flex-row gap-2">
-            {view === 'expenses' && isSuperAdmin() && (
+            {view === 'expenses' && hasPermission('vendors_manage') && (
               <Button variant="outline" onClick={() => setVendorCleanupOpen(true)} className="w-full sm:w-auto">
                 <Users className="h-4 w-4 mr-2" />
                 Clean up vendors
@@ -933,7 +933,7 @@ export function Expenses() {
                                 </button>
                               )}
                               {canAddExpense && <ExpenseReceiptButton expense={expense} />}
-                              {isSuperAdmin() && canDelete && (linkedMaintenanceExpenseIds.has(expense.id) ? (
+                              {canDelete && (linkedMaintenanceExpenseIds.has(expense.id) ? (
                                 <span
                                   className="text-xs text-muted"
                                   title="This came from a maintenance job. Delete it from the Maintenance page."
@@ -1019,7 +1019,7 @@ export function Expenses() {
                                   </button>
                                 ) : null;
                               })()}
-                              {!(isSuperAdmin() && canDelete) ? null : income.id.startsWith('rent-') ? (
+                              {!canDelete ? null : income.id.startsWith('rent-') ? (
                                 <span
                                   className="text-xs text-muted"
                                   title="This rent came from a recorded payment. Delete it in Rent Management."
@@ -1253,7 +1253,7 @@ export function Expenses() {
                     onChange={setExpenseVendor}
                     vendors={vendorRoster}
                     placeholder="Type to search or add a vendor"
-                    onDelete={isSuperAdmin() ? handleRemoveVendor : undefined}
+                    onDelete={hasPermission('vendors_manage') ? handleRemoveVendor : undefined}
                   />
                   <p className="text-[11px] text-muted">Pick an existing vendor to avoid duplicates, or type a new business name and it's saved to your list.</p>
                 </div>

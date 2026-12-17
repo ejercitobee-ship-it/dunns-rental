@@ -108,7 +108,7 @@ export function TenantDetail() {
     updateTenant, deleteTenant, addTenant, updateLease, getLeaseTenants, getTenantLeases,
     refreshData, setPaymentSettlement, maintenance, lateFees, waiveLateFee,
   } = useApp();
-  const { user, hasPermission, isSuperAdmin } = useAuth();
+  const { user, hasPermission } = useAuth();
   const { showToast } = useToast();
 
   const tenant = tenants.find(t => t.id === id);
@@ -1677,7 +1677,7 @@ export function TenantDetail() {
               Terminate
             </Button>
           )}
-          {isSuperAdmin() && hasPermission('tenants_delete') && (
+          {hasPermission('tenants_delete') && (
             <Button
               variant="destructive"
               className="flex-1 sm:flex-none"
@@ -1797,7 +1797,7 @@ export function TenantDetail() {
                   >
                     <Edit2 className="h-3.5 w-3.5" /> Edit
                   </button>
-                  {isSuperAdmin() && (
+                  {hasPermission('tenants_edit') && (
                     <button
                       type="button"
                       onClick={() => { setTransferUnitId(''); setTransferOpen(true); }}
@@ -2141,7 +2141,7 @@ export function TenantDetail() {
                   balance: 'Applied to rent',
                   other: 'Other',
                 };
-                const isSA = user?.roleId === 'super_admin';
+                const isSA = hasPermission('rents_credits_manage');
                 return (
                   <div key={entry.id} className={`flex items-center justify-between px-3 py-2 rounded-lg border ${isAdd ? 'border-positive/30 bg-positive-soft/20' : 'border-amber-200 dark:border-amber-800 bg-amber-50/50 dark:bg-amber-950/20'}`}>
                     <div className="min-w-0">
@@ -2161,11 +2161,9 @@ export function TenantDetail() {
                           <button type="button" title="Edit" onClick={() => openEditCredit(entry)} className="p-1 rounded hover:bg-surface-raised text-faint hover:text-primary transition-colors">
                             <Edit2 className="h-3.5 w-3.5" />
                           </button>
-                          {isSuperAdmin() && (
-                            <button type="button" title="Delete" onClick={() => setDeletingCredit(entry)} className="p-1 rounded hover:bg-surface-raised text-faint hover:text-destructive transition-colors">
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
-                          )}
+                          <button type="button" title="Delete" onClick={() => setDeletingCredit(entry)} className="p-1 rounded hover:bg-surface-raised text-faint hover:text-destructive transition-colors">
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
                         </div>
                       )}
                     </div>
@@ -2355,7 +2353,7 @@ export function TenantDetail() {
                     <FileText className="h-4 w-4 text-faint flex-shrink-0" />
                     <span className="truncate">{doc.name}</span>
                   </a>
-                  {isSuperAdmin() && (
+                  {hasPermission('documents_delete') && (
                     <button
                       onClick={() => handleDeleteDoc(doc.id)}
                       className="p-1.5 text-faint hover:text-danger hover:bg-danger-soft rounded-md transition-colors flex-shrink-0 ml-1"
@@ -2465,7 +2463,7 @@ export function TenantDetail() {
                         <p className="text-sm text-ink">{r.name}</p>
                         <p className="text-xs text-muted">Access ends {formatDate(r.accessEndsOn)}</p>
                       </div>
-                      {isSuperAdmin() && (
+                      {hasPermission('tenants_edit') && (
                         <button
                           onClick={() => handleRemoveRealtor(r.realtorUserId)}
                           disabled={removingRealtorId === r.realtorUserId}
@@ -2944,7 +2942,7 @@ export function TenantDetail() {
                             <option key={o.value} value={o.value}>{o.label}</option>
                           ))}
                         </select>
-                      ) : isManuallySettled(p.paymentMethod) && isSuperAdmin() && p.status === 'paid' && manualStatusLocked(p.status, p.paidDate ?? p.dueDate) ? (
+                      ) : isManuallySettled(p.paymentMethod) && hasPermission('rents_reverse_locked') && p.status === 'paid' && manualStatusLocked(p.status, p.paidDate ?? p.dueDate) ? (
                         <span className="inline-flex items-center gap-2">
                           <Badge variant={settlementDisplay(p.status).variant}>{settlementDisplay(p.status).label}</Badge>
                           <button
@@ -4081,7 +4079,7 @@ function noteFileSize(bytes: number): string {
 }
 
 function AgentNotesCard({ tenantId }: { tenantId: string }) {
-  const { isSuperAdmin, hasPermission, user } = useAuth();
+  const { hasPermission, user } = useAuth();
   const { showToast } = useToast();
   const [notes, setNotes] = useState<TenantNote[]>([]);
   const [loading, setLoading] = useState(true);
@@ -4268,7 +4266,7 @@ function AgentNotesCard({ tenantId }: { tenantId: string }) {
                                   {att.name}
                                 </a>
                                 <span className="text-xs text-faint flex-shrink-0">{noteFileSize(att.size)}</span>
-                                {(isSuperAdmin() || att.uploadedBy === user?.id) && (
+                                {(hasPermission('tenants_edit') || att.uploadedBy === user?.id) && (
                                   <button
                                     onClick={() => handleAttachmentDelete(note.id, att.id)}
                                     className="opacity-0 group-hover/att:opacity-100 p-0.5 text-faint hover:text-danger transition-opacity"
@@ -4295,8 +4293,8 @@ function AgentNotesCard({ tenantId }: { tenantId: string }) {
                             />
                           </label>
                         )}
-                        {/* Edit / Delete — super admin only */}
-                        {isSuperAdmin() && (
+                        {/* Edit / Delete — anyone who can edit this tenant */}
+                        {hasPermission('tenants_edit') && (
                           <div className="absolute top-2 right-2 hidden group-hover:flex items-center gap-1">
                             <button
                               onClick={() => { setEditingId(note.id); setEditBody(note.body); }}

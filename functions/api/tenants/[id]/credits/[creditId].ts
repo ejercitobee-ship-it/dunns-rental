@@ -1,15 +1,16 @@
 import type { PagesFunction } from '@cloudflare/workers-types';
-import { type Env, requireSuperAdmin, jsonOk, jsonError, serverError } from '../../../../lib/session';
+import { type Env, requirePermission, jsonOk, jsonError, serverError } from '../../../../lib/session';
 import { logActivityStmt } from '../../../../lib/activity';
 
 /**
- * PUT /api/tenants/:id/credits/:creditId — super admin edits a credit entry.
+ * PUT /api/tenants/:id/credits/:creditId — edit a credit entry
+ * (rents_credits_manage).
  *
  * Body: { amount?: number, reason?: string, notes?: string }
  */
 export const onRequestPut: PagesFunction<Env> = async (context) => {
   const { env, request, params } = context;
-  const auth = await requireSuperAdmin(env, request);
+  const auth = await requirePermission(env, request, 'rents_credits_manage');
   if (auth instanceof Response) return auth;
 
   try {
@@ -58,11 +59,12 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
 };
 
 /**
- * DELETE /api/tenants/:id/credits/:creditId — super admin deletes a credit entry.
+ * DELETE /api/tenants/:id/credits/:creditId — delete a credit entry
+ * (rents_credits_manage).
  */
 export const onRequestDelete: PagesFunction<Env> = async (context) => {
   const { env, request, params } = context;
-  const auth = await requireSuperAdmin(env, request);
+  const auth = await requirePermission(env, request, 'rents_credits_manage');
   if (auth instanceof Response) return auth;
 
   try {
