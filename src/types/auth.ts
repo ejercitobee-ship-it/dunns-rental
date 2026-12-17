@@ -79,6 +79,8 @@ export const SYSTEM_PERMISSIONS: Permission[] = [
   { id: 'rents_record', name: 'Record Payments', description: 'Can record rent payments', module: 'rents' },
   { id: 'rents_edit', name: 'Edit Payments', description: 'Can edit payment records', module: 'rents' },
   { id: 'rents_export', name: 'Export Rent Data', description: 'Can export rent reports', module: 'rents' },
+  { id: 'rents_credits_manage', name: 'Manage Rent Credits', description: 'Can edit and delete tenant overpayment credit entries', module: 'rents', advanced: true },
+  { id: 'rents_reverse_locked', name: 'Reverse Locked Payments', description: 'Can mark a check or money order declined after the 5 day lock window', module: 'rents', advanced: true },
 
   // Finances
   { id: 'finances_view', name: 'View Finances', description: 'Can view financial data', module: 'finances' },
@@ -92,6 +94,7 @@ export const SYSTEM_PERMISSIONS: Permission[] = [
   { id: 'finances_capital_projects_delete', name: 'Delete Capital Projects', description: 'Can permanently delete capital improvement projects', module: 'finances', advanced: true },
   { id: 'finances_income', name: 'Manage Income', description: 'Can add and manage income', module: 'finances' },
   { id: 'finances_export', name: 'Export Financial Reports', description: 'Can export financial reports', module: 'finances' },
+  { id: 'vendors_manage', name: 'Merge & Delete Vendors', description: 'Can merge duplicate vendors and remove vendors from the roster', module: 'finances', advanced: true },
 
   // Leases
   { id: 'leases_generate', name: 'Generate Leases', description: 'Can generate new leases', module: 'leases', advanced: true },
@@ -140,6 +143,7 @@ export const SYSTEM_PERMISSIONS: Permission[] = [
 
   // Staff Messaging
   { id: 'staff_messaging', name: 'Use Staff Messaging', description: 'Can post in record discussions and the Team channel, and be mentioned', module: 'staff_messaging' },
+  { id: 'staff_messaging_moderate', name: 'Moderate Staff Messages', description: 'Can delete any staff message, not only their own', module: 'staff_messaging', advanced: true },
 
   // Tasks
   { id: 'tasks_view', name: 'View Tasks', description: 'Can view tasks and projects', module: 'tasks' },
@@ -148,6 +152,7 @@ export const SYSTEM_PERMISSIONS: Permission[] = [
   { id: 'tasks_delete', name: 'Delete Tasks', description: 'Can delete tasks permanently', module: 'tasks', advanced: true },
   { id: 'tasks_assign', name: 'Assign Tasks', description: 'Can assign and reassign tasks to team members', module: 'tasks' },
   { id: 'projects_manage', name: 'Manage Projects', description: 'Can create, edit, and manage projects', module: 'tasks' },
+  { id: 'projects_delete', name: 'Delete Projects', description: 'Can permanently delete projects (their tasks are kept, just detached)', module: 'tasks', advanced: true },
 
   // Evictions
   { id: 'evictions_view', name: 'View Evictions', description: 'Can view eviction cases and their details', module: 'evictions' },
