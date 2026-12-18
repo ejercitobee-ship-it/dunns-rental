@@ -4,6 +4,50 @@ import type { StaffMessage, StaffReaction } from './api';
  * server (functions/lib/staff-messages.ts). */
 export const STAFF_REACTION_EMOJI = ['👍', '❤️', '🎉', '👀', '✅'] as const;
 
+/** Attachment limits, mirrored from the server so the picker can reject a file
+ * before uploading it. The server is still the real gate. */
+export const MAX_ATTACHMENT_BYTES = 15 * 1024 * 1024;
+export const ALLOWED_ATTACHMENT_TYPES = [
+  'application/pdf',
+  'image/png',
+  'image/jpeg',
+  'image/gif',
+  'image/webp',
+] as const;
+/** The file input `accept` value for the attachment picker. */
+export const ATTACHMENT_ACCEPT = '.pdf,image/png,image/jpeg,image/gif,image/webp';
+
+export interface AttachmentCheck {
+  ok: boolean;
+  error?: string;
+}
+
+/**
+ * Validate a chosen file by type and size before uploading, for quick feedback.
+ * Pure, so it is unit tested.
+ */
+export function validateAttachmentFile(file: { type: string; size: number }): AttachmentCheck {
+  if (!(ALLOWED_ATTACHMENT_TYPES as readonly string[]).includes(file.type)) {
+    return { ok: false, error: 'That file type is not allowed. Attach a PDF or an image (PNG, JPG, GIF, or WebP).' };
+  }
+  if (!Number.isFinite(file.size) || file.size <= 0) {
+    return { ok: false, error: 'That file looks empty.' };
+  }
+  if (file.size > MAX_ATTACHMENT_BYTES) {
+    return { ok: false, error: 'That file is too large. The limit is 15 MB.' };
+  }
+  return { ok: true };
+}
+
+/** A short human size like "2.4 MB" or "640 KB". Pure, so it is unit tested. */
+export function formatBytes(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return '0 KB';
+  const mb = bytes / (1024 * 1024);
+  if (mb >= 1) return `${mb.toFixed(mb >= 10 ? 0 : 1)} MB`;
+  const kb = bytes / 1024;
+  return `${Math.max(1, Math.round(kb))} KB`;
+}
+
 export interface OrderedTeamFeed {
   /** Pinned announcements, newest first, shown above the feed. */
   pinned: StaffMessage[];

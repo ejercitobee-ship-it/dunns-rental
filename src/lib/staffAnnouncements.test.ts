@@ -1,5 +1,12 @@
 import { describe, it, expect } from 'vitest';
-import { orderTeamFeed, toggleReaction, STAFF_REACTION_EMOJI } from './staffAnnouncements';
+import {
+  orderTeamFeed,
+  toggleReaction,
+  STAFF_REACTION_EMOJI,
+  validateAttachmentFile,
+  formatBytes,
+  MAX_ATTACHMENT_BYTES,
+} from './staffAnnouncements';
 import type { StaffMessage, StaffReaction } from './api';
 
 /** Minimal StaffMessage factory for ordering tests. */
@@ -19,6 +26,7 @@ function msg(partial: Partial<StaffMessage> & { id: string; createdAt: number })
     pinned: false,
     reactions: [],
     ack: null,
+    attachments: [],
     ...partial,
   };
 }
@@ -85,5 +93,37 @@ describe('toggleReaction', () => {
     expect(out.map((r) => r.emoji)).toEqual(
       STAFF_REACTION_EMOJI.filter((e) => e === '👍' || e === '✅')
     );
+  });
+});
+
+describe('validateAttachmentFile', () => {
+  it('accepts a PDF and common images within the cap', () => {
+    for (const type of ['application/pdf', 'image/png', 'image/jpeg', 'image/gif', 'image/webp']) {
+      expect(validateAttachmentFile({ type, size: 2048 }).ok).toBe(true);
+    }
+  });
+
+  it('rejects a disallowed type', () => {
+    const r = validateAttachmentFile({ type: 'text/plain', size: 10 });
+    expect(r.ok).toBe(false);
+    expect(r.error).toMatch(/not allowed/i);
+  });
+
+  it('rejects an empty file and one over the cap', () => {
+    expect(validateAttachmentFile({ type: 'image/png', size: 0 }).ok).toBe(false);
+    expect(validateAttachmentFile({ type: 'image/png', size: MAX_ATTACHMENT_BYTES + 1 }).ok).toBe(false);
+    expect(validateAttachmentFile({ type: 'image/png', size: MAX_ATTACHMENT_BYTES }).ok).toBe(true);
+  });
+});
+
+describe('formatBytes', () => {
+  it('formats megabytes and kilobytes readably', () => {
+    expect(formatBytes(2.4 * 1024 * 1024)).toBe('2.4 MB');
+    expect(formatBytes(15 * 1024 * 1024)).toBe('15 MB');
+    expect(formatBytes(640 * 1024)).toBe('640 KB');
+  });
+  it('handles zero and negative sizes', () => {
+    expect(formatBytes(0)).toBe('0 KB');
+    expect(formatBytes(-10)).toBe('0 KB');
   });
 });

@@ -8,6 +8,10 @@ import {
   groupReactions,
   computeSeenBy,
   unreadTotal,
+  validateAttachment,
+  isImageAttachment,
+  serializeAttachment,
+  MAX_ATTACHMENT_BYTES,
   STAFF_REACTION_EMOJI,
 } from './staff-messages';
 
@@ -186,5 +190,72 @@ describe('unreadTotal', () => {
   it('never goes negative on odd input', () => {
     expect(unreadTotal(-4, -1)).toBe(0);
     expect(unreadTotal(2, -1)).toBe(2);
+  });
+});
+
+describe('validateAttachment', () => {
+  it('accepts a PDF and common images within the size cap', () => {
+    for (const type of ['application/pdf', 'image/png', 'image/jpeg', 'image/gif', 'image/webp']) {
+      expect(validateAttachment(type, 1024).ok).toBe(true);
+    }
+  });
+
+  it('rejects a disallowed type with a clear message', () => {
+    const r = validateAttachment('application/zip', 1024);
+    expect(r.ok).toBe(false);
+    expect(r.error).toMatch(/not allowed/i);
+  });
+
+  it('rejects an empty file', () => {
+    expect(validateAttachment('application/pdf', 0).ok).toBe(false);
+    expect(validateAttachment('application/pdf', -5).ok).toBe(false);
+  });
+
+  it('rejects a file over the size cap but accepts one at the cap', () => {
+    expect(validateAttachment('image/png', MAX_ATTACHMENT_BYTES).ok).toBe(true);
+    const r = validateAttachment('image/png', MAX_ATTACHMENT_BYTES + 1);
+    expect(r.ok).toBe(false);
+    expect(r.error).toMatch(/too large/i);
+  });
+});
+
+describe('isImageAttachment', () => {
+  it('is true for image content types', () => {
+    expect(isImageAttachment('image/png')).toBe(true);
+    expect(isImageAttachment('image/jpeg')).toBe(true);
+  });
+  it('is false for a PDF, null, or undefined', () => {
+    expect(isImageAttachment('application/pdf')).toBe(false);
+    expect(isImageAttachment(null)).toBe(false);
+    expect(isImageAttachment(undefined)).toBe(false);
+  });
+});
+
+describe('serializeAttachment', () => {
+  it('camelCases a row and builds the Drive url and image flag', () => {
+    const out = serializeAttachment({
+      id: 'at1', name: 'floorplan.png', drive_file_id: 'drv_9',
+      content_type: 'image/png', size: 2048, uploaded_by_name: 'Belle',
+    });
+    expect(out).toEqual({
+      id: 'at1',
+      name: 'floorplan.png',
+      url: '/api/drive/drv_9',
+      contentType: 'image/png',
+      size: 2048,
+      isImage: true,
+      uploadedByName: 'Belle',
+    });
+  });
+
+  it('falls back to a name, zero size, and null uploader, and flags a PDF as not an image', () => {
+    const out = serializeAttachment({
+      id: 'at2', name: '', drive_file_id: 'drv_x', content_type: 'application/pdf',
+      size: null, uploaded_by_name: null,
+    });
+    expect(out.name).toBe('Attachment');
+    expect(out.size).toBe(0);
+    expect(out.isImage).toBe(false);
+    expect(out.uploadedByName).toBeNull();
   });
 });
