@@ -1150,7 +1150,7 @@ export function Maintenance() {
             ? new Date(m.createdAt * 1000).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })
             : m.reportedDate ? formatDate(m.reportedDate) : '—';
           const originLabel =
-            m.createdBy === 'handyman' ? `Reported by handyman${m.assignedHandymanId ? ` (${handymanName(m.assignedHandymanId) || 'Unknown'})` : ''}`
+            m.createdBy === 'handyman' ? `Reported by handyman${m.assignedHandymanId ? ` (${assigneeName(m) || 'Unknown'})` : ''}`
             : m.createdBy === 'tenant' ? `Submitted by tenant${m.tenantId ? ` (${tenantName(m.tenantId) || 'Unknown'})` : ''}`
             : 'Created by office';
 

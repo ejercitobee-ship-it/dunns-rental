@@ -4,6 +4,7 @@ import { serializePayment, serializeAllocation } from '../../lib/serializers';
 import { syncRentSheet } from '../../lib/sheets';
 import { deleteDriveFile } from '../../lib/google';
 import { logActivityStmt, ACTIVITY_LOGGED_HEADER } from '../../lib/activity';
+import { recomputeLateFeeStatus } from '../../lib/late-fees';
 
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { env, request, params } = context;
@@ -174,6 +175,14 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
 
     const paymentInfo = await env.DB.prepare('SELECT amount, month, year, status FROM rent_payments WHERE id = ?')
       .bind(id).first<{ amount: number; month: number; year: number; status: string }>();
+
+    // Capture which late fees this payment had helped pay BEFORE we delete it,
+    // so we can put each back to its true status afterwards. Deleting the
+    // payment cascades its allocations away, so this must be read first.
+    const { results: lateFeeAllocs } = await env.DB.prepare(
+      "SELECT DISTINCT lease_id, month, year FROM payment_allocations WHERE payment_id = ? AND type = 'late_fee'"
+    ).bind(id).all<{ lease_id: string; month: number; year: number }>();
+
     await env.DB.batch([
       env.DB.prepare('DELETE FROM rent_payments WHERE id = ?').bind(id),
       logActivityStmt(env.DB, auth, {
@@ -184,6 +193,13 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
         description: paymentInfo ? `$${paymentInfo.amount} for ${paymentInfo.month}/${paymentInfo.year}` : undefined,
       }),
     ]);
+
+    // The payment is gone, so any late fee it had marked paid is no longer
+    // backed by collected money. Recompute each from what actually remains.
+    for (const a of lateFeeAllocs || []) {
+      await recomputeLateFeeStatus(env, a.lease_id, a.month, a.year);
+    }
+
     syncRentSheet(context);
     return jsonOk({ success: true }, 200, { [ACTIVITY_LOGGED_HEADER]: '1' });
   } catch {

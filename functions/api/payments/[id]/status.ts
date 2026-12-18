@@ -9,6 +9,7 @@ import { linkPaymentToInstallment } from '../../../lib/payment-plan-link';
 import { sendPushToUser } from '../../../lib/push';
 import { sendEmail, paymentDeclinedEmail } from '../../../lib/email';
 import { SITE_URL } from '../../../lib/site';
+import { recomputeLateFeeStatus } from '../../../lib/late-fees';
 
 const OFFICE_PHONE = '(773) 234-6422';
 const money = (n: number) => '$' + Number(n).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
@@ -79,6 +80,16 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         newValues: { status },
       }),
     ]);
+
+    // A check that bounces (or moves back to pending) is no longer collected, so
+    // any late fee it had marked paid must follow it back. Recompute each late
+    // fee this payment touched from what is actually collected now.
+    const { results: lateFeeAllocs } = await env.DB.prepare(
+      "SELECT DISTINCT lease_id, month, year FROM payment_allocations WHERE payment_id = ? AND type = 'late_fee'"
+    ).bind(id).all<{ lease_id: string; month: number; year: number }>();
+    for (const a of lateFeeAllocs || []) {
+      await recomputeLateFeeStatus(env, a.lease_id, a.month, a.year);
+    }
 
     // Keep the master rent spreadsheet in step with the new collected/owed state.
     syncRentSheet(context);
