@@ -107,9 +107,11 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
     if (existing.author_id !== auth.id && !canModerate) return forbidden();
 
     // Delete child rows first: D1 does not always enforce ON DELETE CASCADE.
+    // The Drive files themselves are left in place, matching note attachments.
     await env.DB.prepare('DELETE FROM staff_mentions WHERE message_id = ?').bind(id).run();
     await env.DB.prepare('DELETE FROM staff_message_acks WHERE message_id = ?').bind(id).run();
     await env.DB.prepare('DELETE FROM staff_message_reactions WHERE message_id = ?').bind(id).run();
+    await env.DB.prepare('DELETE FROM staff_message_attachments WHERE message_id = ?').bind(id).run();
     await env.DB.prepare('DELETE FROM staff_messages WHERE id = ?').bind(id).run();
     return jsonOk({ success: true });
   } catch {

@@ -3,6 +3,7 @@ import { type Env, requirePermission, jsonOk, jsonError, serverError } from '../
 import {
   isStaffScope,
   serializeStaffMessage,
+  serializeAttachment,
   internalUsers,
   internalUserIds,
   notifyStaffMentions,
@@ -13,6 +14,7 @@ import {
   recordLabel,
   MAX_STAFF_BODY,
   type StaffScope,
+  type SerializedAttachment,
 } from '../../../lib/staff-messages';
 
 /** Load a thread's messages with their mentions, reactions, and (for
@@ -57,6 +59,23 @@ async function loadThread(env: Env, scope: StaffScope, recordId: string | null, 
     reactionsByMessage.set(r.messageId, list);
   }
 
+  const { results: attachmentRows } = await env.DB.prepare(
+    `SELECT at.id, at.message_id AS messageId, at.name, at.drive_file_id, at.content_type,
+            at.size, at.uploaded_by_name
+       FROM staff_message_attachments at
+       JOIN staff_messages m ON m.id = at.message_id
+      WHERE m.scope = ? AND m.record_id IS ?
+      ORDER BY at.created_at ASC`
+  ).bind(scope, recordId).all<Record<string, unknown>>();
+
+  const attachmentsByMessage = new Map<string, SerializedAttachment[]>();
+  for (const r of attachmentRows || []) {
+    const mid = r.messageId as string;
+    const list = attachmentsByMessage.get(mid) || [];
+    list.push(serializeAttachment(r));
+    attachmentsByMessage.set(mid, list);
+  }
+
   // Acknowledgments only matter for announcements. Resolve the team (Y) once.
   const hasAnnouncement = (msgs || []).some((m) => m.is_announcement);
   const team = hasAnnouncement ? await internalUsers(env) : [];
@@ -88,7 +107,11 @@ async function loadThread(env: Env, scope: StaffScope, recordId: string | null, 
         total: seen.total,
       };
     }
-    return serializeStaffMessage(m, viewerId, mentionsByMessage.get(id) || [], { reactions, ack });
+    return serializeStaffMessage(m, viewerId, mentionsByMessage.get(id) || [], {
+      reactions,
+      ack,
+      attachments: attachmentsByMessage.get(id) || [],
+    });
   });
 }
 

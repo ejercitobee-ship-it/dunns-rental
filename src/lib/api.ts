@@ -1725,6 +1725,17 @@ export interface StaffAck {
   total: number;
 }
 
+/** One file attached to an announcement, served through the Drive route. */
+export interface StaffAttachment {
+  id: string;
+  name: string;
+  url: string;
+  contentType: string | null;
+  size: number;
+  isImage: boolean;
+  uploadedByName: string | null;
+}
+
 export interface StaffMessage {
   id: string;
   scope: StaffScope;
@@ -1743,6 +1754,8 @@ export interface StaffMessage {
   pinned: boolean;
   reactions: StaffReaction[];
   ack: StaffAck | null;
+  // Announcement attachments (migration 0108).
+  attachments: StaffAttachment[];
 }
 
 /** The "Seen by" breakdown for one announcement. */
@@ -1779,6 +1792,18 @@ export const staffApi = {
     apiRequest(`/staff/messages/${id}/pin`, { method: 'POST', body: JSON.stringify({ pinned }) }),
   react: (id: string, emoji: string): Promise<StaffMessage> =>
     apiRequest(`/staff/messages/${id}/reactions`, { method: 'POST', body: JSON.stringify({ emoji }) }),
+  uploadAttachment: async (id: string, file: File): Promise<StaffMessage> => {
+    const fd = new FormData();
+    fd.append('file', file);
+    const res = await fetch(`${API_BASE}/staff/messages/${id}/attachments`, {
+      method: 'POST', credentials: 'include', body: fd,
+    });
+    const json = await res.json().catch(() => ({} as { error?: string; data?: StaffMessage }));
+    if (!res.ok) throw new Error(json.error || `HTTP ${res.status}`);
+    return json.data as StaffMessage;
+  },
+  removeAttachment: (id: string, attachmentId: string): Promise<StaffMessage> =>
+    apiRequest(`/staff/messages/${id}/attachments?attachmentId=${encodeURIComponent(attachmentId)}`, { method: 'DELETE' }),
 };
 
 export const expenseImportApi = {
