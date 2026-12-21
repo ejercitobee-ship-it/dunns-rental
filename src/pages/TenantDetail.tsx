@@ -28,6 +28,7 @@ import { leasesOwingMonth, settleMonthWithCredit, unsettledMonths } from '../lib
 import { settlementDisplay, isManuallySettled, MANUAL_STATUS_OPTIONS } from '../lib/paymentStatus';
 import { RecordPaymentModal, type LeaseMonthRow } from '../components/RecordPaymentModal';
 import { MarkLateFeePaidModal } from '../components/MarkLateFeePaidModal';
+import { QuickTaskModal } from '../components/QuickTaskModal';
 import { CreateMaintenanceModal } from '../components/CreateMaintenanceModal';
 import type { LeaseStatus, PaymentMethod, LeaseAuditEntry, LeaseNotification, Task, TaskStatus, LateFee } from '../types';
 import { ActivityTimeline } from '../components/ActivityTimeline';
@@ -2507,7 +2508,7 @@ export function TenantDetail() {
       )}
 
       {/* Agent notes: timestamped staff notes with audit trail */}
-      {id && <AgentNotesCard tenantId={id} />}
+      {id && <AgentNotesCard tenantId={id} tenantName={tenant.preferredName?.trim() || `${tenant.firstName} ${tenant.lastName}`} />}
 
       </>)}
 
@@ -4078,7 +4079,7 @@ function noteFileSize(bytes: number): string {
   return `${(bytes / 1048576).toFixed(1)} MB`;
 }
 
-function AgentNotesCard({ tenantId }: { tenantId: string }) {
+function AgentNotesCard({ tenantId, tenantName }: { tenantId: string; tenantName?: string }) {
   const { hasPermission, user } = useAuth();
   const { showToast } = useToast();
   const [notes, setNotes] = useState<TenantNote[]>([]);
@@ -4090,7 +4091,9 @@ function AgentNotesCard({ tenantId }: { tenantId: string }) {
   const [deleteTarget, setDeleteTarget] = useState<TenantNote | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [uploadingFor, setUploadingFor] = useState<string | null>(null);
+  const [taskForNote, setTaskForNote] = useState<TenantNote | null>(null);
   const canEditNotes = hasPermission('tenants_edit');
+  const canCreateTask = hasPermission('tasks_create');
 
   const handleAttachmentUpload = async (noteId: string, file: File) => {
     setUploadingFor(noteId);
@@ -4293,6 +4296,16 @@ function AgentNotesCard({ tenantId }: { tenantId: string }) {
                             />
                           </label>
                         )}
+                        {/* Turn this note into a task for the team */}
+                        {canCreateTask && (
+                          <button
+                            onClick={() => setTaskForNote(note)}
+                            className="mt-2 ml-3 inline-flex items-center gap-1 text-xs text-primary hover:underline"
+                          >
+                            <ClipboardList className="h-3 w-3" />
+                            Create task
+                          </button>
+                        )}
                         {/* Edit / Delete — anyone who can edit this tenant */}
                         {hasPermission('tenants_edit') && (
                           <div className="absolute top-2 right-2 hidden group-hover:flex items-center gap-1">
@@ -4332,8 +4345,24 @@ function AgentNotesCard({ tenantId }: { tenantId: string }) {
         variant="danger"
         loading={deleting}
       />
+
+      <QuickTaskModal
+        isOpen={!!taskForNote}
+        onClose={() => setTaskForNote(null)}
+        tenantId={tenantId}
+        contextLabel={tenantName || 'this tenant'}
+        defaultCategory="tenant"
+        defaultTitle={taskForNote ? `Follow up: ${noteExcerpt(taskForNote.body)}` : ''}
+        defaultDescription={taskForNote?.body}
+      />
     </Card>
   );
+}
+
+// First line of a note, trimmed to a short title-friendly length.
+function noteExcerpt(body: string): string {
+  const firstLine = body.split('\n')[0].trim();
+  return firstLine.length > 60 ? `${firstLine.slice(0, 57).trimEnd()}...` : firstLine;
 }
 
 // Quick-glance messages summary with a link to the full conversation on the
