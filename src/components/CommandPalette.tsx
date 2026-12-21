@@ -256,7 +256,7 @@ export function CommandPalette() {
     }
 
     return out;
-  }, [query, tenants, properties, units, leases, handymen, realtors]);
+  }, [query, tenants, properties, units, leases, handymen, realtors, household]);
 
   // Keep the selected item scrolled into view.
   useEffect(() => {

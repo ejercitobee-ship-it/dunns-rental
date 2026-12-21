@@ -487,7 +487,7 @@ export function Expenses() {
 
       return matchesSearch && matchesProperty && matchesSource && matchesYear && matchesMonth;
     }).sort((a, b) => b.date.localeCompare(a.date));
-  }, [incomeRows, properties, units, searchTerm, propertyFilter, sourceFilter, yearFilter, monthFilter]);
+  }, [incomeRows, properties, units, tenants, searchTerm, propertyFilter, sourceFilter, yearFilter, monthFilter]);
 
   const getProperty = (propertyId?: string) => propertyId ? properties.find(p => p.id === propertyId) : undefined;
   const getUnit = (unitId?: string) => unitId ? units.find(u => u.id === unitId) : null;
