@@ -754,6 +754,20 @@ export function serializeTaskComment(r: Row) {
   };
 }
 
+export function serializeTaskChecklistItem(r: Row) {
+  return {
+    id: r.id,
+    taskId: r.task_id,
+    text: r.text,
+    done: Number(r.is_done) === 1,
+    position: Number(r.position ?? 0),
+    createdBy: r.created_by ?? undefined,
+    createdAt: r.created_at,
+    completedAt: r.completed_at ?? undefined,
+    completedBy: r.completed_by ?? undefined,
+  };
+}
+
 export function serializeTaskActivity(r: Row) {
   return {
     id: r.id,

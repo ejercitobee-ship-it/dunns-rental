@@ -1,6 +1,6 @@
 import type { PagesFunction } from '@cloudflare/workers-types';
 import { type Env, requirePermission, jsonOk, jsonError, serverError } from '../../../lib/session';
-import { serializeTask, serializeTaskComment, serializeTaskActivity } from '../../../lib/serializers';
+import { serializeTask, serializeTaskComment, serializeTaskActivity, serializeTaskChecklistItem } from '../../../lib/serializers';
 import { logActivityStmt } from '../../../lib/activity';
 import { createNotification } from '../../../lib/notify';
 
@@ -62,6 +62,12 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     ).bind(id).all();
     const activity = (activityRows || []).map(r => serializeTaskActivity(r as Record<string, unknown>));
 
+    // Fetch checklist items in order
+    const { results: checklistRows } = await env.DB.prepare(
+      `SELECT * FROM task_checklist_items WHERE task_id = ? ORDER BY position ASC, created_at ASC`
+    ).bind(id).all();
+    const checklist = (checklistRows || []).map(r => serializeTaskChecklistItem(r as Record<string, unknown>));
+
     return jsonOk({
       success: true,
       data: {
@@ -69,6 +75,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         tags,
         comments,
         activity,
+        checklist,
       },
     });
   } catch {
@@ -259,6 +266,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
       env.DB.prepare('DELETE FROM task_tag_assignments WHERE task_id = ?').bind(id),
       env.DB.prepare('DELETE FROM task_comments WHERE task_id = ?').bind(id),
       env.DB.prepare('DELETE FROM task_activity WHERE task_id = ?').bind(id),
+      env.DB.prepare('DELETE FROM task_checklist_items WHERE task_id = ?').bind(id),
       env.DB.prepare('DELETE FROM tasks WHERE id = ?').bind(id),
       logActivityStmt(env.DB, auth, {
         module: 'tasks',

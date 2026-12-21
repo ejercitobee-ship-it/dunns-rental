@@ -1142,6 +1142,18 @@ export interface TaskComment {
   createdAt: number;
 }
 
+export interface TaskChecklistItem {
+  id: string;
+  taskId: string;
+  text: string;
+  done: boolean;
+  position: number;
+  createdBy?: string;
+  createdAt: number;
+  completedAt?: number;
+  completedBy?: string;
+}
+
 export interface TaskActivityEntry {
   id: string;
   taskId: string;

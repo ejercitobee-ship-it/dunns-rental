@@ -1,4 +1,4 @@
-import type { Property, Unit, Tenant, Lease, LeaseStatus, LeaseType, RentPayment, PaymentAllocation, LateFee, Expense, Income, MaintenanceRequest, PortalPayment, Handyman, Vendor, UtilityAccount, Appliance, CalendarEvent, LeaseAuditEntry, LeaseNotification, PropertyProfile, PropertyNote, NoteAttachment, ExpenseImport, ExpenseImportDetail, CapitalProject, CapitalProjectDetail, DepositReturn, Inspection, Notice, Task, TaskComment, TaskActivityEntry, Project, Eviction, EvictionCost } from '../types';
+import type { Property, Unit, Tenant, Lease, LeaseStatus, LeaseType, RentPayment, PaymentAllocation, LateFee, Expense, Income, MaintenanceRequest, PortalPayment, Handyman, Vendor, UtilityAccount, Appliance, CalendarEvent, LeaseAuditEntry, LeaseNotification, PropertyProfile, PropertyNote, NoteAttachment, ExpenseImport, ExpenseImportDetail, CapitalProject, CapitalProjectDetail, DepositReturn, Inspection, Notice, Task, TaskComment, TaskActivityEntry, TaskChecklistItem, Project, Eviction, EvictionCost } from '../types';
 
 const API_BASE = '/api';
 
@@ -1959,6 +1959,7 @@ export interface TaskDetail {
   tags: { id: string; name: string }[];
   comments: TaskComment[];
   activity: TaskActivityEntry[];
+  checklist: TaskChecklistItem[];
 }
 
 export const tasksApi = {
@@ -1996,6 +1997,29 @@ export const tasksApi = {
     apiRequest(`/tasks/${taskId}/tags`, {
       method: 'PUT',
       body: JSON.stringify({ tags }),
+    }),
+
+  // Subtask checklist on a task
+  addChecklistItem: (taskId: string, text: string): Promise<TaskChecklistItem> =>
+    apiRequest(`/tasks/${taskId}/checklist`, {
+      method: 'POST',
+      body: JSON.stringify({ text }),
+    }),
+
+  updateChecklistItem: (
+    taskId: string,
+    itemId: string,
+    data: { done?: boolean; text?: string },
+  ): Promise<TaskChecklistItem> =>
+    apiRequest(`/tasks/${taskId}/checklist`, {
+      method: 'PUT',
+      body: JSON.stringify({ itemId, ...data }),
+    }),
+
+  deleteChecklistItem: (taskId: string, itemId: string): Promise<void> =>
+    apiRequest(`/tasks/${taskId}/checklist`, {
+      method: 'DELETE',
+      body: JSON.stringify({ itemId }),
     }),
 };
 
