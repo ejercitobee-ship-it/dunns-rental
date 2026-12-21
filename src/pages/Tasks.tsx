@@ -20,7 +20,7 @@ import { tasksApi, projectsApi } from '../lib/api';
 import type { TaskStats, TaskFilters, TaskDetail } from '../lib/api';
 import type {
   Task, TaskStatus, TaskPriority, TaskCategory,
-  TaskActivityEntry, Project,
+  TaskActivityEntry, TaskChecklistItem, Project,
 } from '../types';
 
 // ---------------------------------------------------------------------------
@@ -979,8 +979,53 @@ function TaskDetailDrawer({ detail, loading, onClose, onStatusChange, onEdit, on
   onComment: () => void;
 }) {
   const { hasPermission } = useAuth();
+  const { showToast } = useToast();
   const task = detail?.task;
   const categoryLabel = CATEGORY_OPTIONS.find(c => c.value === task?.category)?.label;
+  const canEditTasks = hasPermission('tasks_edit');
+
+  // Subtask checklist: kept in local state, seeded from the loaded detail.
+  const taskId = detail?.task.id;
+  const [items, setItems] = useState<TaskChecklistItem[]>(detail?.checklist ?? []);
+  const [newItem, setNewItem] = useState('');
+  const [checklistBusy, setChecklistBusy] = useState(false);
+  useEffect(() => { setItems(detail?.checklist ?? []); }, [detail?.task.id, detail?.checklist]);
+  const doneCount = items.filter(i => i.done).length;
+
+  const addChecklistItem = async () => {
+    const text = newItem.trim();
+    if (!text || !taskId || checklistBusy) return;
+    setChecklistBusy(true);
+    try {
+      const item = await tasksApi.addChecklistItem(taskId, text);
+      setItems(prev => [...prev, item]);
+      setNewItem('');
+    } catch { showToast('Could not add the subtask', 'error'); }
+    finally { setChecklistBusy(false); }
+  };
+
+  const toggleChecklistItem = async (item: TaskChecklistItem) => {
+    if (!taskId || !canEditTasks) return;
+    setItems(prev => prev.map(i => i.id === item.id ? { ...i, done: !i.done } : i));
+    try {
+      const updated = await tasksApi.updateChecklistItem(taskId, item.id, { done: !item.done });
+      setItems(prev => prev.map(i => i.id === updated.id ? updated : i));
+    } catch {
+      setItems(prev => prev.map(i => i.id === item.id ? { ...i, done: item.done } : i));
+      showToast('Could not update the subtask', 'error');
+    }
+  };
+
+  const removeChecklistItem = async (item: TaskChecklistItem) => {
+    if (!taskId) return;
+    setItems(prev => prev.filter(i => i.id !== item.id));
+    try {
+      await tasksApi.deleteChecklistItem(taskId, item.id);
+    } catch {
+      setItems(prev => [...prev, item].sort((a, b) => a.position - b.position));
+      showToast('Could not remove the subtask', 'error');
+    }
+  };
 
   const STATUS_PILL: Record<string, string> = {
     todo: 'bg-slate-100 text-slate-700',
@@ -1036,6 +1081,73 @@ function TaskDetailDrawer({ detail, loading, onClose, onStatusChange, onEdit, on
                     <p className="text-sm text-muted leading-relaxed whitespace-pre-wrap">{task.description}</p>
                   </div>
                 )}
+
+                {/* Checklist / subtasks */}
+                <div className="px-6 py-4 border-b border-line">
+                  <div className="flex items-center justify-between mb-3">
+                    <p className="text-[10px] font-bold tracking-widest uppercase text-muted/40">
+                      Checklist {items.length > 0 && `(${doneCount}/${items.length})`}
+                    </p>
+                    {items.length > 0 && (
+                      <div className="w-24 h-1 rounded-full bg-line overflow-hidden">
+                        <div
+                          className="h-full bg-primary rounded-full transition-all"
+                          style={{ width: `${Math.round((doneCount / items.length) * 100)}%` }}
+                        />
+                      </div>
+                    )}
+                  </div>
+
+                  {items.length > 0 && (
+                    <div className="space-y-1.5 mb-3">
+                      {items.map(item => (
+                        <div key={item.id} className="group/ci flex items-center gap-2">
+                          <button
+                            onClick={() => toggleChecklistItem(item)}
+                            disabled={!canEditTasks}
+                            className="flex-shrink-0 text-muted hover:text-primary disabled:hover:text-muted disabled:cursor-default"
+                            aria-label={item.done ? 'Mark not done' : 'Mark done'}
+                          >
+                            {item.done
+                              ? <CheckCircle2 className="w-4 h-4 text-positive" />
+                              : <Circle className="w-4 h-4" />}
+                          </button>
+                          <span className={`flex-1 text-sm leading-snug ${item.done ? 'text-faint line-through' : 'text-ink'}`}>
+                            {item.text}
+                          </span>
+                          {canEditTasks && (
+                            <button
+                              onClick={() => removeChecklistItem(item)}
+                              className="opacity-0 group-hover/ci:opacity-100 p-0.5 text-faint hover:text-danger transition-opacity flex-shrink-0"
+                              aria-label="Remove subtask"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {canEditTasks ? (
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        value={newItem}
+                        onChange={e => setNewItem(e.target.value)}
+                        onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addChecklistItem(); } }}
+                        placeholder="Add a subtask..."
+                        disabled={checklistBusy}
+                        className="flex-1 text-sm px-3 py-1.5 border border-line rounded-lg bg-surface focus:outline-none focus:ring-2 focus:ring-primary/10"
+                      />
+                      <Button size="sm" variant="outline" onClick={addChecklistItem} disabled={checklistBusy || !newItem.trim()}>
+                        <Plus className="w-3.5 h-3.5" />
+                      </Button>
+                    </div>
+                  ) : items.length === 0 ? (
+                    <p className="text-xs text-faint">No subtasks.</p>
+                  ) : null}
+                </div>
 
                 {/* Comments */}
                 <div className="px-6 py-4">
