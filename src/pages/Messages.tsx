@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { MessageSquare, ArrowLeft, ExternalLink, Inbox, PenSquare, Search, X } from 'lucide-react';
+import { MessageSquare, ArrowLeft, ExternalLink, Inbox, PenSquare, Search, X, ClipboardList } from 'lucide-react';
 import { Card, CardContent } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { PageHeader } from '../components/ui/PageHeader';
 import { messagesApi, vendorMessagesApi, realtorMessagesApi, tenantsApi, placeLabel, type Message, type MessageThread, type VendorMessage, type VendorThread, type RealtorMessage, type RealtorThread } from '../lib/api';
+import { QuickTaskModal } from '../components/QuickTaskModal';
 import { useToast } from '../context/ToastContext';
+import { useAuth } from '../context/AuthContext';
 import { cn, formatPhone } from '../lib/utils';
 import { MessageThread as ThreadView, type ChatItem } from '../components/MessageThread';
 import type { Tenant } from '../types';
@@ -25,6 +27,9 @@ interface InboxRow {
 
 export function Messages() {
   const { showToast } = useToast();
+  const { hasPermission } = useAuth();
+  const canCreateTask = hasPermission('tasks_create');
+  const [taskOpen, setTaskOpen] = useState(false);
   const [searchParams, setSearchParams] = useSearchParams();
   const [channel, setChannel] = useState<Channel>('tenant');
   const [tenantThreads, setTenantThreads] = useState<MessageThread[]>([]);
@@ -390,10 +395,21 @@ export function Messages() {
                     {openPlace && <span className="font-normal text-muted"> · {openPlace}</span>}
                   </h3>
                   {channel === 'tenant' && (
-                    <Link to={`/tenants/${openId}`} className="ml-auto inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:text-primary-hover whitespace-nowrap">
-                      View profile
-                      <ExternalLink className="h-3.5 w-3.5" />
-                    </Link>
+                    <div className="ml-auto flex items-center gap-3">
+                      {canCreateTask && (
+                        <button
+                          onClick={() => setTaskOpen(true)}
+                          className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:text-primary-hover whitespace-nowrap"
+                        >
+                          <ClipboardList className="h-3.5 w-3.5" />
+                          Create task
+                        </button>
+                      )}
+                      <Link to={`/tenants/${openId}`} className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:text-primary-hover whitespace-nowrap">
+                        View profile
+                        <ExternalLink className="h-3.5 w-3.5" />
+                      </Link>
+                    </div>
                   )}
                 </div>
 
@@ -423,6 +439,18 @@ export function Messages() {
           </CardContent>
         </Card>
       </div>
+
+      {channel === 'tenant' && openId && (
+        <QuickTaskModal
+          isOpen={taskOpen}
+          onClose={() => setTaskOpen(false)}
+          tenantId={openId}
+          contextLabel={openName || 'this tenant'}
+          defaultCategory="tenant"
+          defaultTitle={`Follow up with ${openName}`}
+          defaultDescription={[...messages].reverse().find(m => m.senderRole !== 'office')?.body}
+        />
+      )}
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect, useCallback } from 'react';
-import { Plus, Wrench, Search, Edit2, Trash2, Clock, FileText, Download, User, MapPin, Calendar, ChevronRight, Image, Send, Copy, Check, MessageSquare } from 'lucide-react';
+import { Plus, Wrench, Search, Edit2, Trash2, Clock, FileText, Download, User, MapPin, Calendar, ChevronRight, Image, Send, Copy, Check, MessageSquare, ClipboardList } from 'lucide-react';
 import { StaffThread } from '../components/StaffThread';
 import { Card, CardContent } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
@@ -18,6 +18,7 @@ import type { MaintenanceRequest, MaintenancePriority, MaintenanceStatus, Mainte
 import { STATUS_BADGE, STATUS_LABEL, approvalBadge, tradeLabel, summaryStatusLabel, isWorkComplete } from '../lib/maintenance';
 import { handymenApi, maintenanceApi, expensesApi, vendorSubmissionsApi, type VendorSubmission } from '../lib/api';
 import { SplitInvoiceModal } from '../components/SplitInvoiceModal';
+import { QuickTaskModal } from '../components/QuickTaskModal';
 
 /** Which active handymen may take a job in this category (general sees all). */
 function eligibleHandymen(handymen: Handyman[], category?: string): Handyman[] {
@@ -58,6 +59,7 @@ export function Maintenance() {
   // Maintenance create/edit map to properties_edit; delete to properties_delete.
   const canEditMaintenance = hasPermission('properties_edit');
   const canApproveMaintenance = hasPermission('maintenance_approve');
+  const canCreateTask = hasPermission('tasks_create');
   const canDeleteMaintenance = hasPermission('properties_delete');
   // Splitting an invoice marks jobs paid (properties_edit) and attaches the
   // invoice file to the expenses (finances_expenses), so it needs both.
@@ -103,6 +105,7 @@ export function Maintenance() {
 
   // Detail drawer state.
   const [detailTarget, setDetailTarget] = useState<MaintenanceRequest | null>(null);
+  const [taskTarget, setTaskTarget] = useState<MaintenanceRequest | null>(null);
   const [detailHistory, setDetailHistory] = useState<MaintenanceStatusLog[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
 
@@ -1490,6 +1493,11 @@ export function Maintenance() {
                     <Edit2 className="h-4 w-4 mr-1.5" />Edit
                   </Button>
                 )}
+                {canCreateTask && (
+                  <Button variant="outline" onClick={() => { setDetailTarget(null); setTaskTarget(m); }}>
+                    <ClipboardList className="h-4 w-4 mr-1.5" />Create task
+                  </Button>
+                )}
               </div>
 
               {hasPermission('staff_messaging') && (
@@ -1505,6 +1513,22 @@ export function Maintenance() {
           );
         })()}
       </Modal>
+
+      {/* Create a follow-up task from a work order */}
+      {taskTarget && (
+        <QuickTaskModal
+          isOpen={!!taskTarget}
+          onClose={() => setTaskTarget(null)}
+          maintenanceRequestId={taskTarget.id}
+          tenantId={taskTarget.tenantId || undefined}
+          propertyId={taskTarget.propertyId || undefined}
+          unitId={taskTarget.unitId || undefined}
+          contextLabel={`work order: ${taskTarget.title}`}
+          defaultCategory="maintenance"
+          defaultTitle={`Follow up: ${taskTarget.title}`}
+          defaultDescription={taskTarget.description || undefined}
+        />
+      )}
 
       {/* Vendor invoice form link modal */}
       <Modal
