@@ -392,12 +392,12 @@
 @media (prefers-reduced-transparency: reduce) {
   .backdrop-blur-md,
   .backdrop-blur-sm,
-  .backdrop-blur-\\[2px\\] {
+  .backdrop-blur-\[2px\] {
     backdrop-filter: none !important;
   }
   /* Raise background opacity so text stays readable */
-  header[class*="bg-surface\\/"],
-  nav[class*="bg-surface\\/"] {
+  header[class*="bg-surface/"],
+  nav[class*="bg-surface/"] {
     background-color: var(--color-surface) !important;
   }
 }
