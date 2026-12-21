@@ -4,12 +4,24 @@
 
 import type { D1Database, D1PreparedStatement } from '@cloudflare/workers-types';
 
+// Keep this in sync with the canonical list in src/types/index.ts. The functions
+// build has its own tsconfig and cannot import from src, so the two lists are
+// maintained in parallel. If they drift, the save endpoints silently strip any
+// trade the server does not recognize (handymen/[id].ts, handymen/index.ts), and
+// tenant-portal request categories fall back to 'general'.
 export const MAINTENANCE_TRADES = [
   'plumbing',
   'electrical',
   'hvac',
   'appliance',
   'carpentry',
+  'pest_control',
+  'painting',
+  'landscaping',
+  'roofing',
+  'flooring',
+  'cleaning',
+  'locksmith',
   'general',
   'other',
 ] as const;
