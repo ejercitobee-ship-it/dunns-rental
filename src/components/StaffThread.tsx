@@ -1,8 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Send, AtSign, Pencil, Trash2, Check, Megaphone, Pin, PinOff, X } from 'lucide-react';
+import { Send, AtSign, Pencil, Trash2, Check, Megaphone, Pin, PinOff, X, Paperclip, FileText, Download } from 'lucide-react';
 import { Button } from './ui/Button';
 import { staffApi, type StaffMessage, type StaffScope, type StaffUser, type StaffSeenBy } from '../lib/api';
-import { orderTeamFeed, toggleReaction, STAFF_REACTION_EMOJI } from '../lib/staffAnnouncements';
+import {
+  orderTeamFeed,
+  toggleReaction,
+  STAFF_REACTION_EMOJI,
+  ATTACHMENT_ACCEPT,
+  validateAttachmentFile,
+  formatBytes,
+} from '../lib/staffAnnouncements';
 import { useAuth } from '../context/AuthContext';
 
 /** A real instant (unix seconds) -> short local date and time. */
@@ -86,6 +93,8 @@ export function StaffThread({
 
   const [draft, setDraft] = useState('');
   const [announcementDraft, setAnnouncementDraft] = useState(false);
+  // Files chosen in the composer, uploaded after the announcement is posted.
+  const [pendingFiles, setPendingFiles] = useState<File[]>([]);
   // Users the picker has inserted into the current draft, by name.
   const [picked, setPicked] = useState<ActiveMention[]>([]);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -103,6 +112,7 @@ export function StaffThread({
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -189,19 +199,30 @@ export function StaffThread({
     const body = draft.trim();
     if (!body || sending) return;
     const asAnnouncement = channel && announcementDraft;
+    const files = asAnnouncement ? pendingFiles : [];
     setSending(true);
     try {
-      const msg = await staffApi.post({
+      let msg = await staffApi.post({
         scope,
         recordId,
         body,
         mentions: asAnnouncement ? [] : mentionsIn(body, picked),
         isAnnouncement: asAnnouncement,
       });
+      // Attachments upload to the announcement once it exists; the last upload
+      // returns the message with every attachment on it.
+      for (const file of files) {
+        try {
+          msg = await staffApi.uploadAttachment(msg.id, file);
+        } catch {
+          setError(`Posted, but could not attach ${file.name}.`);
+        }
+      }
       setMessages((prev) => [...prev, msg]);
       setDraft('');
       setPicked([]);
       setAnnouncementDraft(false);
+      setPendingFiles([]);
       setMenuOpen(false);
       if (textareaRef.current) textareaRef.current.style.height = 'auto';
       if (asAnnouncement) window.dispatchEvent(new Event('staff-unread-changed'));
@@ -209,6 +230,30 @@ export function StaffThread({
       setError(asAnnouncement ? 'Could not post that announcement.' : 'Could not send that message.');
     } finally {
       setSending(false);
+    }
+  };
+
+  /** Add files from the picker, rejecting any that fail the type or size check. */
+  const onPickFiles = (list: FileList | null) => {
+    if (!list) return;
+    const accepted: File[] = [];
+    for (const f of Array.from(list)) {
+      const check = validateAttachmentFile({ type: f.type, size: f.size });
+      if (!check.ok) { setError(check.error || 'That file cannot be attached.'); continue; }
+      accepted.push(f);
+    }
+    if (accepted.length) setPendingFiles((prev) => [...prev, ...accepted]);
+  };
+
+  const removePending = (idx: number) =>
+    setPendingFiles((prev) => prev.filter((_, i) => i !== idx));
+
+  const removeAttachment = async (messageId: string, attachmentId: string) => {
+    if (!window.confirm('Remove this attachment? This cannot be undone.')) return;
+    try {
+      replaceMessage(await staffApi.removeAttachment(messageId, attachmentId));
+    } catch {
+      setError('Could not remove that attachment.');
     }
   };
 
@@ -330,6 +375,54 @@ export function StaffThread({
     </div>
   );
 
+  /** Attachments on an announcement: image thumbnails and file chips, each a
+   * download link. The author or a moderator can remove one. */
+  const attachmentList = (m: StaffMessage) => {
+    if (m.attachments.length === 0) return null;
+    const canRemove = m.mine || canModerate;
+    return (
+      <div className="mt-2.5 flex flex-wrap gap-2">
+        {m.attachments.map((a) => (
+          <div key={a.id} className="relative">
+            {a.isImage ? (
+              <a
+                href={a.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                title={a.name}
+                className="block overflow-hidden rounded-lg border border-gold-line bg-surface"
+              >
+                <img src={a.url} alt={a.name} loading="lazy" className="h-24 w-24 object-cover" />
+              </a>
+            ) : (
+              <a
+                href={a.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center gap-2 rounded-lg border border-gold-line bg-surface px-3 py-2 text-sm text-ink hover:border-line-strong"
+              >
+                <FileText className="h-4 w-4 shrink-0 text-warning" />
+                <span className="max-w-[160px] truncate">{a.name}</span>
+                <span className="text-[11px] text-faint">{formatBytes(a.size)}</span>
+                <Download className="h-3.5 w-3.5 text-muted" />
+              </a>
+            )}
+            {canRemove && (
+              <button
+                type="button"
+                onClick={() => removeAttachment(m.id, a.id)}
+                title="Remove attachment"
+                className="absolute -right-1.5 -top-1.5 rounded-full border border-line bg-surface p-0.5 text-faint shadow-sm hover:text-danger"
+              >
+                <X className="h-3 w-3" />
+              </button>
+            )}
+          </div>
+        ))}
+      </div>
+    );
+  };
+
   /** A full-width announcement card: badge, accent, acknowledgment, reactions. */
   const renderAnnouncement = (m: StaffMessage) => (
     <div
@@ -379,6 +472,8 @@ export function StaffThread({
         <span>{formatWhen(m.createdAt)}</span>
         {m.edited && <span className="italic">(edited)</span>}
       </div>
+
+      {attachmentList(m)}
 
       {reactionRow(m)}
 
@@ -514,6 +609,49 @@ export function StaffThread({
             <span className="font-medium">Post as an announcement</span>
             <span className="text-muted">pins to the top and notifies the whole team</span>
           </label>
+        )}
+
+        {channel && announcementDraft && (
+          <div className="mb-2.5">
+            <input
+              ref={fileInputRef}
+              type="file"
+              multiple
+              accept={ATTACHMENT_ACCEPT}
+              className="hidden"
+              onChange={(e) => { onPickFiles(e.target.files); e.target.value = ''; }}
+            />
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-1.5 text-sm text-ink hover:border-line-strong"
+            >
+              <Paperclip className="h-4 w-4 text-muted" /> Attach files
+            </button>
+            <span className="ml-2 text-xs text-muted">PDF or image, up to 15 MB each.</span>
+            {pendingFiles.length > 0 && (
+              <ul className="mt-2 flex flex-wrap gap-2">
+                {pendingFiles.map((f, i) => (
+                  <li
+                    key={`${f.name}-${i}`}
+                    className="flex items-center gap-1.5 rounded-lg border border-line bg-canvas px-2.5 py-1 text-xs text-ink"
+                  >
+                    <FileText className="h-3.5 w-3.5 text-muted" />
+                    <span className="max-w-[160px] truncate">{f.name}</span>
+                    <span className="text-faint">{formatBytes(f.size)}</span>
+                    <button
+                      type="button"
+                      onClick={() => removePending(i)}
+                      title="Remove"
+                      className="text-faint hover:text-danger"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
         )}
 
         <div className="flex items-end gap-2">

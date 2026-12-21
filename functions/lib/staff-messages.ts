@@ -19,6 +19,70 @@ export const PORTAL_ROLES = ['tenant', 'realtor', 'handyman'] as const;
 
 export const MAX_STAFF_BODY = 4000;
 
+/** Attachment limits. 15 MB matches the tenant note attachment cap. The type
+ * list is PDF plus the common image formats a browser can preview inline. */
+export const MAX_ATTACHMENT_BYTES = 15 * 1024 * 1024;
+export const ALLOWED_ATTACHMENT_TYPES = [
+  'application/pdf',
+  'image/png',
+  'image/jpeg',
+  'image/gif',
+  'image/webp',
+] as const;
+
+export interface AttachmentValidation {
+  ok: boolean;
+  /** A ready to show message when ok is false. */
+  error?: string;
+}
+
+/**
+ * Validate one upload by its content type and size. The server is the real
+ * gate, so this runs before anything touches Drive. Pure, so it is unit tested.
+ */
+export function validateAttachment(contentType: string, size: number): AttachmentValidation {
+  if (!(ALLOWED_ATTACHMENT_TYPES as readonly string[]).includes(contentType)) {
+    return { ok: false, error: 'That file type is not allowed. Attach a PDF or an image (PNG, JPG, GIF, or WebP).' };
+  }
+  if (!Number.isFinite(size) || size <= 0) {
+    return { ok: false, error: 'That file looks empty.' };
+  }
+  if (size > MAX_ATTACHMENT_BYTES) {
+    return { ok: false, error: 'That file is too large. The limit is 15 MB.' };
+  }
+  return { ok: true };
+}
+
+/** True when a content type is an image we can show inline as a thumbnail. */
+export function isImageAttachment(contentType: string | null | undefined): boolean {
+  return typeof contentType === 'string' && contentType.startsWith('image/');
+}
+
+export interface SerializedAttachment {
+  id: string;
+  name: string;
+  /** Served through the existing Drive route, staff gated. */
+  url: string;
+  contentType: string | null;
+  size: number;
+  isImage: boolean;
+  uploadedByName: string | null;
+}
+
+/** Shape one attachment row for the app. Pure, so it is unit tested. */
+export function serializeAttachment(r: Record<string, unknown>): SerializedAttachment {
+  const contentType = (r.content_type as string | null) ?? null;
+  return {
+    id: r.id as string,
+    name: (r.name as string) || 'Attachment',
+    url: `/api/drive/${r.drive_file_id as string}`,
+    contentType,
+    size: (r.size as number) ?? 0,
+    isImage: isImageAttachment(contentType),
+    uploadedByName: (r.uploaded_by_name as string | null) ?? null,
+  };
+}
+
 /** The small, fixed set of reactions a staff message can carry, in the order
  * they render. One toggle per user per emoji. */
 export const STAFF_REACTION_EMOJI = ['👍', '❤️', '🎉', '👀', '✅'] as const;
@@ -145,7 +209,7 @@ export function serializeStaffMessage(
   r: Row,
   viewerId: string,
   mentions: { id: string; name: string }[],
-  extra?: { reactions?: ReactionGroup[]; ack?: AckInfo | null }
+  extra?: { reactions?: ReactionGroup[]; ack?: AckInfo | null; attachments?: SerializedAttachment[] }
 ) {
   return {
     id: r.id as string,
@@ -164,6 +228,7 @@ export function serializeStaffMessage(
     pinned: Boolean(r.pinned),
     reactions: extra?.reactions ?? [],
     ack: extra?.ack ?? null,
+    attachments: extra?.attachments ?? [],
   };
 }
 
@@ -194,6 +259,12 @@ export async function loadStaffMessageById(env: Env, id: string, viewerId: strin
   ).bind(id).all<{ emoji: string; userId: string }>();
   const reactions = groupReactions(reactionRows || [], viewerId);
 
+  const { results: attachmentRows } = await env.DB.prepare(
+    `SELECT id, name, drive_file_id, content_type, size, uploaded_by_name
+       FROM staff_message_attachments WHERE message_id = ? ORDER BY created_at ASC`
+  ).bind(id).all<Record<string, unknown>>();
+  const attachments = (attachmentRows || []).map(serializeAttachment);
+
   let ack: AckInfo | null = null;
   if (m.is_announcement) {
     const { results: ackRows } = await env.DB.prepare(
@@ -209,7 +280,7 @@ export async function loadStaffMessageById(env: Env, id: string, viewerId: strin
     };
   }
 
-  return serializeStaffMessage(m, viewerId, mentions, { reactions, ack });
+  return serializeStaffMessage(m, viewerId, mentions, { reactions, ack, attachments });
 }
 
 /** Every active internal (non-portal) user: the @mention candidate list. */
