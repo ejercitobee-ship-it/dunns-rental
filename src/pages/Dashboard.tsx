@@ -587,6 +587,13 @@ export function Dashboard() {
           ZONE 2b: PACE PAIR — money in (collection) beside money out
           (expense), read as one matched set.
           ================================================================ */}
+      {/* ================================================================
+          TWO-COLUMN BODY: analytics on the left, a sticky Upcoming agenda
+          rail on the right. Below xl it collapses to one column and the rail
+          drops below the analytics.
+          ================================================================ */}
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px] items-start">
+        <div className="space-y-6 min-w-0">
       <div className="grid gap-4 lg:grid-cols-2 items-stretch">
         {/* Rent collection pace — dark feature card, now carrying the Collected figure */}
         <div
@@ -945,75 +952,7 @@ export function Dashboard() {
       </div>
 
       {/* Action center + Upcoming events, lifted above the charts via order-1 */}
-      <div className="grid gap-4 lg:grid-cols-[3fr_2fr] items-start order-1">
-        <Card className={`${PREMIUM_CLASS} overflow-hidden order-2`} style={PREMIUM_STYLE}>
-          <CardHeader>
-            <div className="flex items-center justify-between gap-2">
-              <CardTitle className="flex items-center gap-2.5">
-                <span className="w-10 h-10 rounded-xl bg-primary-soft text-primary grid place-items-center [&_svg]:h-[20px] [&_svg]:w-[20px] shadow-[inset_0_1px_0_rgba(255,255,255,0.5)]"><CalendarDays /></span>
-                Upcoming events
-              </CardTitle>
-              <button type="button" onClick={() => navigate('/calendar')} className="text-xs font-medium text-primary hover:underline flex items-center gap-0.5 flex-shrink-0">View calendar <ArrowRight className="h-3.5 w-3.5" /></button>
-            </div>
-            <div className="flex gap-1 mt-2">
-              {(() => {
-                const t = todayLocalDate();
-                const dleft = (d: string) => Math.round((new Date(d + 'T00:00:00').getTime() - new Date(t + 'T00:00:00').getTime()) / 86400000);
-                const counts = {
-                  all: upcomingActivities.length,
-                  week: upcomingActivities.filter(e => dleft(e.eventDate) <= 7).length,
-                  month: upcomingActivities.filter(e => dleft(e.eventDate) <= 30).length,
-                };
-                return ([['all', `All (${counts.all})`], ['week', `This week (${counts.week})`], ['month', `Next 30 days (${counts.month})`]] as const).map(([key, label]) => (
-                  <button key={key} type="button" onClick={() => setUpcomingTab(key)} className={`px-2.5 py-1 rounded-lg text-[11.5px] font-medium transition-colors ${upcomingTab === key ? 'bg-primary text-white' : 'text-muted hover:bg-canvas'}`}>{label}</button>
-                ));
-              })()}
-            </div>
-          </CardHeader>
-          <CardContent className="p-0">
-            <div className="border-t border-line divide-y divide-line">
-              {upcomingActivities.filter(event => {
-                const t = todayLocalDate();
-                const d = Math.round((new Date(event.eventDate + 'T00:00:00').getTime() - new Date(t + 'T00:00:00').getTime()) / 86400000);
-                return upcomingTab === 'all' ? true : upcomingTab === 'week' ? d <= 7 : d <= 30;
-              }).map(event => {
-                const t = todayLocalDate();
-                const diffMs = new Date(event.eventDate + 'T00:00:00').getTime() - new Date(t + 'T00:00:00').getTime();
-                const daysLeft = Math.round(diffMs / 86400000);
-                const property = event.propertyId ? properties.find(p => p.id === event.propertyId) : null;
-                const catLabel = event.category.replace(/_/g, ' ');
-                const isUrgent = event.priority === 'urgent' || event.priority === 'high';
-                const eventMonth = new Date(event.eventDate + 'T00:00:00').toLocaleString('en-US', { month: 'short' });
-                const eventDay = new Date(event.eventDate + 'T00:00:00').getDate();
-                return (
-                  <div
-                    key={event.id}
-                    className="flex items-center gap-3 px-4 py-3 cursor-pointer hover:bg-canvas/60 transition-colors"
-                    onClick={() => navigate('/calendar')}
-                  >
-                    <div className="w-[38px] h-[38px] rounded-lg bg-canvas flex flex-col items-center justify-center flex-shrink-0">
-                      <span className="text-[9px] uppercase text-faint leading-none tracking-wide">{eventMonth}</span>
-                      <span className="text-[15px] font-semibold text-ink leading-none">{eventDay}</span>
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium text-ink truncate">{event.title}</p>
-                      <div className="flex items-center gap-2 mt-0.5">
-                        <span className="text-xs text-muted capitalize">{catLabel}</span>
-                        {property && <span className="text-xs text-muted">· {property.name || property.address}</span>}
-                      </div>
-                    </div>
-                    <div className="text-right flex-shrink-0">
-                      <Badge variant={daysLeft <= 3 ? (isUrgent ? 'destructive' : 'warning') : 'default'}>
-                        {daysLeft === 0 ? 'Today' : daysLeft === 1 ? 'Tomorrow' : `In ${daysLeft} days`}
-                      </Badge>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </CardContent>
-        </Card>
-
+      <div className="order-1">
         {/* Action center: financial attention, operational attention, and a past-due escalation */}
         <Card className={`${PREMIUM_CLASS} overflow-hidden order-1`} style={PREMIUM_STYLE}>
           <div className="flex items-center justify-between gap-3 px-5 py-3.5 border-b border-line">
@@ -1118,6 +1057,87 @@ export function Dashboard() {
           )}
         </Card>
       </div>
+      </div>
+        </div>
+
+        {/* Right rail: compact Upcoming agenda, sticky beside the analytics */}
+        <aside className="xl:sticky xl:top-6">
+          <Card className={`${PREMIUM_CLASS} overflow-hidden`} style={PREMIUM_STYLE}>
+            <CardHeader>
+              <div className="flex items-center justify-between gap-2">
+                <CardTitle className="flex items-center gap-2.5">
+                  <span className="w-9 h-9 rounded-xl bg-primary-soft text-primary grid place-items-center [&_svg]:h-[18px] [&_svg]:w-[18px] shadow-[inset_0_1px_0_rgba(255,255,255,0.5)]"><CalendarDays /></span>
+                  Upcoming
+                </CardTitle>
+                <button type="button" onClick={() => navigate('/calendar')} className="text-xs font-medium text-primary hover:underline flex items-center gap-0.5 flex-shrink-0">Calendar <ArrowRight className="h-3.5 w-3.5" /></button>
+              </div>
+              <div className="flex gap-1 mt-2">
+                {(() => {
+                  const t = todayLocalDate();
+                  const dleft = (d: string) => Math.round((new Date(d + 'T00:00:00').getTime() - new Date(t + 'T00:00:00').getTime()) / 86400000);
+                  const counts = {
+                    all: upcomingActivities.length,
+                    week: upcomingActivities.filter(e => dleft(e.eventDate) <= 7).length,
+                    month: upcomingActivities.filter(e => dleft(e.eventDate) <= 30).length,
+                  };
+                  return ([['week', `7 days (${counts.week})`], ['month', `30 days (${counts.month})`], ['all', `All (${counts.all})`]] as const).map(([key, label]) => (
+                    <button key={key} type="button" onClick={() => setUpcomingTab(key)} className={`px-2 py-1 rounded-lg text-[11px] font-medium transition-colors ${upcomingTab === key ? 'bg-primary text-white' : 'text-muted hover:bg-canvas'}`}>{label}</button>
+                  ));
+                })()}
+              </div>
+            </CardHeader>
+            <CardContent className="p-0">
+              {(() => {
+                const t = todayLocalDate();
+                const list = upcomingActivities.filter(event => {
+                  const d = Math.round((new Date(event.eventDate + 'T00:00:00').getTime() - new Date(t + 'T00:00:00').getTime()) / 86400000);
+                  return upcomingTab === 'all' ? true : upcomingTab === 'week' ? d <= 7 : d <= 30;
+                });
+                if (list.length === 0) {
+                  return (
+                    <div className="px-4 py-10 text-center border-t border-line">
+                      <span className="w-10 h-10 rounded-full bg-positive-soft text-positive inline-flex items-center justify-center mb-3"><Check className="h-5 w-5" /></span>
+                      <p className="text-sm font-medium text-ink">Nothing coming up</p>
+                      <p className="text-xs text-muted mt-1">No events in this window.</p>
+                    </div>
+                  );
+                }
+                return (
+                  <div className="border-t border-line divide-y divide-line max-h-[calc(100vh-230px)] overflow-y-auto">
+                    {list.map(event => {
+                      const diffMs = new Date(event.eventDate + 'T00:00:00').getTime() - new Date(t + 'T00:00:00').getTime();
+                      const daysLeft = Math.round(diffMs / 86400000);
+                      const property = event.propertyId ? properties.find(p => p.id === event.propertyId) : null;
+                      const catLabel = event.category.replace(/_/g, ' ');
+                      const isUrgent = event.priority === 'urgent' || event.priority === 'high';
+                      const eventMonth = new Date(event.eventDate + 'T00:00:00').toLocaleString('en-US', { month: 'short' });
+                      const eventDay = new Date(event.eventDate + 'T00:00:00').getDate();
+                      return (
+                        <div
+                          key={event.id}
+                          className="flex items-center gap-2.5 px-3.5 py-2.5 cursor-pointer hover:bg-canvas/60 transition-colors"
+                          onClick={() => navigate('/calendar')}
+                        >
+                          <div className="w-[34px] h-[34px] rounded-lg bg-canvas flex flex-col items-center justify-center flex-shrink-0">
+                            <span className="text-[8.5px] uppercase text-faint leading-none tracking-wide">{eventMonth}</span>
+                            <span className="text-[14px] font-semibold text-ink leading-none">{eventDay}</span>
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <p className="text-[13px] font-medium text-ink truncate">{event.title}</p>
+                            <p className="text-[11px] text-muted capitalize truncate mt-0.5">{catLabel}{property ? ` · ${property.name || property.address}` : ''}</p>
+                          </div>
+                          <Badge variant={daysLeft <= 3 ? (isUrgent ? 'destructive' : 'warning') : 'default'} className="flex-shrink-0 whitespace-nowrap text-[10px]">
+                            {daysLeft === 0 ? 'Today' : daysLeft === 1 ? '1d' : `${daysLeft}d`}
+                          </Badge>
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })()}
+            </CardContent>
+          </Card>
+        </aside>
       </div>
 
       {/* Drill-down modal for expense categories */}
