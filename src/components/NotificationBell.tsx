@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { Bell, CheckCheck, ListChecks, Wrench, Users, DollarSign, ClipboardList, FolderKanban, FileText, ShieldCheck, Settings as SettingsIcon, X, type LucideIcon } from 'lucide-react';
 import { mgmtNotificationsApi, type MgmtNotification } from '../lib/api';
@@ -45,7 +46,17 @@ export function NotificationBell({ tone = 'onLight' }: Props) {
   const [count, setCount] = useState(0);
   const [notifications, setNotifications] = useState<MgmtNotification[]>([]);
   const [loading, setLoading] = useState(false);
+  const wrapRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const [coords, setCoords] = useState<{ top: number; right: number } | null>(null);
+
+  const computeCoords = () => {
+    const el = buttonRef.current;
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    setCoords({ top: r.bottom + 8, right: Math.max(8, window.innerWidth - r.right) });
+  };
 
   const loadCount = () => {
     mgmtNotificationsApi.unreadCount()
@@ -75,15 +86,28 @@ export function NotificationBell({ tone = 'onLight' }: Props) {
   };
 
   const toggle = () => {
-    if (!open) loadRecent();
+    if (!open) { loadRecent(); computeCoords(); }
     setOpen(prev => !prev);
   };
 
+  // Keep the portalled panel anchored to the bell as the page scrolls or resizes.
+  useEffect(() => {
+    if (!open) return;
+    const update = () => computeCoords();
+    window.addEventListener('resize', update);
+    window.addEventListener('scroll', update, true);
+    return () => {
+      window.removeEventListener('resize', update);
+      window.removeEventListener('scroll', update, true);
+    };
+  }, [open]);
+
+  // Close on a click outside both the bell and the (portalled) panel.
   useEffect(() => {
     const handler = (e: MouseEvent) => {
-      if (panelRef.current && !panelRef.current.contains(e.target as Node)) {
-        setOpen(false);
-      }
+      const t = e.target as Node;
+      if (wrapRef.current?.contains(t) || panelRef.current?.contains(t)) return;
+      setOpen(false);
     };
     if (open) document.addEventListener('mousedown', handler);
     return () => document.removeEventListener('mousedown', handler);
@@ -107,9 +131,10 @@ export function NotificationBell({ tone = 'onLight' }: Props) {
   };
 
   return (
-    <div ref={panelRef} className="relative">
+    <div ref={wrapRef} className="relative">
       {/* Bell button */}
       <button
+        ref={buttonRef}
         onClick={toggle}
         title="Notifications"
         aria-label={count > 0 ? `${count} unread notifications` : 'Notifications'}
@@ -131,9 +156,14 @@ export function NotificationBell({ tone = 'onLight' }: Props) {
         )}
       </button>
 
-      {/* Dropdown panel */}
-      {open && (
-        <div className="absolute z-50 right-0 top-full mt-2 bg-surface border border-line rounded-xl shadow-[0_16px_48px_-8px_rgba(27,26,23,0.25)] overflow-hidden w-[360px] max-w-[calc(100vw-2rem)]">
+      {/* Dropdown panel — portalled to the body so it is never clipped by an
+          ancestor with overflow-hidden (e.g. the rounded dashboard hero). */}
+      {open && coords && createPortal(
+        <div
+          ref={panelRef}
+          style={{ position: 'fixed', top: coords.top, right: coords.right }}
+          className="z-[60] bg-surface border border-line rounded-xl shadow-[0_16px_48px_-8px_rgba(27,26,23,0.25)] overflow-hidden w-[360px] max-w-[calc(100vw-2rem)]"
+        >
           {/* Header */}
           <div className="flex items-center justify-between px-4 py-3 border-b border-line">
             <h3 className="text-sm font-semibold text-ink">Notifications</h3>
@@ -214,7 +244,8 @@ export function NotificationBell({ tone = 'onLight' }: Props) {
               </button>
             </div>
           )}
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );
