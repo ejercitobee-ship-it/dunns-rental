@@ -5,6 +5,7 @@ import { TextInput, SelectInput } from './ui/FormField';
 import { useApp } from '../context/AppContext';
 import { useToast } from '../context/ToastContext';
 import { todayLocalDate, formatMonthYear } from '../lib/utils';
+import { defaultStatusForMethod, isManuallySettled } from '../lib/paymentStatus';
 import type { LateFee, PaymentMethod } from '../types';
 
 const METHOD_OPTIONS: { value: PaymentMethod; label: string }[] = [
@@ -30,7 +31,7 @@ interface Props {
  * Shared by the tenant profile and the Rent Management Late Fees tab.
  */
 export function MarkLateFeePaidModal({ fee, onClose }: Props) {
-  const { addRentPayment, refreshData } = useApp();
+  const { addRentPayment, refreshData, rentPayments, paymentAllocations } = useApp();
   const { showToast } = useToast();
   const [amount, setAmount] = useState('');
   const [method, setMethod] = useState<PaymentMethod>('zelle');
@@ -39,10 +40,28 @@ export function MarkLateFeePaidModal({ fee, onClose }: Props) {
 
   useEffect(() => {
     if (fee) {
-      setAmount(String(fee.amount));
+      // Pre-fill what is still unpaid, so a second partial payment does not
+      // default to the full fee again. Pending checks count as already recorded
+      // so the same check is not entered twice.
+      const live = new Set(
+        rentPayments.filter(p => p.status === 'paid' || p.status === 'pending').map(p => p.id),
+      );
+      const already = paymentAllocations
+        .filter(a =>
+          a.type === 'late_fee' &&
+          a.leaseId === fee.leaseId &&
+          a.month === fee.month &&
+          a.year === fee.year &&
+          live.has(a.paymentId),
+        )
+        .reduce((sum, a) => sum + a.amount, 0);
+      const remaining = Math.round((fee.amount - already) * 100) / 100;
+      setAmount(String(remaining > 0 ? remaining : fee.amount));
       setMethod('zelle');
       setDate(todayLocalDate());
     }
+    // Only re-seed when a different fee is opened, not on every data refresh.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fee]);
 
   const submit = async () => {
@@ -55,15 +74,18 @@ export function MarkLateFeePaidModal({ fee, onClose }: Props) {
     setBusy(true);
     try {
       const dueDate = `${fee.year}-${String(fee.month).padStart(2, '0')}-01`;
+      // Same rule as Record Payment: a paper check or money order starts Pending
+      // until the bank clears it, so the fee is not counted as collected early.
+      const status = defaultStatusForMethod(method);
       await addRentPayment({
         leaseId: fee.leaseId,
         paidByTenantId: fee.tenantId,
         amount: amt,
         month: fee.month,
         year: fee.year,
-        status: 'paid',
+        status,
         receivedDate: date,
-        paidDate: date,
+        paidDate: status === 'paid' ? date : undefined,
         paymentMethod: method,
         dueDate,
         notes: `Late fee payment (${formatMonthYear(fee.month, fee.year)})`,
@@ -72,7 +94,12 @@ export function MarkLateFeePaidModal({ fee, onClose }: Props) {
         skipPlanLink: true,
       });
       await refreshData();
-      showToast('Late fee marked paid.', 'success');
+      showToast(
+        isManuallySettled(method)
+          ? 'Late fee payment recorded as Pending. It counts as collected once you set it to Succeeded from Payment History.'
+          : 'Late fee marked paid.',
+        'success',
+      );
       onClose();
     } catch (err) {
       showToast((err as Error).message || 'Could not record the late fee payment.', 'error');
@@ -87,7 +114,8 @@ export function MarkLateFeePaidModal({ fee, onClose }: Props) {
         <div className="space-y-4">
           <p className="text-sm text-muted">
             Record the collected late fee for {formatMonthYear(fee.month, fee.year)}. It is counted as Late Fee
-            income. Lower the amount for a partial payment.
+            income. Lower the amount for a partial payment, and record the rest later: payments add up. A check or
+            money order stays Pending until you confirm it cleared.
           </p>
           <TextInput
             label="Amount collected"
