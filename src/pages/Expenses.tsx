@@ -55,7 +55,7 @@ function isInMonth(dateStr: string, month: number, year: number): boolean {
 }
 
 export function Expenses() {
-  const { expenses, incomes, properties, units, rentPayments, leases, tenants, getLeaseTenants, maintenance, utilityAccounts, addExpense, updateExpense, addIncome, updateIncome, deleteExpense, deleteIncome, dispatch, refreshData } = useApp();
+  const { expenses, incomes, properties, units, rentPayments, leases, tenants, getLeaseTenants, maintenance, utilityAccounts, addExpense, updateExpense, addIncome, updateIncome, deleteExpense, deleteIncome, paymentAllocations, dispatch, refreshData } = useApp();
   const { hasPermission } = useAuth();
   const { showToast } = useToast();
   const canAddExpense = hasPermission('finances_expenses');
@@ -421,9 +421,20 @@ export function Expenses() {
         source: i.source, description: i.description, amount: i.amount, tenantName, tenantId: i.tenantId,
       };
     });
+    // What each payment was applied to. A payment whose allocations are ALL late
+    // fees is a late fee payment, not rent, so it must not be labeled "Rent".
+    const kindByPayment = new Map<string, { rent: boolean; lateFee: boolean }>();
+    for (const a of paymentAllocations) {
+      const k = kindByPayment.get(a.paymentId) ?? { rent: false, lateFee: false };
+      if (a.type === 'late_fee') k.lateFee = true; else k.rent = true;
+      kindByPayment.set(a.paymentId, k);
+    }
     const rent: IncomeRow[] = rentPayments
       .filter(p => p.status === 'paid')
       .map(p => {
+        const kind = kindByPayment.get(p.id);
+        const lateFeeOnly = !!kind && kind.lateFee && !kind.rent;
+        const rentAndLateFee = !!kind && kind.lateFee && kind.rent;
         const lease = leases.find(l => l.id === p.leaseId);
         const payer = p.paidByTenantId ? tenants.find(t => t.id === p.paidByTenantId) : undefined;
         const tenantName = payer
@@ -434,8 +445,8 @@ export function Expenses() {
           date: p.paidDate || p.receivedDate || `${p.year}-${String(p.month).padStart(2, '0')}-01`,
           propertyId: lease?.propertyId,
           unitId: lease?.unitId,
-          source: 'rent',
-          description: `Rent`,
+          source: lateFeeOnly ? 'late_fee' : 'rent',
+          description: lateFeeOnly ? 'Late fee' : rentAndLateFee ? 'Rent + late fee' : 'Rent',
           amount: p.amount,
           tenantName,
           tenantId: p.paidByTenantId || undefined,
@@ -444,7 +455,7 @@ export function Expenses() {
       });
     return [...manual, ...rent];
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [incomes, rentPayments, leases, tenants]);
+  }, [incomes, rentPayments, paymentAllocations, leases, tenants]);
 
   // Unique years present in the data, plus the current year so it is always
   // selectable even before the first expense/income of a new year is recorded.

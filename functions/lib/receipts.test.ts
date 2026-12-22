@@ -98,6 +98,26 @@ describe('receipt email', () => {
     expect(text).toContain('Rent period: July 2026');
   });
 
+  it('labels a late fee receipt as a late fee, not rent', async () => {
+    const { receiptEmailHtml, receiptEmailText } = await import('./receipts');
+    const lateFee = {
+      ...data,
+      amount: '$25.00',
+      heading: 'Late fee receipt',
+      periodFieldLabel: 'Late fee for',
+      confirmationText: 'Hi Pat,\n\nWe have received your $25.00 late fee payment for July 2026.',
+    };
+    const html = receiptEmailHtml(lateFee);
+    expect(html).toContain('Late fee receipt');
+    expect(html).toContain('Late fee for');
+    expect(html).toContain('late fee payment for July 2026');
+    expect(html).not.toContain('Rent period');
+    expect(html).not.toContain('>Rent receipt<');
+    const text = receiptEmailText(lateFee);
+    expect(text).toContain('Late fee for: July 2026');
+    expect(text).not.toContain('Rent period');
+  });
+
   it('includes the applied-to breakdown when a payment covers several months', async () => {
     const { receiptEmailHtml, receiptEmailText } = await import('./receipts');
     const multi = {
