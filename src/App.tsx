@@ -50,6 +50,8 @@ const TenantMaintenance = lazy(() => import('./pages/portal/TenantMaintenance').
 const TenantMessages = lazy(() => import('./pages/portal/TenantMessages').then(m => ({ default: m.TenantMessages })));
 const TenantDocuments = lazy(() => import('./pages/portal/TenantDocuments').then(m => ({ default: m.TenantDocuments })));
 const HandymanJobs = lazy(() => import('./pages/portal/HandymanJobs').then(m => ({ default: m.HandymanJobs })));
+const HandymanStatement = lazy(() => import('./pages/portal/HandymanStatement').then(m => ({ default: m.HandymanStatement })));
+const VendorStatementPage = lazy(() => import('./pages/VendorStatementPage').then(m => ({ default: m.VendorStatementPage })));
 const HandymanMessages = lazy(() => import('./pages/portal/HandymanMessages').then(m => ({ default: m.HandymanMessages })));
 const RealtorMessages = lazy(() => import('./pages/portal/RealtorMessages').then(m => ({ default: m.RealtorMessages })));
 const InstallGuide = lazy(() => import('./pages/portal/InstallGuide').then(m => ({ default: m.InstallGuide })));
@@ -263,6 +265,12 @@ function AppRoutes() {
         </PortalRoute>
       } />
 
+      <Route path="/portal/statement" element={
+        <PortalRoute>
+          <PortalLayout><HandymanStatement /></PortalLayout>
+        </PortalRoute>
+      } />
+
       <Route path="/portal/install" element={
         <PortalRoute>
           <PortalLayout><InstallGuide /></PortalLayout>
@@ -368,6 +376,12 @@ function AppRoutes() {
       <Route path="/email/campaigns/:id" element={
         <ProtectedRoute requiredPermission="announcements_send">
           <Layout><EmailCampaignEditor /></Layout>
+        </ProtectedRoute>
+      } />
+
+      <Route path="/vendors/:id/statement" element={
+        <ProtectedRoute requiredPermission="properties_view">
+          <Layout><VendorStatementPage /></Layout>
         </ProtectedRoute>
       } />
 

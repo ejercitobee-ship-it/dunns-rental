@@ -1316,6 +1316,9 @@ export const portalApi = {
   sendMessage: (body: string, file?: File | null): Promise<Message> =>
     postMessageForm('/portal/messages', body, file),
   // A handyman's own thread with the office (vendor messaging).
+  // A handyman's own payment statement for a date range.
+  vendorStatement: (from: string, to: string): Promise<VendorStatementData> =>
+    apiRequest(`/portal/handyman/statement?from=${from}&to=${to}`),
   vendorMessages: (): Promise<{ messages: VendorMessage[] }> => apiRequest('/portal/handyman/messages'),
   vendorMessagesUnread: (): Promise<{ count: number }> => apiRequest('/portal/handyman/messages?count=1'),
   sendVendorMessage: (body: string, file?: File | null): Promise<VendorMessage> =>
@@ -1511,8 +1514,22 @@ export const activityApi = {
   },
 };
 
+/** What one vendor was paid in a date range (the vendor payment statement). */
+export interface VendorStatementData {
+  vendor: { name: string; companyName: string | null; email: string | null; phone: string | null };
+  company: { name: string; lines: string[] };
+  from: string;
+  to: string;
+  rows: { id: string; paidAt: string; title: string; location: string; amount: number }[];
+  total: number;
+  count: number;
+}
+
 export const handymenApi = {
   getAll: (): Promise<Handyman[]> => apiRequest('/handymen'),
+  // Staff view of one vendor's payment statement.
+  statement: (id: string, from: string, to: string): Promise<VendorStatementData> =>
+    apiRequest(`/handymen/${id}/statement?from=${from}&to=${to}`),
   create: (data: HandymanInput): Promise<HandymanInviteResult> =>
     apiRequest('/handymen', { method: 'POST', body: JSON.stringify(data) }),
   update: (id: string, data: HandymanInput): Promise<Handyman> =>
