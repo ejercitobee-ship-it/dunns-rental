@@ -36,6 +36,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       `SELECT * FROM documents
         WHERE tenant_id IN (${placeholders})
           AND name NOT LIKE 'Rent receipt -%'
+          AND name NOT LIKE 'Late fee receipt -%'
           -- Office-only docs (proof-of-payment screenshots) are the landlord's
           -- record, never shown to the tenant. office_only covers new uploads;
           -- the name pattern also hides proofs uploaded before that column.
