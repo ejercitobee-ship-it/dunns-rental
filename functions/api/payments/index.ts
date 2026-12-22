@@ -6,6 +6,7 @@ import { generateReceipt } from '../../lib/receipts';
 import { logActivityStmt, ACTIVITY_LOGGED_HEADER } from '../../lib/activity';
 import { getManagementUserIds, notifyMultiple } from '../../lib/notify';
 import { linkPaymentToInstallment } from '../../lib/payment-plan-link';
+import { recomputeLateFeeStatus } from '../../lib/late-fees';
 
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { env, request } = context;
@@ -155,28 +156,23 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       }
     }
 
-    // If any allocation targets a late fee, update the matching late_fees record
-    // status. This runs in the same batch so the payment + allocation + status
-    // update are atomic.
+    await env.DB.batch(stmts);
+
+    // If any allocation targets a late fee, re-derive that fee's status from
+    // everything actually collected for it. Summing ALL paid late_fee
+    // allocations (not just this payment) means two partial payments add up to
+    // Paid, and a payment that is still Pending (a check that has not cleared)
+    // does not mark the fee collected yet. Status changes later flow through the
+    // same helper.
     if (Array.isArray(allocations)) {
-      const lateFeeAllocs = allocations.filter(a => a.type === 'late_fee');
-      for (const lfa of lateFeeAllocs) {
-        // Look up the late fee for this lease+period to decide paid vs partial.
-        const existing = await env.DB.prepare(
-          'SELECT id, amount, status FROM late_fees WHERE lease_id = ? AND month = ? AND year = ? AND status IN (\'outstanding\', \'partial\')'
-        ).bind(body.leaseId, lfa.month, lfa.year).first<{ id: string; amount: number; status: string }>();
-        if (existing) {
-          const newStatus = lfa.amount >= existing.amount ? 'paid' : 'partial';
-          stmts.push(
-            env.DB.prepare(
-              'UPDATE late_fees SET status = ? WHERE id = ?'
-            ).bind(newStatus, existing.id)
-          );
-        }
+      const feePeriods = new Map<string, { month: number; year: number }>();
+      for (const a of allocations) {
+        if (a.type === 'late_fee') feePeriods.set(`${a.month}|${a.year}`, { month: a.month, year: a.year });
+      }
+      for (const p of feePeriods.values()) {
+        await recomputeLateFeeStatus(env, body.leaseId as string, p.month, p.year);
       }
     }
-
-    await env.DB.batch(stmts);
 
     // Auto-link to payment plan installment if the tenant has an active plan.
     // Skipped when the caller handles the plan explicitly (skipPlanLink), so a

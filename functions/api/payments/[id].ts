@@ -118,23 +118,30 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       if (Math.round(allocTotal * 100) > Math.round(paymentAmount * 100)) {
         return jsonError('Allocation total cannot exceed payment amount', 400);
       }
-
-      // Update late_fees status for any late_fee allocations.
-      const lateFeeAllocs = allocations.filter(a => a.type === 'late_fee' && a.amount > 0);
-      for (const lfa of lateFeeAllocs) {
-        const existing = await env.DB.prepare(
-          'SELECT id, amount, status FROM late_fees WHERE lease_id = ? AND month = ? AND year = ? AND status IN (\'outstanding\', \'partial\')'
-        ).bind(body.leaseId, lfa.month, lfa.year).first<{ id: string; amount: number; status: string }>();
-        if (existing) {
-          const newStatus = lfa.amount >= existing.amount ? 'paid' : 'partial';
-          stmts.push(
-            env.DB.prepare('UPDATE late_fees SET status = ? WHERE id = ?').bind(newStatus, existing.id)
-          );
-        }
-      }
     }
 
+    // Late fees this payment covered BEFORE the edit. If the edit removes or
+    // moves a late_fee allocation, or flips the payment between pending and
+    // paid, that fee's status has to be re-derived too.
+    const { results: oldLateFeeAllocs } = await env.DB.prepare(
+      "SELECT DISTINCT lease_id, month, year FROM payment_allocations WHERE payment_id = ? AND type = 'late_fee'"
+    ).bind(id).all<{ lease_id: string; month: number; year: number }>();
+
     await env.DB.batch(stmts);
+
+    // Re-derive every touched late fee from what is actually collected now. This
+    // sums ALL paid late_fee allocations for the fee, so several partial
+    // payments add up to Paid instead of each being judged on its own.
+    const { results: newLateFeeAllocs } = await env.DB.prepare(
+      "SELECT DISTINCT lease_id, month, year FROM payment_allocations WHERE payment_id = ? AND type = 'late_fee'"
+    ).bind(id).all<{ lease_id: string; month: number; year: number }>();
+    const touched = new Map<string, { lease_id: string; month: number; year: number }>();
+    for (const a of [...(oldLateFeeAllocs || []), ...(newLateFeeAllocs || [])]) {
+      touched.set(`${a.lease_id}|${a.month}|${a.year}`, a);
+    }
+    for (const a of touched.values()) {
+      await recomputeLateFeeStatus(env, a.lease_id, a.month, a.year);
+    }
 
     const [row, allocRows] = await Promise.all([
       env.DB.prepare('SELECT * FROM rent_payments WHERE id = ?').bind(id).first(),

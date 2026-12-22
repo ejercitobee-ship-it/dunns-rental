@@ -77,4 +77,40 @@ describe('recomputeLateFeeStatus', () => {
     await recomputeLateFeeStatus(env, 'lease1', 12, 2026);
     expect(updates).toEqual([]);
   });
+
+  it('several partial payments add up: $10 then $15 of a $25 fee becomes paid', async () => {
+    // After the first $10 the fee is partial. The second payment of $15 is less
+    // than the $25 fee on its own, but the collected total is $25, so it is paid.
+    const first = mockDb({ fee: { id: 'lf1', amount: 25, status: 'outstanding' }, paid: 10 });
+    await recomputeLateFeeStatus(first.env, 'lease1', 12, 2026);
+    expect(first.updates).toEqual([{ status: 'partial', id: 'lf1' }]);
+
+    const second = mockDb({ fee: { id: 'lf1', amount: 25, status: 'partial' }, paid: 25 });
+    await recomputeLateFeeStatus(second.env, 'lease1', 12, 2026);
+    expect(second.updates).toEqual([{ status: 'paid', id: 'lf1' }]);
+  });
+
+  it('only counts allocations on PAID payments, so a pending check does not count', async () => {
+    const sqls: string[] = [];
+    const db = {
+      prepare(sql: string) {
+        sqls.push(sql);
+        return {
+          bind() {
+            return {
+              async first<T>() {
+                if (/FROM late_fees/i.test(sql)) return { id: 'lf1', amount: 25, status: 'outstanding' } as T;
+                return { paid: 0 } as T;
+              },
+              async run() { return { meta: {} }; },
+            };
+          },
+        };
+      },
+    };
+    await recomputeLateFeeStatus({ DB: db } as unknown as Env, 'lease1', 12, 2026);
+    const sumSql = sqls.find(s => /SUM\(pa\.amount\)/i.test(s)) ?? '';
+    expect(sumSql).toMatch(/rp\.status\s*=\s*'paid'/);
+    expect(sumSql).toMatch(/pa\.type\s*=\s*'late_fee'/);
+  });
 });
