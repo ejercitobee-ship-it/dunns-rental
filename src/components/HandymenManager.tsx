@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Plus, Wrench, Mail, Phone, Edit2, UserX, RotateCcw, Trash2 } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Plus, Wrench, Mail, Phone, Edit2, UserX, RotateCcw, Trash2, FileText } from 'lucide-react';
 import { Card, CardContent } from './ui/Card';
 import { Button } from './ui/Button';
 import { Badge } from './ui/Badge';
@@ -204,6 +205,15 @@ export function HandymenManager({ onCountChange }: { onCountChange?: (n: number)
                     >
                       {h.hasLogin ? 'Resend invite' : 'Invite'}
                     </button>
+                  )}
+                  {hasPermission('properties_view') && (
+                    <Link
+                      to={`/vendors/${h.id}/statement`}
+                      className="p-1.5 text-faint hover:text-ink hover:bg-black/[0.05] rounded-md transition-colors"
+                      title="Payment statement"
+                    >
+                      <FileText className="h-4 w-4" />
+                    </Link>
                   )}
                   <button
                     onClick={() => openEdit(h)}

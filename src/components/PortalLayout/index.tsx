@@ -41,6 +41,7 @@ const REALTOR_TABS: Tab[] = [
 
 const HANDYMAN_TABS: Tab[] = [
   { name: 'Jobs', path: '/portal', Icon: Wrench },
+  { name: 'Statement', path: '/portal/statement', Icon: FileText },
   { name: 'Messages', path: '/portal/messages', Icon: MessageSquare },
 ];
 
