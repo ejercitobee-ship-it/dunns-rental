@@ -53,8 +53,8 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       success: true,
       balance: Math.round((bal?.balance ?? 0) * 100) / 100,
     });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };
 
@@ -95,7 +95,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
       success: true,
       balance: Math.round((bal?.balance ?? 0) * 100) / 100,
     });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

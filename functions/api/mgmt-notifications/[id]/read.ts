@@ -18,7 +18,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
 
     if (!result.meta.changes) return jsonError('Notification not found', 404);
     return jsonOk({ success: true });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

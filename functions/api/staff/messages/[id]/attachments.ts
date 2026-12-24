@@ -83,7 +83,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
 
     await env.DB.prepare('DELETE FROM staff_message_attachments WHERE id = ?').bind(attachmentId).run();
     return jsonOk({ success: true, data: await loadStaffMessageById(env, id, auth.id) });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

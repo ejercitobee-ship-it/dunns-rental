@@ -47,8 +47,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     ).bind(tenantId).run();
 
     return jsonOk({ success: true, data: { messages: (results || []).map(serializeMessage) } });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };
 

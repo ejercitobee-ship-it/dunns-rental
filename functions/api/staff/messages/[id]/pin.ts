@@ -29,7 +29,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       .bind(pinned ? 1 : 0, id).run();
 
     return jsonOk({ success: true, data: await loadStaffMessageById(env, id, auth.id) });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

@@ -37,8 +37,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
     const { results } = await env.DB.prepare(query).bind(...binds).all();
     return jsonOk({ success: true, data: (results || []).map(serializeDocument) });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };
 

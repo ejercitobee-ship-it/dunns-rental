@@ -38,8 +38,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       'SELECT id, name, description, permissions, is_system FROM roles ORDER BY is_system DESC, name'
     ).all<RoleRow>();
     return jsonOk({ success: true, data: (results || []).map(serializeRole) });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };
 
@@ -72,7 +72,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       .bind(id)
       .first<RoleRow>();
     return jsonOk({ success: true, data: serializeRole(row as RoleRow) }, 201);
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

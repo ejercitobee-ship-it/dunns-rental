@@ -39,6 +39,7 @@ const CapitalProjects = lazy(() => import('./pages/CapitalProjects').then(m => (
 const Settings = lazy(() => import('./pages/Settings').then(m => ({ default: m.Settings })));
 const Users = lazy(() => import('./pages/Users').then(m => ({ default: m.Users })));
 const Activity = lazy(() => import('./pages/Activity').then(m => ({ default: m.Activity })));
+const ErrorLog = lazy(() => import('./pages/ErrorLog').then(m => ({ default: m.ErrorLog })));
 const Calendar = lazy(() => import('./pages/Calendar').then(m => ({ default: m.Calendar })));
 const Messages = lazy(() => import('./pages/Messages').then(m => ({ default: m.Messages })));
 const ProspectiveTenantDetail = lazy(() => import('./pages/ProspectiveTenantDetail').then(m => ({ default: m.ProspectiveTenantDetail })));
@@ -450,6 +451,13 @@ function AppRoutes() {
       <Route path="/activity" element={
         <ProtectedRoute>
           <Layout><AdminSection><Activity /></AdminSection></Layout>
+        </ProtectedRoute>
+      } />
+
+      {/* Owner only; the page checks and so does the server. */}
+      <Route path="/errors" element={
+        <ProtectedRoute>
+          <Layout><AdminSection><ErrorLog /></AdminSection></Layout>
         </ProtectedRoute>
       } />
 

@@ -54,7 +54,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     ).all();
 
     return jsonOk({ success: true, data: (results || []).map(r => serialize(r as Record<string, unknown>)) });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

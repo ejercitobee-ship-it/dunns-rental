@@ -76,7 +76,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     // back rather than stranding the tenant.
     const { sent, inviteUrl } = await sendInviteLink(env, userId, tenant.first_name, tenant.email, false);
     return jsonOk({ success: true, data: { emailSent: sent, inviteUrl: sent ? undefined : inviteUrl } });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

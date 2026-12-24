@@ -29,7 +29,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     ).bind(newPinned, noteId).run();
 
     return jsonOk({ success: true, isPinned: !!newPinned });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

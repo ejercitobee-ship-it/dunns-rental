@@ -100,7 +100,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         rentDueDay: typeof leaseSpecificDueDay === 'number' ? leaseSpecificDueDay : globalSettings.rentDueDay,
       },
     });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

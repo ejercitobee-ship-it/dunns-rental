@@ -27,7 +27,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         units: (units.results || []).map(u => ({ id: u.id, propertyId: u.property_id, unitNumber: u.unit_number })),
       },
     });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

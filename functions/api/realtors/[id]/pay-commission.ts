@@ -49,7 +49,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     );
 
     return jsonOk({ success: true, data: { expenseId } }, 201);
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

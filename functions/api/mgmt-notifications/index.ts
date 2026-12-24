@@ -37,8 +37,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       page,
       limit,
     });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };
 
@@ -59,7 +59,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     }
 
     return jsonError('Invalid action', 400);
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

@@ -85,7 +85,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
 
     await env.DB.prepare('DELETE FROM tenant_note_attachments WHERE id = ?').bind(attachmentId).run();
     return jsonOk({ success: true });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

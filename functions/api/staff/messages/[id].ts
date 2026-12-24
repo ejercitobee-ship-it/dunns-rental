@@ -83,8 +83,8 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
     }
 
     return jsonOk({ success: true, data: await loadStaffMessageById(env, id, auth.id) });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };
 
@@ -114,7 +114,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
     await env.DB.prepare('DELETE FROM staff_message_attachments WHERE message_id = ?').bind(id).run();
     await env.DB.prepare('DELETE FROM staff_messages WHERE id = ?').bind(id).run();
     return jsonOk({ success: true });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

@@ -20,8 +20,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     if (!row) return jsonError('Payment not found', 404);
     const allocs = (allocRows?.results || []).map(serializeAllocation);
     return jsonOk({ success: true, data: { ...serializePayment(row as Record<string, unknown>), allocations: allocs } });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };
 
@@ -151,8 +151,8 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     syncRentSheet(context);
     const serializedAllocations = (allocRows?.results || []).map(serializeAllocation);
     return jsonOk({ success: true, data: { ...serializePayment(row as Record<string, unknown>), allocations: serializedAllocations } }, 200, { [ACTIVITY_LOGGED_HEADER]: '1' });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };
 
@@ -209,7 +209,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
 
     syncRentSheet(context);
     return jsonOk({ success: true }, 200, { [ACTIVITY_LOGGED_HEADER]: '1' });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

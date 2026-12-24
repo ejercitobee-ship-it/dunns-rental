@@ -31,7 +31,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       success: true,
       data: rows.map((r) => ({ id: r.id, title: r.title, body: r.body ?? undefined, url: r.url ?? undefined })),
     });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

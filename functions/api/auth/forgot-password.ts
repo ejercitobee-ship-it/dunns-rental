@@ -65,7 +65,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     await recordLoginFailure(env, ip);
     return jsonOk({ success: true, message: GENERIC_MESSAGE, emailConfigured });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

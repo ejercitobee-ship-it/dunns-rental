@@ -34,8 +34,8 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     const row = await env.DB.prepare('SELECT * FROM utility_accounts WHERE id = ?').bind(id).first();
     if (!row) return jsonError('Utility account not found', 404);
     return jsonOk({ success: true, data: serializeUtilityAccount(row as Record<string, unknown>) });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };
 
@@ -46,7 +46,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
   try {
     await env.DB.prepare('DELETE FROM utility_accounts WHERE id = ?').bind(params.id as string).run();
     return jsonOk({ success: true });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

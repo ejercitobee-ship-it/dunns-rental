@@ -138,8 +138,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const { results } = await stmt.all();
     const data = (results || []).map(r => serializeTask(r as Record<string, unknown>));
     return jsonOk({ success: true, data });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };
 
@@ -257,7 +257,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
 
     return jsonOk({ success: true, data: serializeTask(row as Record<string, unknown>) }, 201);
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

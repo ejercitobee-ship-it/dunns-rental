@@ -60,7 +60,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const expensesUpdated = Number(results[0]?.meta?.changes ?? 0);
     const maintenanceUpdated = Number(results[1]?.meta?.changes ?? 0);
     return jsonOk({ success: true, data: { canonical: to, expensesUpdated, maintenanceUpdated } });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

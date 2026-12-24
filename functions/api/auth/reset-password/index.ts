@@ -124,7 +124,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
 
     return jsonOk({ success: true, message: 'Password reset successfully' });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

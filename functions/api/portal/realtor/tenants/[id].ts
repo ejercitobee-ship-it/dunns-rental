@@ -54,8 +54,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         : 'approved';
 
     return jsonOk({ success: true, data: { ...serializePortalTenant(row as Record<string, unknown>), unit, approval } });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };
 
@@ -90,7 +90,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
 
     const row = await env.DB.prepare('SELECT * FROM tenants WHERE id = ?').bind(id).first();
     return jsonOk({ success: true, data: serializePortalTenant(row as Record<string, unknown>) });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

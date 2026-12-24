@@ -15,8 +15,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         ORDER BY m.created_at DESC`
     ).all();
     return jsonOk({ success: true, data: (results || []).map(serializeMaintenance) });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };
 
@@ -58,7 +58,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     const row = await env.DB.prepare('SELECT * FROM maintenance_requests WHERE id = ?').bind(id).first();
     return jsonOk({ success: true, data: serializeMaintenance(row as Record<string, unknown>) }, 201);
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

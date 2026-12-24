@@ -18,8 +18,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       .bind(params.id as string).first();
     if (!row) return jsonError('Late fee not found', 404);
     return jsonOk({ success: true, data: serializeLateFee(row as Record<string, unknown>) });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };
 
@@ -93,8 +93,8 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
 
     const row = await env.DB.prepare('SELECT * FROM late_fees WHERE id = ?').bind(id).first();
     return jsonOk({ success: true, data: serializeLateFee(row as Record<string, unknown>) });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };
 
@@ -126,7 +126,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
       }),
     ]);
     return jsonOk({ success: true });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

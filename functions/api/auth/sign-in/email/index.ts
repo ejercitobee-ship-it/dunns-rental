@@ -193,7 +193,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       }),
       { status: 200, headers }
     );
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

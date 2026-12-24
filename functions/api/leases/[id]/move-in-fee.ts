@@ -68,8 +68,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       success: true,
       data: { moveInFeePaid: true, moveInFeePaidDate: paidDate, moveInFeeMethod: method ?? undefined, securityDeposit: amount, receiptDocumentId },
     });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };
 
@@ -178,7 +178,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     );
 
     return jsonOk({ success: true, receiptDocumentId });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

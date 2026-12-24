@@ -27,8 +27,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       'SELECT * FROM household_members WHERE lease_id = ? ORDER BY created_at'
     ).bind(leaseId).all();
     return jsonOk({ success: true, data: (results || []).map(serializeHouseholdMember) });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };
 
@@ -60,7 +60,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     const row = await env.DB.prepare('SELECT * FROM household_members WHERE id = ?').bind(id).first();
     return jsonOk({ success: true, data: serializeHouseholdMember(row as Record<string, unknown>) }, 201);
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

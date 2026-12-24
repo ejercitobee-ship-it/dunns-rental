@@ -73,7 +73,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       success: true,
       data: { id, token, url, emailed, emailedTo: vendorEmail || null },
     }, 201);
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

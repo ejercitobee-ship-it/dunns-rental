@@ -28,8 +28,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     ).all<{ id: string; name: string; email: string; phone: string | null; company_name: string | null }>();
 
     return jsonOk({ success: true, data: results || [] });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };
 
@@ -79,7 +79,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       { success: true, data: { userId, emailSent: res.sent, inviteUrl: res.sent ? undefined : res.inviteUrl } },
       201
     );
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

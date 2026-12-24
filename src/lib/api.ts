@@ -1514,6 +1514,35 @@ export const activityApi = {
   },
 };
 
+/** Error log (owner only): server failures and reported page crashes. */
+export interface ErrorLogEntry {
+  id: string; createdAt: number; source: 'server' | 'page'; feature: string;
+  method: string | null; path: string | null; status: number | null;
+  message: string | null; stack: string | null; userRole: string | null; resolvedAt: number | null;
+}
+export interface ErrorLogData {
+  entries: ErrorLogEntry[]; total: number;
+  summary: { feature: string; count: number; lastAt: number }[];
+}
+export const errorLogApi = {
+  list: (status: 'open' | 'resolved' | 'all' = 'open', feature?: string): Promise<ErrorLogData> =>
+    apiRequest(`/errors?status=${status}${feature ? `&feature=${encodeURIComponent(feature)}` : ''}&limit=100`),
+  resolve: (ids: string[]): Promise<void> =>
+    apiRequest('/errors', { method: 'PUT', body: JSON.stringify({ ids }) }),
+  resolveAll: (): Promise<void> =>
+    apiRequest('/errors', { method: 'PUT', body: JSON.stringify({ all: true }) }),
+  /** Fire and forget: tell the log a page crashed. Never throws. */
+  report: (feature: string, error: Error, path: string): void => {
+    try {
+      void fetch(`${API_BASE}/errors/client`, {
+        method: 'POST', credentials: 'include', keepalive: true,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ feature, message: `${error.name}: ${error.message}`, stack: error.stack, path }),
+      }).catch(() => undefined);
+    } catch { /* reporting must never throw */ }
+  },
+};
+
 /** What one vendor was paid in a date range (the vendor payment statement). */
 export interface VendorStatementData {
   vendor: { name: string; companyName: string | null; email: string | null; phone: string | null };

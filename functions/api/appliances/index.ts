@@ -23,8 +23,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const stmt = propertyId ? env.DB.prepare(query).bind(propertyId) : env.DB.prepare(query);
     const { results } = await stmt.all();
     return jsonOk({ success: true, data: (results || []).map(r => serializeAppliance(r as Record<string, unknown>)) });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };
 
@@ -63,7 +63,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     ).run();
     const row = await env.DB.prepare('SELECT * FROM appliances WHERE id = ?').bind(id).first();
     return jsonOk({ success: true, data: serializeAppliance(row as Record<string, unknown>) }, 201);
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

@@ -73,8 +73,8 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       .bind(id)
       .first<RoleRow>();
     return jsonOk({ success: true, data: serializeRole(row as RoleRow) });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };
 
@@ -101,7 +101,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
 
     await env.DB.prepare('DELETE FROM roles WHERE id = ?').bind(id).run();
     return jsonOk({ success: true });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

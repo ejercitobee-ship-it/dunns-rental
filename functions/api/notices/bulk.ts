@@ -134,7 +134,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       success: true,
       data: { created: created.length, emailed: shouldEmail },
     }, 201);
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

@@ -25,8 +25,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         uploadedBy: (r as Record<string, unknown>).uploaded_by ?? null,
       })),
     });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };
 

@@ -187,7 +187,19 @@ export function jsonError(message: string, status: number): Response {
 
 export const unauthorized = () => jsonError('Authentication required', 401);
 export const forbidden = () => jsonError('You do not have permission to do that', 403);
-export const serverError = () => jsonError('Internal server error', 500);
+/**
+ * Generic 500. Pass the caught error so the real cause is recorded in the error
+ * log: it rides on an internal header that the middleware reads and strips
+ * before the response leaves, so it never reaches the browser.
+ */
+export const serverError = (err?: unknown): Response => {
+  const res = jsonError('Internal server error', 500);
+  if (err !== undefined) {
+    const detail = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
+    res.headers.set('x-internal-error', detail.replace(/[\r\n]+/g, ' ').slice(0, 400));
+  }
+  return res;
+};
 
 // ---------------------------------------------------------------------------
 // Guards — return the SessionUser on success, or a ready-to-return Response.

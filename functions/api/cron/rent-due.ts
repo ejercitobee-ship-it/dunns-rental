@@ -237,7 +237,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       emailed,
       skippedPaidUp,
     });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

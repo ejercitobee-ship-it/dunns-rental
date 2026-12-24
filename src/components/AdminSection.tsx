@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { NavLink } from 'react-router-dom';
-import { Settings, Shield, Upload, ScrollText } from 'lucide-react';
+import { Settings, Shield, Upload, ScrollText, Bug } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { cn } from '../lib/utils';
 
@@ -12,13 +12,14 @@ import { cn } from '../lib/utils';
  * are permission-gated to match the sidebar's old gating exactly.
  */
 export function AdminSection({ children }: { children: ReactNode }) {
-  const { hasModuleAccess, hasPermission } = useAuth();
+  const { hasModuleAccess, hasPermission, isSuperAdmin } = useAuth();
 
   const tabs = ([
     hasModuleAccess('settings') && { to: '/settings', label: 'Settings', icon: Settings },
     hasModuleAccess('users') && { to: '/users', label: 'Users', icon: Shield },
     hasModuleAccess('settings') && { to: '/data-migration', label: 'Data Migration', icon: Upload },
     hasPermission('activity_view') && { to: '/activity', label: 'Activity Logs', icon: ScrollText },
+    isSuperAdmin() && { to: '/errors', label: 'Error Log', icon: Bug },
   ].filter(Boolean)) as { to: string; label: string; icon: LucideIcon }[];
 
   return (

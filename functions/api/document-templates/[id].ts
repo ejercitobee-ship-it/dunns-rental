@@ -32,8 +32,8 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
 
     const row = await env.DB.prepare('SELECT * FROM document_templates WHERE id = ?').bind(id).first();
     return jsonOk({ success: true, data: serializeDocumentTemplate(row as Record<string, unknown>) });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };
 
@@ -49,7 +49,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
 
     await env.DB.prepare('DELETE FROM document_templates WHERE id = ?').bind(id).run();
     return jsonOk({ success: true });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

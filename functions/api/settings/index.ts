@@ -82,8 +82,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
   try {
     return jsonOk({ success: true, data: await loadAll(env) });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };
 
@@ -123,7 +123,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     );
 
     return jsonOk({ success: true, data: await loadAll(env) });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

@@ -78,8 +78,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         checklist,
       },
     });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };
 
@@ -247,8 +247,8 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     ).bind(id).first();
 
     return jsonOk({ success: true, data: serializeTask(row as Record<string, unknown>) });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };
 
@@ -278,7 +278,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
     ]);
 
     return jsonOk({ success: true });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

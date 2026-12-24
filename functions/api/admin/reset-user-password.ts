@@ -34,7 +34,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       tempPassword,
       message: 'Temporary password generated. Share it securely; they must change it at next sign-in.',
     });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

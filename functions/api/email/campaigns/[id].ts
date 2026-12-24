@@ -13,8 +13,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const row = await env.DB.prepare('SELECT * FROM email_campaigns WHERE id = ?').bind(params.id as string).first();
     if (!row) return jsonError('Campaign not found', 404);
     return jsonOk({ success: true, data: serializeEmailCampaign(row as Record<string, unknown>) });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };
 
@@ -55,8 +55,8 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     ]);
     const row = await env.DB.prepare('SELECT * FROM email_campaigns WHERE id = ?').bind(id).first();
     return jsonOk({ success: true, data: serializeEmailCampaign(row as Record<string, unknown>) });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };
 
@@ -78,7 +78,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
       }),
     ]);
     return jsonOk({ success: true });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

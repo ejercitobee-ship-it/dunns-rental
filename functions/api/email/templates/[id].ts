@@ -14,8 +14,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       .bind(params.id as string).first();
     if (!row) return jsonError('Template not found', 404);
     return jsonOk({ success: true, data: serializeEmailTemplate(row as Record<string, unknown>) });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };
 
@@ -54,8 +54,8 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
 
     const row = await env.DB.prepare('SELECT * FROM email_templates WHERE id = ?').bind(id).first();
     return jsonOk({ success: true, data: serializeEmailTemplate(row as Record<string, unknown>) });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };
 
@@ -81,7 +81,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
       }),
     ]);
     return jsonOk({ success: true });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

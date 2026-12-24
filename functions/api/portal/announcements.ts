@@ -42,7 +42,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     ).bind(...(lease ? [lease.property_id, today] : [today])).all();
 
     return jsonOk({ success: true, data: results || [] });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

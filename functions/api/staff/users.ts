@@ -14,7 +14,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
   try {
     return jsonOk({ success: true, data: { users: await internalUsers(env) } });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

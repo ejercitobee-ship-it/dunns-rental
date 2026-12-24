@@ -74,7 +74,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     );
 
     return jsonOk({ success: true, data: job2 });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

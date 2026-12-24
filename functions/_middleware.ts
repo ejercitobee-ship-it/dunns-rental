@@ -2,6 +2,7 @@ import type { PagesFunction } from '@cloudflare/workers-types';
 import { type Env, getSessionUser, renewSessionDb, parseCookies, sessionCookie, jsonError } from './lib/session';
 import { describeAction, logActivity } from './lib/activity';
 import { checkSchema } from './lib/schema-guard';
+import { featureFromPath, logError } from './lib/error-log';
 
 // Per-isolate cache of the HEALTHY state only. Once we confirm the DB schema
 // matches the code we stop probing; while it is behind we keep re-probing so the
@@ -68,7 +69,50 @@ export const onRequest: PagesFunction<Env> = async (context) => {
     }
   }
 
-  const response = await context.next();
+  // Run the endpoint. A crash in one feature is caught here, recorded with the
+  // feature name, and answered with a clean 500 so nothing else is affected.
+  let response: Response;
+  let alreadyLogged = false;
+  try {
+    response = await context.next();
+  } catch (err) {
+    if (!pathname.startsWith('/api/')) throw err;
+    const e = err instanceof Error ? err : new Error(String(err));
+    alreadyLogged = true;
+    context.waitUntil(
+      (async () => {
+        const actor = await getSessionUser(env, request).catch(() => null);
+        await logError(env, {
+          source: 'server', feature: featureFromPath(pathname), method: request.method,
+          path: pathname, status: 500, message: `${e.name}: ${e.message}`, stack: e.stack,
+          userId: actor?.id, userRole: actor?.role,
+        });
+      })().catch(() => { /* never break a request */ })
+    );
+    response = jsonError('Internal server error', 500);
+  }
+
+  // Record handled failures too (endpoints that caught an error and answered
+  // 500). The real cause rides on an internal header; strip it so it never
+  // reaches the browser.
+  if (!alreadyLogged && pathname.startsWith('/api/') && response.status >= 500 && response.status !== 503 && pathname !== '/api/errors/client') {
+    const detail = response.headers.get('x-internal-error');
+    context.waitUntil(
+      (async () => {
+        const actor = await getSessionUser(env, request).catch(() => null);
+        await logError(env, {
+          source: 'server', feature: featureFromPath(pathname), method: request.method,
+          path: pathname, status: response.status,
+          message: detail || 'The server reported an error (no further detail)',
+          userId: actor?.id, userRole: actor?.role,
+        });
+      })().catch(() => { /* never break a request */ })
+    );
+  }
+  if (response.headers.has('x-internal-error')) {
+    response = new Response(response.body, response);
+    response.headers.delete('x-internal-error');
+  }
 
   if (origin) {
     response.headers.set('Access-Control-Allow-Origin', origin);

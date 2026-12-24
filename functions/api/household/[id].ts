@@ -23,8 +23,8 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
 
     const row = await env.DB.prepare('SELECT * FROM household_members WHERE id = ?').bind(id).first();
     return jsonOk({ success: true, data: serializeHouseholdMember(row as Record<string, unknown>) });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };
 
@@ -40,7 +40,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
     if (!existing) return jsonError('Household member not found', 404);
     await env.DB.prepare('DELETE FROM household_members WHERE id = ?').bind(id).run();
     return jsonOk({ success: true });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

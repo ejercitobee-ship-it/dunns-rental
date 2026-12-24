@@ -45,8 +45,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     ).bind(handyman.id).run();
 
     return jsonOk({ success: true, data: { messages: (results || []).map(serializeHandymanMessage) } });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };
 

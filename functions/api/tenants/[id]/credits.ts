@@ -49,8 +49,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       balance: Math.round((balanceRow?.balance ?? 0) * 100) / 100,
       entries: (entries.results || []).map(serialize),
     });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };
 
@@ -105,7 +105,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       id,
       balance: Math.round((bal?.balance ?? 0) * 100) / 100,
     });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

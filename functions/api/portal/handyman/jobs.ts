@@ -47,7 +47,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const mine = (mineRows.results || []).map((r) => serializeJob(r));
 
     return jsonOk({ success: true, data: { available, mine } });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

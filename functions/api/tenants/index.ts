@@ -31,8 +31,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
          ORDER BY t.created_at DESC`;
     const { results } = await env.DB.prepare(sql).all();
     return jsonOk({ success: true, data: (results || []).map(serializeTenant) });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };
 
@@ -104,7 +104,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const row = await env.DB.prepare('SELECT * FROM tenants WHERE id = ?').bind(id).first();
     syncRentSheet(context);
     return jsonOk({ success: true, data: serializeTenant(row as Record<string, unknown>) }, 201);
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

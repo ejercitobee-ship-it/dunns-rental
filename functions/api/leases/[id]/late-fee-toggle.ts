@@ -34,7 +34,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     ]);
 
     return jsonOk({ success: true, lateFeeEnabled: enabled });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

@@ -36,8 +36,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         items: (itemRows || []).map((r) => serializeInspectionItem(r as Record<string, unknown>)),
       },
     });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };
 
@@ -121,8 +121,8 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         items: (itemRows || []).map((r) => serializeInspectionItem(r as Record<string, unknown>)),
       },
     });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };
 
@@ -135,7 +135,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
   try {
     await env.DB.prepare('DELETE FROM inspections WHERE id = ?').bind(params.id as string).run();
     return jsonOk({ success: true });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

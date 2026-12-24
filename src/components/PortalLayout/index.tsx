@@ -8,6 +8,7 @@ import { portalApi, type PortalAnnouncement } from '../../lib/api';
 import { cn } from '../../lib/utils';
 import { useScrolled } from '../../lib/useScrolled';
 import { PageTransition } from '../PageTransition';
+import { PageErrorBoundary } from '../PageErrorBoundary';
 
 // The portal shell for tenants and realtors. This is a separate world from
 // the management app: it does not import Layout or AppContext, so a portal
@@ -143,7 +144,7 @@ export function PortalLayout({ children }: PortalLayoutProps) {
 
       <main className="max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-8 pb-28">
         <InstallPrompt />
-        <PageTransition>{children}</PageTransition>
+        <PageErrorBoundary><PageTransition>{children}</PageTransition></PageErrorBoundary>
       </main>
 
       {/* Native app: fixed bottom tab bar for every portal role. */}

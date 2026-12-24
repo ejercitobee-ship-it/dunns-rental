@@ -12,7 +12,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     ).bind(auth.id).first<{ count: number }>();
 
     return jsonOk({ count: row?.count || 0 });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

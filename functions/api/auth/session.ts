@@ -19,8 +19,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       return jsonError('No session', 401);
     }
     return jsonOk({ success: true, user });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };
 
@@ -34,7 +34,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       await env.DB.prepare('DELETE FROM session WHERE token = ?').bind(token).run();
     }
     return jsonOk({ success: true }, 200, { 'Set-Cookie': clearSessionCookie(request.url) });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

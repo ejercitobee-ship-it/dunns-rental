@@ -13,8 +13,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       'SELECT * FROM utility_accounts ORDER BY created_at DESC'
     ).all();
     return jsonOk({ success: true, data: (results || []).map(serializeUtilityAccount) });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };
 
@@ -45,7 +45,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       .run();
     const row = await env.DB.prepare('SELECT * FROM utility_accounts WHERE id = ?').bind(id).first();
     return jsonOk({ success: true, data: serializeUtilityAccount(row as Record<string, unknown>) }, 201);
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

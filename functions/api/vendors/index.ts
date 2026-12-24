@@ -22,7 +22,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         ORDER BY total DESC`
     ).all<{ name: string; count: number; total: number }>();
     return jsonOk({ success: true, data: results || [] });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

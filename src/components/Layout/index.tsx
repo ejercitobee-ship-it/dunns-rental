@@ -37,6 +37,7 @@ import { ProfileModal } from '../ProfileModal';
 import { BackToTop } from '../BackToTop';
 import { CommandPalette } from '../CommandPalette';
 import { PageTransition } from '../PageTransition';
+import { PageErrorBoundary } from '../PageErrorBoundary';
 
 // Three-tier navigation model:
 //   Section  → a labeled, optionally collapsible group (Workspace, Property
@@ -311,7 +312,7 @@ export function Layout({ children }: LayoutProps) {
           'Settings', '/settings', Settings,
           hasModuleAccess('settings') || hasModuleAccess('users') || hasPermission('activity_view'),
           0,
-          ['/users', '/data-migration', '/activity'],
+          ['/users', '/data-migration', '/activity', '/errors'],
         ),
       ],
     },
@@ -770,7 +771,7 @@ export function Layout({ children }: LayoutProps) {
             the warm glows the glass cards refract. */}
         <div className="staff-surface relative p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto">
           <div className="staff-ambient" aria-hidden />
-          <PageTransition>{children}</PageTransition>
+          <PageErrorBoundary><PageTransition>{children}</PageTransition></PageErrorBoundary>
         </div>
       </main>
 

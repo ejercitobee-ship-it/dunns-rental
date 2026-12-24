@@ -36,7 +36,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     );
 
     return jsonOk({ success: true, data: { status: 'processing', recipientCount: result.recipientCount } });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

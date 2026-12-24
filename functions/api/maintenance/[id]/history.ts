@@ -33,7 +33,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     }));
 
     return jsonOk({ success: true, data });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

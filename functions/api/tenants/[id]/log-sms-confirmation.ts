@@ -51,7 +51,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }).run();
 
     return jsonOk({ success: true }, 200, { [ACTIVITY_LOGGED_HEADER]: '1' });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };
