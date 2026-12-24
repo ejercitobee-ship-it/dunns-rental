@@ -177,8 +177,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     ).bind(id).first<Record<string, unknown>>();
 
     return jsonOk({ success: true, data: updated ? serializeSub(updated) : null });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };
 

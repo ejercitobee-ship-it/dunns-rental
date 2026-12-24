@@ -35,8 +35,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
     const data = (results || []).map(r => serializeProject(r as Record<string, unknown>));
     return jsonOk({ success: true, data });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };
 
@@ -113,7 +113,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
     return jsonOk({ success: true, data: serializeProject(row as Record<string, unknown>) }, 201);
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

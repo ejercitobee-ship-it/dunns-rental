@@ -18,8 +18,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     ).bind(evictionId).all();
 
     return jsonOk({ success: true, data: (results || []).map(r => serializeEvictionCost(r as Record<string, unknown>)) });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };
 
@@ -67,7 +67,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     ]);
 
     return jsonOk({ success: true, data: { id } }, 201);
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

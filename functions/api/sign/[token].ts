@@ -29,7 +29,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       success: true,
       data: { firstName: applicant.first_name, status: applicant.status, documents, uploaded },
     });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

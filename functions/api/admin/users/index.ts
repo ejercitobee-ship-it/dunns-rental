@@ -89,8 +89,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         ORDER BY u.created_at DESC`
     ).all<UserRow>();
     return jsonOk({ success: true, data: (results || []).map(serializeUser) });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };
 
@@ -192,7 +192,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       },
       201
     );
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

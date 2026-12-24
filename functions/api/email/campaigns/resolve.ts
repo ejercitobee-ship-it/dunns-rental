@@ -16,7 +16,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const filter = (await request.json()) as RecipientFilter;
     const recipients = await resolveRecipients(env, filter || {});
     return jsonOk({ success: true, data: { count: recipients.length, recipients } });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

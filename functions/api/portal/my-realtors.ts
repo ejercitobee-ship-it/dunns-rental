@@ -30,7 +30,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       success: true,
       data: (results || []).map(r => ({ name: r.name, email: r.email, phone: r.phone, photoUrl: r.image ? `/api/photo/${r.image}` : null })),
     });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

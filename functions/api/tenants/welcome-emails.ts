@@ -64,7 +64,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
 
     return jsonOk({ sent, skipped, failed: errors.length, errors });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

@@ -92,7 +92,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         allocations: (allocResults || []).map(serializeAllocation),
       },
     });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

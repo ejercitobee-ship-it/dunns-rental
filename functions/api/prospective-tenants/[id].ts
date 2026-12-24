@@ -11,8 +11,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const row = await getProspective(env, params.id as string);
     if (!row) return jsonError('Applicant not found', 404);
     return jsonOk({ success: true, data: serializeProspective(row) });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };
 
@@ -47,8 +47,8 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
 
     const row = await getProspective(env, id);
     return jsonOk({ success: true, data: serializeProspective(row as Record<string, unknown>) });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };
 
@@ -60,7 +60,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
   try {
     await env.DB.prepare('DELETE FROM prospective_tenants WHERE id = ?').bind(params.id as string).run();
     return jsonOk({ success: true });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

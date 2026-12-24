@@ -49,7 +49,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         createdAt: r.created_at,
       })),
     });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

@@ -31,8 +31,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         ) COLLATE NOCASE`
     ).all();
     return jsonOk({ success: true, data: (results || []).map(serializeVendor) });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };
 
@@ -101,7 +101,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     const created = await env.DB.prepare('SELECT * FROM vendors WHERE id = ?').bind(id).first();
     return jsonOk({ success: true, data: serializeVendor(created as Record<string, unknown>) }, 201);
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

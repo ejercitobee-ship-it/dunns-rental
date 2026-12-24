@@ -30,7 +30,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         };
       }),
     });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

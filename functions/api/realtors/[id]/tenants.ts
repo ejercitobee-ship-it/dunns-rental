@@ -24,7 +24,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     const row = await createTenantForRealtor(env, realtorId, valid.value);
     return jsonOk({ success: true, data: serializeTenant(row) }, 201);
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

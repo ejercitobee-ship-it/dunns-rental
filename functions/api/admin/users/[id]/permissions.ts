@@ -26,8 +26,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         grantedAt: r.granted_at,
       })),
     });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };
 
@@ -94,8 +94,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     await env.DB.batch(stmts);
 
     return jsonOk({ success: true, granted: body.permissions.length });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };
 
@@ -137,7 +137,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
     await env.DB.batch(stmts);
 
     return jsonOk({ success: true, revoked: body.permissions.length });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

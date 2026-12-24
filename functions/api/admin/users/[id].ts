@@ -101,8 +101,8 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
 
     const updated = await loadUser(env, id);
     return jsonOk({ success: true, data: serializeUser(updated as UserRow) });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };
 
@@ -156,7 +156,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
     await env.DB.batch(statements);
 
     return jsonOk({ success: true });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

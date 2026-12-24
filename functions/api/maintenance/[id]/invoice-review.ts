@@ -150,7 +150,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     const row = await env.DB.prepare('SELECT * FROM maintenance_requests WHERE id = ?').bind(id).first();
     return jsonOk({ success: true, data: serializeMaintenance(row as Record<string, unknown>) });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

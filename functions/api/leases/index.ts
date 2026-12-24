@@ -53,8 +53,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   try {
     const { results } = await env.DB.prepare('SELECT * FROM leases ORDER BY created_at DESC').all();
     return jsonOk({ success: true, data: await withLeaseDetails(env, results || []) });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };
 
@@ -274,7 +274,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       ).catch(() => {})
     );
     return jsonOk({ success: true, data }, 201);
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

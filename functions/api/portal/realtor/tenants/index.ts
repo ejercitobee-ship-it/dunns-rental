@@ -63,8 +63,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         };
       }),
     });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };
 
@@ -110,7 +110,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       if (err instanceof RentBelowFloor) return jsonError(err.message, 400);
       throw err;
     }
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

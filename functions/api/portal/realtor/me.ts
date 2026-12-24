@@ -38,7 +38,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         tenantsInWindow,
       },
     });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

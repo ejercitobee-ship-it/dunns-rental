@@ -42,7 +42,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     })());
 
     return jsonOk({ success: true });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

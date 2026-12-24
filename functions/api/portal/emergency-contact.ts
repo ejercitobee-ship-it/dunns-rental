@@ -39,7 +39,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     ).bind(name, phone || null, relationship || null, tenantId).run();
 
     return jsonOk({ success: true, data: { name, phone, relationship } });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

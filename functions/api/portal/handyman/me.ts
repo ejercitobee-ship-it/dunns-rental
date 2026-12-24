@@ -29,8 +29,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const profile = await loadProfile(env, handyman.id);
     if (!profile) return jsonError('Profile not found', 404);
     return jsonOk({ success: true, data: profile });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };
 
@@ -73,7 +73,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     const profile = await loadProfile(env, handyman.id);
     if (!profile) return serverError();
     return jsonOk({ success: true, data: profile });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

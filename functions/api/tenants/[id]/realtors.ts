@@ -33,8 +33,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         accessEndsOn: realtorAccessEndsOn(r.lease_start ?? undefined, r.linked_on),
       })),
     });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };
 
@@ -64,8 +64,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     ).bind(crypto.randomUUID(), tenantId, body.realtorUserId).run();
 
     return jsonOk({ success: true }, 201);
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };
 
@@ -82,7 +82,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
       .bind(params.id as string, realtorUserId)
       .run();
     return jsonOk({ success: true });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

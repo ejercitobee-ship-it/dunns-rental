@@ -20,8 +20,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       .first();
     if (!row) return jsonError('Request not found', 404);
     return jsonOk({ success: true, data: serializeMaintenance(row as Record<string, unknown>) });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };
 
@@ -155,8 +155,8 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       WHERE m.id = ?`).bind(id).first();
     if (!row) return jsonError('Request not found', 404);
     return jsonOk({ success: true, data: serializeMaintenance(row as Record<string, unknown>) }, 200, { [ACTIVITY_LOGGED_HEADER]: '1' });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };
 
@@ -191,7 +191,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
     ]);
 
     return jsonOk({ success: true });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

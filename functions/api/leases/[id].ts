@@ -19,8 +19,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     if (!row) return jsonError('Lease not found', 404);
     const [data] = await withLeaseDetails(env, [row as Record<string, unknown>]);
     return jsonOk({ success: true, data });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };
 
@@ -288,8 +288,8 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     const [data] = await withLeaseDetails(env, [row as Record<string, unknown>]);
     syncRentSheet(context);
     return jsonOk({ success: true, data }, 200, { [ACTIVITY_LOGGED_HEADER]: '1' });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };
 
@@ -325,7 +325,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
     try { await env.DB.prepare('DELETE FROM lease_notifications WHERE lease_id = ?').bind(id).run(); } catch { /* table may not exist */ }
     syncRentSheet(context);
     return jsonOk({ success: true }, 200, { [ACTIVITY_LOGGED_HEADER]: '1' });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

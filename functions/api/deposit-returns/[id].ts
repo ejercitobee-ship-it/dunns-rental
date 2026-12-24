@@ -29,8 +29,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         deductions: (deductionRows || []).map((d) => serializeDepositDeduction(d as Record<string, unknown>)),
       },
     });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };
 
@@ -133,8 +133,8 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         deductions: (deductionRows || []).map((d) => serializeDepositDeduction(d as Record<string, unknown>)),
       },
     });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };
 
@@ -149,7 +149,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
     // Deductions are cascade-deleted by the FK constraint
     await env.DB.prepare('DELETE FROM deposit_returns WHERE id = ?').bind(id).run();
     return jsonOk({ success: true });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

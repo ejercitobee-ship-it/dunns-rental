@@ -116,8 +116,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       success: true,
       data: (notes || []).map(n => serializeNote(n, attachmentsByNote.get(n.id) || [])),
     });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };
 
@@ -161,7 +161,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     if (!row) return serverError();
 
     return jsonOk({ success: true, data: serializeNote(row) }, 201);
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

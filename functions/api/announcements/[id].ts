@@ -55,8 +55,8 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     await env.DB.batch(stmts);
 
     return jsonOk({ success: true });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };
 
@@ -82,7 +82,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
     ]);
 
     return jsonOk({ success: true });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

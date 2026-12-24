@@ -9,7 +9,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   if (auth instanceof Response) return auth;
   try {
     return jsonOk({ success: true, data: { connected: await isDriveConnected(env) } });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

@@ -26,7 +26,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       .bind(JSON.stringify(hashes), auth.id).run();
 
     return jsonOk({ success: true, data: { backupCodes } });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

@@ -20,7 +20,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     const account = auth.email || auth.id;
     return jsonOk({ success: true, data: { secret, otpauthUrl: otpauthUrl(secret, account) } });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

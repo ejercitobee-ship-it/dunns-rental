@@ -51,7 +51,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         waiting: r.waiting ?? 0,
       },
     });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

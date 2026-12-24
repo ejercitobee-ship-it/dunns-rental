@@ -22,8 +22,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         ORDER BY a.created_at DESC`
     ).all();
     return jsonOk({ success: true, data: results || [] });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };
 
@@ -153,7 +153,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       success: true,
       data: { ids, recipientCount: tenants.length },
     }, 201);
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

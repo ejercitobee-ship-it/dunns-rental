@@ -25,8 +25,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     ).bind(crypto.randomUUID(), id, auth.id).run();
 
     return jsonOk({ success: true, data: await loadStaffMessageById(env, id, auth.id) });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };
 
@@ -55,7 +55,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const team = await internalUsers(env);
     const seen = computeSeenBy(team, ackIds, msg.author_id);
     return jsonOk({ success: true, data: seen });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

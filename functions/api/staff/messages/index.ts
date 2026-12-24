@@ -167,8 +167,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     ).bind(auth.id, scope, recordId || null).run();
 
     return jsonOk({ success: true, data: { scope, recordId: recordId || null, messages } });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };
 
@@ -248,7 +248,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       all.filter((m) => m.id === id)
     );
     return jsonOk({ success: true, data: message }, 201);
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

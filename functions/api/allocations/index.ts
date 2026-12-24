@@ -16,7 +16,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       'SELECT * FROM payment_allocations ORDER BY year, month'
     ).all();
     return jsonOk({ success: true, data: (results || []).map(serializeAllocation) });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

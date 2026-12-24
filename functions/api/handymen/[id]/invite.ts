@@ -45,7 +45,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     const { sent, inviteUrl } = await sendInviteLink(env, userId, firstName, h.email, false);
     return jsonOk({ success: true, data: { emailSent: sent, inviteUrl: sent ? undefined : inviteUrl } });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

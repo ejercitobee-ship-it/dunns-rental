@@ -76,8 +76,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     ).bind(...binds).all();
 
     return jsonOk({ success: true, data: (results || []).map((r) => serializePortalRequest(r as Record<string, unknown>)) });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };
 
@@ -186,7 +186,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     const row = await env.DB.prepare('SELECT * FROM maintenance_requests WHERE id = ?').bind(id).first();
     return jsonOk({ success: true, data: serializeMaintenance(row as Record<string, unknown>) }, 201);
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

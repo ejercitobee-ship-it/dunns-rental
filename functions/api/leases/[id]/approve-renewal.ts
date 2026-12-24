@@ -109,7 +109,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     syncRentSheet(context);
     return jsonOk({ success: true, status: 'approved', newLeaseId });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

@@ -38,8 +38,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         messages: (results || []).map(serializeHandymanMessage),
       },
     });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };
 

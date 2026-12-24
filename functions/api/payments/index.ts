@@ -18,8 +18,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       'SELECT * FROM rent_payments ORDER BY created_at DESC'
     ).all();
     return jsonOk({ success: true, data: (results || []).map(serializePayment) });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };
 
@@ -231,7 +231,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     const serializedAllocations = (allocRows?.results || []).map(serializeAllocation);
     return jsonOk({ success: true, data: { ...serializePayment(row as Record<string, unknown>), allocations: serializedAllocations } }, 201, { [ACTIVITY_LOGGED_HEADER]: '1' });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

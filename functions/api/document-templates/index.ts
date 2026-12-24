@@ -18,8 +18,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       success: true,
       data: (results || []).map(r => serializeDocumentTemplate(r as Record<string, unknown>)),
     });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };
 

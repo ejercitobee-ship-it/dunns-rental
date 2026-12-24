@@ -23,7 +23,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     await env.DB.prepare('UPDATE user SET totp_secret = NULL, totp_enabled = 0, backup_codes = NULL WHERE id = ?')
       .bind(auth.id).run();
     return jsonOk({ success: true });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

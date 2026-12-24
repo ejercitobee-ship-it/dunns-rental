@@ -80,8 +80,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     }
 
     return jsonOk(results?.map(n => serialize(n, byNote.get(n.id) || [])) || []);
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };
 
@@ -130,8 +130,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       authorName: auth.name || null,
       attachments: [],
     }, 201);
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };
 
@@ -176,8 +176,8 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     ]);
 
     return jsonOk({ success: true });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };
 
@@ -218,7 +218,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
     ]);
 
     return jsonOk({ success: true });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

@@ -16,7 +16,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       url: '/portal',
     });
     return jsonOk({ success: true });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

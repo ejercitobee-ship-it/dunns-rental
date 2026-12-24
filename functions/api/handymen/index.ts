@@ -25,8 +25,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         ORDER BY h.is_active DESC, h.name`
     ).all();
     return jsonOk({ success: true, data: (results || []).map(serializeHandyman) });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };
 
@@ -83,7 +83,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       { success: true, data: { handyman: serializeHandyman(row as Record<string, unknown>), emailSent, inviteUrl } },
       201
     );
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

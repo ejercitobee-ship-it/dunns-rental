@@ -59,7 +59,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
 
     const tags = (results || []).map(r => ({ id: r.id, name: r.name }));
     return jsonOk({ success: true, data: tags });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

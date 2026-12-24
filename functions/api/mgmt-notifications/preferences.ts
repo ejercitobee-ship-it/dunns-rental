@@ -48,8 +48,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     }
 
     return jsonOk({ preferences: prefs, categories: ALL_CATEGORIES });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };
 
@@ -76,7 +76,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
 
     if (stmts.length) await env.DB.batch(stmts);
     return jsonOk({ success: true });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

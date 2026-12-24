@@ -22,7 +22,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const statement = await loadVendorStatement(env, params.id as string, from, to);
     if (!statement) return jsonError('Vendor not found', 404);
     return jsonOk({ success: true, data: statement });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

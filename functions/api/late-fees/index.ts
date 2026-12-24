@@ -31,8 +31,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       : env.DB.prepare(query);
     const { results } = await stmt.all();
     return jsonOk({ success: true, data: (results || []).map(serializeLateFee) });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };
 
@@ -121,7 +121,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     const row = await env.DB.prepare('SELECT * FROM late_fees WHERE id = ?').bind(id).first();
     return jsonOk({ success: true, data: serializeLateFee(row as Record<string, unknown>) }, 201);
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

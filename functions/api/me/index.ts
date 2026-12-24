@@ -26,7 +26,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       .run();
 
     return jsonOk({ success: true, data: { firstName, lastName, phone } });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

@@ -96,8 +96,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     if (!row) return jsonError('Event not found', 404);
     const pids = await getEventPropertyIds(env, id);
     return jsonOk({ success: true, data: serializeEvent(row as Record<string, unknown>, pids) });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };
 
@@ -154,8 +154,8 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     const pids = propertyIds ?? await getEventPropertyIds(env, id);
     context.waitUntil(notifyAdmins(env, 'updated', row as Record<string, unknown>, pids));
     return jsonOk({ success: true, data: serializeEvent(row as Record<string, unknown>, pids) });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };
 
@@ -174,7 +174,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
     await env.DB.prepare('DELETE FROM calendar_events WHERE id = ?').bind(id).run();
     context.waitUntil(notifyAdmins(env, 'cancelled', existing as Record<string, unknown>, pids));
     return jsonOk({ success: true });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

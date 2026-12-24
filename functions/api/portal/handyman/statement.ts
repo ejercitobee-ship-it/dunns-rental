@@ -27,7 +27,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const statement = await loadVendorStatement(env, handyman.id, from, to);
     if (!statement) return jsonError('Profile not found', 404);
     return jsonOk({ success: true, data: statement });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

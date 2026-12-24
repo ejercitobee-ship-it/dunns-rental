@@ -32,8 +32,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     }));
 
     return jsonOk({ success: true, data });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };
 
@@ -50,7 +50,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const today = new Date().toISOString().slice(0, 10);
     await notifyLeaseStatusChange(env, leaseId, lease.status as string, today, undefined, auth.id);
     return jsonOk({ success: true, message: 'Notifications resent' });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

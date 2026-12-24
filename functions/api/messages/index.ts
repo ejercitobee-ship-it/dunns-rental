@@ -49,7 +49,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     ).all();
 
     return jsonOk({ success: true, data: { threads: results || [] } });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

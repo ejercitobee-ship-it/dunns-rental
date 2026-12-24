@@ -12,8 +12,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       'SELECT * FROM prospective_tenants ORDER BY created_at DESC'
     ).all();
     return jsonOk({ success: true, data: (results || []).map(serializeProspective) });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };
 
@@ -34,7 +34,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     ).bind(id, v.firstName, v.lastName, v.email, v.phone, v.notes).run();
     const row = await env.DB.prepare('SELECT * FROM prospective_tenants WHERE id = ?').bind(id).first();
     return jsonOk({ success: true, data: serializeProspective(row as Record<string, unknown>) }, 201);
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

@@ -40,8 +40,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       unitNumber: r.unit_number ?? undefined,
     }));
     return jsonOk({ success: true, data: notices });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };
 
@@ -113,7 +113,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         unitNumber: row.unit_number ?? undefined,
       },
     }, 201);
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

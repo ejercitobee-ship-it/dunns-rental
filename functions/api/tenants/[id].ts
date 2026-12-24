@@ -23,8 +23,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       .first();
     if (!row) return jsonError('Tenant not found', 404);
     return jsonOk({ success: true, data: serializeTenant(row as Record<string, unknown>) });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };
 
@@ -101,8 +101,8 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     if (!row) return jsonError('Tenant not found', 404);
     syncRentSheet(context);
     return jsonOk({ success: true, data: serializeTenant(row as Record<string, unknown>) });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };
 
@@ -153,7 +153,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
 
     syncRentSheet(context);
     return jsonOk({ success: true });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

@@ -36,8 +36,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       totalCosts: Number(r.total_costs ?? 0),
     }));
     return jsonOk({ success: true, data: evictions });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };
 
@@ -86,7 +86,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       .run();
 
     return jsonOk({ success: true, data: { id } }, 201);
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

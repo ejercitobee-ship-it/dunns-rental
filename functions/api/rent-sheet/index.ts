@@ -14,7 +14,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const connected = await isDriveConnected(env);
     const url = connected ? await currentRentSheetUrl(env) : null;
     return jsonOk({ success: true, data: { connected, url } });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

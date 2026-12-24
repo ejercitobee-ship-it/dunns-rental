@@ -20,8 +20,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       `SELECT * FROM task_checklist_items WHERE task_id = ? ORDER BY position ASC, created_at ASC`
     ).bind(taskId).all<Row>();
     return jsonOk((results || []).map(serializeTaskChecklistItem));
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };
 
@@ -52,8 +52,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     const row = await env.DB.prepare('SELECT * FROM task_checklist_items WHERE id = ?').bind(id).first<Row>();
     return jsonOk(serializeTaskChecklistItem(row as Row), 201);
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };
 
@@ -87,8 +87,8 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
 
     const row = await env.DB.prepare('SELECT * FROM task_checklist_items WHERE id = ?').bind(itemId).first<Row>();
     return jsonOk(serializeTaskChecklistItem(row as Row));
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };
 
@@ -110,7 +110,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
 
     await env.DB.prepare('DELETE FROM task_checklist_items WHERE id = ?').bind(itemId).run();
     return jsonOk({ success: true });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

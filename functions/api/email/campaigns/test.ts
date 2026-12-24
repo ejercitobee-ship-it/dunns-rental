@@ -34,7 +34,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     });
     if (!ok) return jsonError('The test email could not be sent. Check the email configuration.', 502);
     return jsonOk({ success: true, data: { sentTo: to } });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

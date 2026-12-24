@@ -13,8 +13,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       .first();
     if (!row) return jsonError('Unit not found', 404);
     return jsonOk({ success: true, data: serializeUnit(row as Record<string, unknown>) });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };
 
@@ -49,8 +49,8 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     const row = await env.DB.prepare('SELECT * FROM units WHERE id = ?').bind(id).first();
     if (!row) return jsonError('Unit not found', 404);
     return jsonOk({ success: true, data: serializeUnit(row as Record<string, unknown>) });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };
 
@@ -62,7 +62,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
   try {
     await env.DB.prepare('DELETE FROM units WHERE id = ?').bind(params.id as string).run();
     return jsonOk({ success: true });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

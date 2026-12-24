@@ -164,7 +164,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     const row = await env.DB.prepare('SELECT * FROM rent_payments WHERE id = ?').bind(id).first();
     return jsonOk({ success: true, data: serializePayment(row as Record<string, unknown>) }, 200, { [ACTIVITY_LOGGED_HEADER]: '1' });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };

@@ -194,7 +194,7 @@
           <li><b>Property Management:</b> Properties, Tenants, Maintenance, Tasks, Calendar.</li>
           <li><b>Financial Management:</b> Rent Management, Finances (Expenses &amp; Income, Capital Projects, Reports, Tax Report, Expense Imports), Payment Plans.</li>
           <li><b>Communication:</b> Messages, Announcements, Email.</li>
-          <li><b>Administration:</b> Settings, Users, Data Migration, Activity Logs.</li>
+          <li><b>Administration:</b> Settings, Users, Data Migration, Activity Logs, Error Log (owner only).</li>
           <li>Use the <b>Go to</b> search box at the top of the sidebar to jump to any tenant, property, or page by name.</li>
         </ol>
       </div>
@@ -1011,6 +1011,19 @@
           <li>Filter by person, action, or date to find what you need, and export to CSV.</li>
           <li>Tenant and property profiles also show their own activity timeline, so you can see a single record's history in context.</li>
         </ol>
+      </div>
+
+      <div class="sop">
+        <h3><span class="dot"></span>Check the error log (owner)</h3>
+        <p class="purpose">See what broke and where, so a problem can be found and fixed without guessing.</p>
+        <ol>
+          <li>Go to <span class="path">Error Log</span>, in the same Administration tab bar as Activity Logs. Only the owner sees it.</li>
+          <li>Every problem lists the <b>feature</b> it came from (for example Payment plans or Rent payments), the time, and what went wrong. Click an entry to see the technical detail you can pass on to whoever fixes it.</li>
+          <li>The feature chips along the top show how many open problems each feature has, and tapping one filters the list.</li>
+          <li>A bell alert tells you when a feature first fails. You get at most one alert per feature per hour, so a repeating problem does not flood you.</li>
+          <li>Click <b>Resolve</b> once something is fixed, or <b>Mark all resolved</b> to clear the list. Resolved entries stay under the Resolved tab.</li>
+        </ol>
+        <div class="note tip"><span class="ic">Tip</span><span>If one page ever shows "This page hit a problem", the rest of the app is fine. Use Try again, or open another page. The crash was already sent to the Error Log.</span></div>
       </div>
 
       <div class="sop">

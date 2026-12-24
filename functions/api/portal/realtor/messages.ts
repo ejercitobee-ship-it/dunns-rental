@@ -40,8 +40,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     ).bind(auth.id).run();
 
     return jsonOk({ success: true, data: { messages: (results || []).map(serializeRealtorMessage) } });
-  } catch {
-    return serverError();
+  } catch (err) {
+    return serverError(err);
   }
 };
 
