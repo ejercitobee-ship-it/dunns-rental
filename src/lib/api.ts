@@ -2298,7 +2298,7 @@ export const paymentPlansApi = {
     paidDate?: string;
     paidAmount?: number;
     notes?: string;
-  }): Promise<{ success: boolean }> =>
+  }): Promise<{ status: string; paidAmount: number | null; balance: number }> =>
     apiRequest(`/payment-plans/${planId}/installments/${instId}`, { method: 'PUT', body: JSON.stringify(data) }),
 
   pdfUrl: (id: string) => `${API_BASE}/payment-plans/${id}/generate-pdf`,

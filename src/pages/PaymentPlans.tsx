@@ -13,7 +13,7 @@ import { TextInput } from '../components/ui/FormField';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { formatCurrency, formatDate, todayLocalDate } from '../lib/utils';
 import { paymentPlansApi, type PaymentPlan, type PaymentPlanInstallment } from '../lib/api';
-import { buildInstallments, frequencyPeriod, inferFrequency, type PlanFrequency } from '../lib/paymentPlan';
+import { buildInstallments, frequencyPeriod, inferFrequency, installmentBalance, isPartialInstallment, type PlanFrequency } from '../lib/paymentPlan';
 import { useApp } from '../context/AppContext';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -233,12 +233,17 @@ export function PaymentPlans() {
     if (!instAction) return;
     const { planId, inst, action } = instAction;
     try {
-      await paymentPlansApi.updateInstallment(planId, inst.id, {
+      const result = await paymentPlansApi.updateInstallment(planId, inst.id, {
         status: action,
         paidDate: action === 'paid' ? instPaidDate : undefined,
         paidAmount: action === 'paid' && instPaidAmount ? parseFloat(instPaidAmount) : undefined,
       });
-      showToast(`Installment marked as ${action}`, 'success');
+      showToast(
+        action === 'paid' && result.status !== 'paid'
+          ? `Part payment recorded. ${formatCurrency(result.balance)} still due on this installment`
+          : `Installment marked as ${action}`,
+        'success',
+      );
       setInstAction(null);
       loadPlans();
     } catch (err: any) {
@@ -440,7 +445,16 @@ export function PaymentPlans() {
                                   <td className="py-2">{inst.installment_number}</td>
                                   <td className="py-2">{formatDate(inst.due_date)}</td>
                                   <td className="py-2">{formatCurrency(inst.amount)}</td>
-                                  <td className="py-2"><Badge variant={isc.color}>{isc.label}</Badge></td>
+                                  <td className="py-2">
+                                    {isPartialInstallment(inst) ? (
+                                      <div>
+                                        <Badge variant="warning">Partial</Badge>
+                                        <div className="text-[11px] text-muted-foreground mt-0.5">{formatCurrency(inst.paid_amount ?? 0)} paid, {formatCurrency(installmentBalance(inst))} due</div>
+                                      </div>
+                                    ) : (
+                                      <Badge variant={isc.color}>{isc.label}</Badge>
+                                    )}
+                                  </td>
                                   <td className="py-2 text-muted-foreground">
                                     {inst.paid_date ? formatDate(inst.paid_date) : '—'}
                                   </td>
@@ -453,7 +467,7 @@ export function PaymentPlans() {
                                           onClick={() => {
                                             setInstAction({ planId: plan.id, inst, action: 'paid' });
                                             setInstPaidDate(todayLocalDate());
-                                            setInstPaidAmount(String(inst.amount));
+                                            setInstPaidAmount(String(installmentBalance(inst)));
                                           }}
                                         >
                                           <CheckCircle className="w-3.5 h-3.5 mr-1" /> Paid
@@ -670,7 +684,7 @@ export function PaymentPlans() {
                   onChange={e => setInstPaidDate(e.target.value)}
                 />
                 <TextInput
-                  label="Amount Paid"
+                  label="Amount received now (less than due is saved as a part payment)"
                   type="number"
                   step="0.01"
                   value={instPaidAmount}

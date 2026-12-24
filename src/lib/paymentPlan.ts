@@ -74,3 +74,36 @@ export function buildInstallments(
 
   return installments;
 }
+
+// ---------------------------------------------------------------------------
+// Tracker display math. A payment plan is a TRACKER only; none of this creates
+// income. These mirror functions/lib/payment-plan-math.ts (server side).
+// ---------------------------------------------------------------------------
+
+interface InstallmentMoney {
+  status: string;
+  amount: number;
+  paid_amount?: number | null;
+}
+
+/** What has been collected toward one installment so far. */
+export function installmentCollected(i: InstallmentMoney): number {
+  if (i.status === 'paid') return i.paid_amount ?? i.amount;
+  return i.paid_amount ?? 0;
+}
+
+/** What is still due on one installment (zero once paid). */
+export function installmentBalance(i: InstallmentMoney): number {
+  if (i.status === 'paid') return 0;
+  return Math.max(0, Math.round((i.amount - (i.paid_amount ?? 0)) * 100) / 100);
+}
+
+/** Part of an installment has been paid but not all of it. */
+export function isPartialInstallment(i: InstallmentMoney): boolean {
+  return i.status !== 'paid' && (i.paid_amount ?? 0) > 0;
+}
+
+/** Total collected across a plan, part payments included. */
+export function planCollected(installments: InstallmentMoney[]): number {
+  return Math.round(installments.reduce((s, i) => s + installmentCollected(i), 0) * 100) / 100;
+}

@@ -6,6 +6,7 @@ import { Button } from '../../components/ui/Button';
 import { portalApi, type PaymentPlan, type PaymentPlanInstallment } from '../../lib/api';
 import { useToast } from '../../context/ToastContext';
 import { formatCurrency, formatDate } from '../../lib/utils';
+import { installmentBalance, isPartialInstallment, planCollected } from '../../lib/paymentPlan';
 
 const statusConfig: Record<string, { label: string; color: 'success' | 'warning' | 'destructive' | 'default'; icon: typeof CheckCircle }> = {
   active: { label: 'Active', color: 'default', icon: Clock },
@@ -64,8 +65,7 @@ export function TenantPaymentPlans() {
         const isExpanded = expanded === plan.id;
         const installments: PaymentPlanInstallment[] = (plan as any).installments || [];
         const paidCount = installments.filter(i => i.status === 'paid').length;
-        const paidAmount = installments.filter(i => i.status === 'paid').reduce((s, i) => s + (i.paid_amount || i.amount), 0);
-        const remaining = plan.total_amount - paidAmount;
+        const remaining = Math.max(0, plan.total_amount - planCollected(installments));
         const progress = installments.length > 0 ? (paidCount / installments.length) * 100 : 0;
 
         return (
@@ -139,7 +139,11 @@ export function TenantPaymentPlans() {
                           </div>
                           <div className="flex items-center gap-2">
                             <span className="font-medium">{formatCurrency(inst.amount)}</span>
-                            <Badge variant={ic.color} className="text-xs">{ic.label}</Badge>
+                            {isPartialInstallment(inst) ? (
+                              <Badge variant="warning" className="text-xs">Partial: {formatCurrency(installmentBalance(inst))} due</Badge>
+                            ) : (
+                              <Badge variant={ic.color} className="text-xs">{ic.label}</Badge>
+                            )}
                           </div>
                         </div>
                       );
