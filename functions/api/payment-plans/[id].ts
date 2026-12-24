@@ -63,7 +63,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     const isTermsEdit = body.installments !== undefined || body.totalAmount !== undefined;
     if (isTermsEdit) {
       const paid = await env.DB.prepare(
-        `SELECT 1 FROM payment_plan_installments WHERE plan_id = ? AND status = 'paid' LIMIT 1`
+        `SELECT 1 FROM payment_plan_installments WHERE plan_id = ? AND (status = 'paid' OR COALESCE(paid_amount, 0) > 0) LIMIT 1`
       ).bind(id).first();
       if (paid) {
         return jsonError('Cannot change the amount or schedule after a payment has been recorded. Cancel the plan and create a new one instead.', 400);
@@ -154,7 +154,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
     const id = params.id as string;
 
     const hasPaid = await env.DB.prepare(
-      `SELECT 1 FROM payment_plan_installments WHERE plan_id = ? AND status = 'paid' LIMIT 1`
+      `SELECT 1 FROM payment_plan_installments WHERE plan_id = ? AND (status = 'paid' OR COALESCE(paid_amount, 0) > 0) LIMIT 1`
     ).bind(id).first();
 
     if (hasPaid) {

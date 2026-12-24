@@ -1,3 +1,4 @@
+import { planCollected, installmentBalance } from '../../lib/payment-plan-math';
 import type { PagesFunction } from '@cloudflare/workers-types';
 import { type Env, getSessionUser, jsonOk, jsonError, serverError, constantTimeStrEqual } from '../../lib/session';
 import { sendEmail, installmentReminderEmail } from '../../lib/email';
@@ -41,7 +42,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const targetStr = target.toISOString().slice(0, 10);
 
     const { results: upcoming } = await env.DB.prepare(
-      `SELECT ppi.id AS inst_id, ppi.installment_number, ppi.due_date, ppi.amount,
+      `SELECT ppi.id AS inst_id, ppi.installment_number, ppi.due_date, ppi.amount, ppi.paid_amount,
               pp.id AS plan_id, pp.total_amount, pp.tenant_id,
               t.first_name, t.email, t.user_id
          FROM payment_plan_installments ppi
@@ -51,25 +52,26 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           AND ppi.status = 'pending'
           AND pp.status = 'active'`
     ).bind(targetStr).all<{
-      inst_id: string; installment_number: number; due_date: string; amount: number;
+      inst_id: string; installment_number: number; due_date: string; amount: number; paid_amount: number | null;
       plan_id: string; total_amount: number; tenant_id: string;
       first_name: string | null; email: string | null; user_id: string | null;
     }>();
 
     let sent = 0;
     for (const row of upcoming || []) {
-      const paidSoFar = await env.DB.prepare(
-        `SELECT COALESCE(SUM(paid_amount), 0) AS paid
-           FROM payment_plan_installments
-          WHERE plan_id = ? AND status = 'paid'`
-      ).bind(row.plan_id).first<{ paid: number }>();
-      const remaining = row.total_amount - (paidSoFar?.paid ?? 0);
+      // Collected so far includes part payments on installments not yet fully paid.
+      const { results: planInsts } = await env.DB.prepare(
+        'SELECT status, amount, paid_amount FROM payment_plan_installments WHERE plan_id = ?'
+      ).bind(row.plan_id).all<{ status: string; amount: number; paid_amount: number | null }>();
+      const remaining = Math.max(0, row.total_amount - planCollected(planInsts || []));
+      // Remind for what is still due on this installment, not the full amount.
+      const amountDue = installmentBalance({ status: 'pending', amount: row.amount, paid_amount: row.paid_amount });
 
       if (row.email) {
         const { html, text, subject } = installmentReminderEmail({
           name: row.first_name || 'Tenant',
           installmentNumber: row.installment_number,
-          amount: row.amount,
+          amount: amountDue,
           dueDate: row.due_date,
           totalRemaining: remaining,
           portalUrl: `${SITE_URL}/portal/payments`,
@@ -81,7 +83,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       if (row.user_id) {
         await sendPushToUser(env, row.user_id, {
           title: 'Payment Plan Reminder',
-          body: `Installment #${row.installment_number} of $${row.amount.toFixed(2)} is due on ${row.due_date}.`,
+          body: `Installment #${row.installment_number} of $${amountDue.toFixed(2)} is due on ${row.due_date}.`,
           url: `${SITE_URL}/portal/payments`,
         }).catch(() => {});
       }

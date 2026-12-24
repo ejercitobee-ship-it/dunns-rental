@@ -5,9 +5,8 @@ import { Badge } from './ui/Badge';
 import { Button } from './ui/Button';
 import { Modal } from './ui/Modal';
 import { TextInput } from './ui/FormField';
-import { ConfirmDialog } from './ui/ConfirmDialog';
 import { paymentPlansApi, type PaymentPlan, type PaymentPlanInstallment } from '../lib/api';
-import { buildInstallments, frequencyPeriod, inferFrequency, type PlanFrequency } from '../lib/paymentPlan';
+import { buildInstallments, frequencyPeriod, inferFrequency, installmentBalance, isPartialInstallment, planCollected, type PlanFrequency } from '../lib/paymentPlan';
 import { useApp } from '../context/AppContext';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -39,6 +38,7 @@ export function PaymentPlansSection({ tenantId }: Props) {
   const [plans, setPlans] = useState<PaymentPlan[]>([]);
   const [loading, setLoading] = useState(true);
   const [payingInst, setPayingInst] = useState<{ planId: string; inst: PaymentPlanInstallment } | null>(null);
+  const [payingAmount, setPayingAmount] = useState('');
   const [payingLoading, setPayingLoading] = useState(false);
 
   // Create / edit plan form
@@ -184,12 +184,23 @@ export function PaymentPlansSection({ tenantId }: Props) {
     setPayingLoading(true);
     try {
       const today = new Date().toISOString().slice(0, 10);
-      await paymentPlansApi.updateInstallment(payingInst.planId, payingInst.inst.id, {
+      const amt = parseFloat(payingAmount);
+      if (!Number.isFinite(amt) || amt <= 0) {
+        showToast('Enter the amount received', 'error');
+        setPayingLoading(false);
+        return;
+      }
+      const result = await paymentPlansApi.updateInstallment(payingInst.planId, payingInst.inst.id, {
         status: 'paid',
         paidDate: today,
-        paidAmount: payingInst.inst.amount,
+        paidAmount: amt,
       });
-      showToast(`Installment #${payingInst.inst.installment_number} marked as paid`, 'success');
+      showToast(
+        result.status === 'paid'
+          ? `Installment #${payingInst.inst.installment_number} marked as paid`
+          : `Part payment recorded. ${formatCurrency(result.balance)} still due on installment #${payingInst.inst.installment_number}`,
+        'success',
+      );
       setPayingInst(null);
       reload();
     } catch (err: any) {
@@ -242,8 +253,7 @@ export function PaymentPlansSection({ tenantId }: Props) {
               const cfg = statusConfig[plan.status] || statusConfig.active;
               const installments: PaymentPlanInstallment[] = plan.installments || [];
               const paidCount = installments.filter(i => i.status === 'paid').length;
-              const paidAmount = installments.filter(i => i.status === 'paid').reduce((s, i) => s + (i.paid_amount || i.amount), 0);
-              const remaining = plan.total_amount - paidAmount;
+              const remaining = Math.max(0, plan.total_amount - planCollected(installments));
               const progress = installments.length > 0 ? (paidCount / installments.length) * 100 : 0;
 
               return (
@@ -312,7 +322,14 @@ export function PaymentPlansSection({ tenantId }: Props) {
                                 <td className="py-1.5">{formatDate(inst.due_date)}</td>
                                 <td className="py-1.5 text-right">{formatCurrency(inst.amount)}</td>
                                 <td className="py-1.5 text-right">
-                                  <Badge variant={ic.color} className="text-xs">{ic.label}</Badge>
+                                  {isPartialInstallment(inst) ? (
+                                    <div className="flex flex-col items-end gap-0.5">
+                                      <Badge variant="warning" className="text-xs">Partial</Badge>
+                                      <span className="text-[11px] text-muted">{formatCurrency(inst.paid_amount ?? 0)} paid, {formatCurrency(installmentBalance(inst))} due</span>
+                                    </div>
+                                  ) : (
+                                    <Badge variant={ic.color} className="text-xs">{ic.label}</Badge>
+                                  )}
                                 </td>
                                 {plan.status === 'active' && (
                                   <td className="py-1.5 text-right">
@@ -321,12 +338,12 @@ export function PaymentPlansSection({ tenantId }: Props) {
                                         variant="outline"
                                         size="sm"
                                         className="text-xs h-6 px-2"
-                                        onClick={() => setPayingInst({ planId: plan.id, inst })}
+                                        onClick={() => { setPayingInst({ planId: plan.id, inst }); setPayingAmount(String(installmentBalance(inst))); }}
                                       >
                                         <DollarSign className="h-3 w-3 mr-0.5" /> Pay
                                       </Button>
                                     )}
-                                    {inst.status === 'paid' && canEdit && (
+                                    {(inst.status === 'paid' || isPartialInstallment(inst)) && canEdit && (
                                       <button
                                         type="button"
                                         className="text-xs font-medium text-muted hover:text-ink px-2 py-1"
@@ -462,18 +479,31 @@ export function PaymentPlansSection({ tenantId }: Props) {
         </div>
       </Modal>
 
-      {payingInst && (
-        <ConfirmDialog
-          isOpen
-          title="Record Installment Payment"
-          message={`Mark installment #${payingInst.inst.installment_number} as paid (${formatCurrency(payingInst.inst.amount)}, due ${formatDate(payingInst.inst.due_date)})?`}
-          confirmText="Record Payment"
-          variant="info"
-          loading={payingLoading}
-          onConfirm={handleRecordPayment}
-          onClose={() => setPayingInst(null)}
-        />
-      )}
+      <Modal isOpen={!!payingInst} onClose={() => setPayingInst(null)} title="Record Installment Payment" size="sm">
+        {payingInst && (
+          <div className="space-y-4">
+            <p className="text-sm text-muted">
+              Installment #{payingInst.inst.installment_number}: {formatCurrency(payingInst.inst.amount)} due {formatDate(payingInst.inst.due_date)}.
+              {' '}{formatCurrency(installmentBalance(payingInst.inst))} still due.
+            </p>
+            <TextInput
+              label="Amount received"
+              type="number"
+              step="0.01"
+              min="0"
+              value={payingAmount}
+              onChange={e => setPayingAmount(e.target.value)}
+            />
+            <p className="text-xs text-muted">
+              This updates the payment plan tracker only. It does not record income: record the actual payment in Record Payment. Less than what is due is saved as a part payment.
+            </p>
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" onClick={() => setPayingInst(null)}>Cancel</Button>
+              <Button onClick={handleRecordPayment} disabled={payingLoading}>{payingLoading ? 'Saving...' : 'Save'}</Button>
+            </div>
+          </div>
+        )}
+      </Modal>
     </Card>
   );
 }
