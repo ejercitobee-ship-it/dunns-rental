@@ -22,6 +22,7 @@ import { useApp } from '../context/AppContext';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { activeLeases, settleMonthWithCredit, leasesOwingMonth, groupLeaseMonthRows, unsettledMonths, vacancyLossForYear, type MonthSettlement, type TenantRentGroup } from '../lib/rent';
+import { defaultStatusForMethod } from '../lib/paymentStatus';
 import { usePastDueMonths } from '../lib/usePastDueMonths';
 import { useAttentionItems } from '../lib/useAttentionItems';
 import type { Lease, RentPayment, LateFee, PaymentMethod, Tenant } from '../types';
@@ -97,7 +98,7 @@ function matchSinglePayer(cell: string, occupants: Tenant[]): Tenant | undefined
 export function Rents() {
   const {
     properties, units, leases, rentPayments, paymentAllocations, lateFees,
-    getLeaseTenants, addRentPayment, updateRentPayment, deleteRentPayment, deleteLease,
+    getLeaseTenants, addRentPayment, updateRentPayment, setPaymentSettlement, deleteRentPayment, deleteLease,
     addLateFee, waiveLateFee, deleteLateFee,
     refreshData,
   } = useApp();
@@ -617,7 +618,14 @@ export function Rents() {
         year,
         notes: editForm.notes.trim() || undefined,
       });
-      showToast('Payment updated.', 'success');
+      // A Pending check changed to Zelle, cash or another method that needs no
+      // bank clearing is confirmed on the spot. Go through the normal status
+      // route so the receipt, late fee and plan updates all happen.
+      const becameConfirmed = editPayment.status === 'pending'
+        && editForm.paymentMethod !== editPayment.paymentMethod
+        && defaultStatusForMethod(editForm.paymentMethod) === 'paid';
+      if (becameConfirmed) await setPaymentSettlement(editPayment.id, 'paid');
+      showToast(becameConfirmed ? 'Payment updated and marked Succeeded.' : 'Payment updated.', 'success');
       setEditPayment(null);
     } catch (err) {
       showToast((err as Error).message || 'Could not update the payment.', 'error');
@@ -1559,15 +1567,19 @@ ${companyPhone}`;
                                   Record
                                 </Button>
                               )}
+                              {hasPermission('rents_edit') && (mr.settlement.paid > 0 || rentPayments.some(
+                                pm => pm.leaseId === mr.lease.id && pm.month === mr.month && pm.year === mr.year && pm.type !== 'credit'
+                              )) && (
+                                <button
+                                  onClick={() => openEditModal(mr)}
+                                  title="Edit this payment"
+                                  className="p-1.5 text-faint hover:text-primary hover:bg-primary-soft rounded-md transition-colors flex-shrink-0"
+                                >
+                                  <Edit2 className="h-4 w-4" />
+                                </button>
+                              )}
                               {hasPermission('rents_edit') && mr.settlement.paid > 0 && (
                                 <>
-                                  <button
-                                    onClick={() => openEditModal(mr)}
-                                    title="Edit this payment"
-                                    className="p-1.5 text-faint hover:text-primary hover:bg-primary-soft rounded-md transition-colors flex-shrink-0"
-                                  >
-                                    <Edit2 className="h-4 w-4" />
-                                  </button>
                                   <button
                                     onClick={() => handleDeleteRent(mr)}
                                     disabled={deletingRow === `${mr.lease.id}-${mr.month}-${mr.year}`}
@@ -2157,6 +2169,11 @@ ${companyPhone}`;
 
             <div className="space-y-2">
               <label className="text-sm font-medium text-ink">Payment Method</label>
+              {editPayment?.status === 'pending' && (
+                <p className="text-xs text-muted">
+                  This payment is Pending. Changing it to Zelle, cash, card or bank transfer marks it Succeeded, since those need no bank clearing.
+                </p>
+              )}
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                 {(Object.keys(paymentMethodConfig) as PaymentMethod[]).map((method) => {
                   const config = paymentMethodConfig[method];
