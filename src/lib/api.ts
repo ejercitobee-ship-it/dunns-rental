@@ -961,12 +961,22 @@ export interface PortalMoveInFee {
   receiptDocumentId?: string;
 }
 
+/** A late fee the tenant still owes (separate from rent). */
+export interface PortalLateFeeDue {
+  id: string;
+  month: number;
+  year: number;
+  amount: number;
+  due: number;
+}
+
 export interface PortalPaymentsResponse {
   lease: PortalLease | null;
   payments: PortalPayment[];
   allocations?: PaymentAllocation[];
   moveInFee?: PortalMoveInFee | null;
   creditBalance?: number;
+  lateFees?: PortalLateFeeDue[];
 }
 
 /**

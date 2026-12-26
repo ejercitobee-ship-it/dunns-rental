@@ -51,6 +51,28 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       'SELECT * FROM payment_allocations WHERE lease_id = ? ORDER BY year, month'
     ).bind(lease.id).all();
 
+    // Late fees this tenant still owes on the lease, shown separately from rent.
+    // Only what a tenant should see: the period and the amount left to pay.
+    // Waived and fully paid fees are left out, and so are notes and reasons.
+    const { results: feeResults } = await env.DB.prepare(
+      `SELECT lf.id, lf.month, lf.year, lf.amount,
+              COALESCE((
+                SELECT SUM(pa.amount) FROM payment_allocations pa
+                  JOIN rent_payments rp ON rp.id = pa.payment_id
+                 WHERE pa.type = 'late_fee' AND pa.lease_id = lf.lease_id
+                   AND pa.month = lf.month AND pa.year = lf.year AND rp.status = 'paid'
+              ), 0) AS paid
+         FROM late_fees lf
+        WHERE lf.lease_id = ? AND lf.status IN ('outstanding', 'partial')
+        ORDER BY lf.year, lf.month`
+    ).bind(lease.id).all<{ id: string; month: number; year: number; amount: number; paid: number }>();
+    const lateFees = (feeResults || [])
+      .map(f => ({
+        id: f.id, month: f.month, year: f.year, amount: f.amount,
+        due: Math.round((f.amount - (f.paid || 0)) * 100) / 100,
+      }))
+      .filter(f => f.due > 0.005);
+
     // The move-in fee, when paid, shows in the tenant's payment history too,
     // with its receipt. Derived from the lease, not a rent_payment.
     const l = lease as Record<string, unknown>;
@@ -75,6 +97,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         lease: serializePortalLease(lease as Record<string, unknown>),
         moveInFee,
         creditBalance,
+        lateFees,
         payments: (results || []).map(r => ({
           id: r.id,
           amount: r.amount,
