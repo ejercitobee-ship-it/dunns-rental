@@ -596,7 +596,20 @@
           <li>For a partial payment, lower the amount. Record the rest later with <b>Mark paid</b> again. Payments add up, and the fee turns Paid once they cover it.</li>
           <li>A check or money order is saved as <b>Pending</b>. Set it to Succeeded from Payment History once the bank clears it, and only then does the fee count as collected.</li>
         </ol>
-        <div class="note warn"><span class="ic">Careful</span><span>Do not record a late fee payment with the normal Record Payment screen. That screen treats the money as rent, so it lowers the rent owed and leaves the late fee unpaid.</span></div>
+        <div class="note warn"><span class="ic">Careful</span><span>If the fee already exists and the tenant pays only the fee, use <b>Mark paid</b>. The normal Record Payment screen would treat that money as rent, which lowers the rent owed and leaves the late fee unpaid.</span></div>
+      </div>
+
+      <div class="sop">
+        <h3><span class="dot"></span>Record rent and a late fee in one payment</h3>
+        <p class="purpose">When a tenant pays rent plus the late fee together, for example $1,250 against $1,225 rent and a $25 fee.</p>
+        <ol>
+          <li>Open <b>Record Payment</b> and enter the <b>total</b> the tenant paid.</li>
+          <li>Tick <b>Assess late fee</b> and enter the fee. The screen shows rent due plus the fee as one total.</li>
+          <li>Leave <b>Tenant is paying the late fee with this payment</b> ticked. Rent is paid first, then the fee. The screen tells you the split, for example $1,225.00 toward rent and $25.00 as the paid late fee.</li>
+          <li>Save. The rent month is paid, the late fee shows <b>Paid</b> and counts as late fee income, and nothing spills into next month.</li>
+          <li>If the payment only covers the rent, the fee stays assessed and unpaid. Untick the box if the tenant is not paying the fee yet and you want any extra to carry forward as rent instead.</li>
+        </ol>
+        <div class="note tip"><span class="ic">Tip</span><span>A check or money order is saved as Pending, so the fee counts as collected only after you set the payment to Succeeded.</span></div>
       </div>
 
       <div class="sop">

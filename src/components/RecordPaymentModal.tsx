@@ -7,6 +7,7 @@ import { Modal } from './ui/Modal';
 import { Button } from './ui/Button';
 import { formatCurrency, formatMonthYear, todayLocalDate } from '../lib/utils';
 import { documentsApi, tenantsApi, paymentPlansApi, settingsApi, type PaymentPlan } from '../lib/api';
+import { lateFeeFromPayment as splitLateFee } from '../lib/late-fee-split';
 import { useApp } from '../context/AppContext';
 import { useToast } from '../context/ToastContext';
 import { settleMonthWithCredit, leasesOwingMonth, unsettledMonths, type MonthSettlement } from '../lib/rent';
@@ -57,7 +58,7 @@ interface Props {
  * without a second copy drifting out of sync.
  */
 export function RecordPaymentModal({ row, onClose, onRecorded }: Props) {
-  const { addRentPayment, addLateFee, rentPayments, leases, paymentAllocations } = useApp();
+  const { addRentPayment, addLateFee, refreshData, rentPayments, leases, paymentAllocations } = useApp();
   const { showToast } = useToast();
 
   const [recordForm, setRecordForm] = useState({
@@ -76,6 +77,9 @@ export function RecordPaymentModal({ row, onClose, onRecorded }: Props) {
   const [creditAmount, setCreditAmount] = useState('');
   const [includeLateFee, setIncludeLateFee] = useState(false);
   const [lateFeeAmount, setLateFeeAmount] = useState('');
+  // When a late fee is assessed here, treat it as part of this payment's total
+  // (rent first, then the fee) instead of letting the extra spill into next month.
+  const [lateFeePaidNow, setLateFeePaidNow] = useState(true);
   const [allocMode, setAllocMode] = useState<'auto' | 'manual'>('auto');
   const [manualAllocations, setManualAllocations] = useState<Array<{ month: number; year: number; amount: string; due: number }>>([]);
   // Active payment plan for this lease, loaded when the modal opens. When set,
@@ -112,6 +116,7 @@ export function RecordPaymentModal({ row, onClose, onRecorded }: Props) {
     setCreditAmount('');
     setIncludeLateFee(false);
     setLateFeeAmount('');
+    setLateFeePaidNow(true);
     setAllocMode('auto');
     setManualAllocations([]);
     setActivePlan(null);
@@ -211,14 +216,27 @@ export function RecordPaymentModal({ row, onClose, onRecorded }: Props) {
     return allocs;
   };
 
+  /**
+   * How much of this payment pays the late fee being assessed. Rent for the
+   * month comes first, then the fee, and only what is left spills forward. So
+   * $1,250 against $1,225 rent plus a $25 fee records $1,225 rent + $25 late fee.
+   * Zero in manual allocation mode, or when the person unticks "paid with this
+   * payment" (the fee is then just assessed, unpaid).
+   */
+  const lateFeeFromPayment = useMemo(() => {
+    if (!row || !includeLateFee || !lateFeePaidNow || allocMode === 'manual') return 0;
+    const creditAmt = applyCredit ? Math.min(Number(creditAmount) || 0, creditBalance) : 0;
+    return splitLateFee(Number(recordForm.amount) || 0, creditAmt, row.settlement.balance, Number(lateFeeAmount) || 0);
+  }, [row, includeLateFee, lateFeePaidNow, allocMode, lateFeeAmount, recordForm.amount, applyCredit, creditAmount, creditBalance]);
+
   const autoAllocPreview = useMemo(() => {
     if (!row) return [];
-    const cashAmount = Number(recordForm.amount) || 0;
+    const cashAmount = (Number(recordForm.amount) || 0) - lateFeeFromPayment;
     const creditAmt = applyCredit ? Math.min(Number(creditAmount) || 0, creditBalance) : 0;
     if (cashAmount <= 0 && creditAmt <= 0) return [];
     return buildAutoAllocations(row, cashAmount, creditAmt);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [row, recordForm.amount, applyCredit, creditAmount, creditBalance, rentPayments, leases, paymentAllocations]);
+  }, [row, recordForm.amount, lateFeeFromPayment, applyCredit, creditAmount, creditBalance, rentPayments, leases, paymentAllocations]);
 
   const isMultiMonth = autoAllocPreview.length > 1;
 
@@ -243,7 +261,7 @@ export function RecordPaymentModal({ row, onClose, onRecorded }: Props) {
 
     const allocList = allocMode === 'manual' && manualAllocations.length > 0
       ? manualAllocations.filter(a => Number(a.amount) > 0).map(a => ({ month: a.month, year: a.year, amount: Number(a.amount) }))
-      : (isMultiMonth ? autoAllocPreview : [{ month: row.month, year: row.year, amount: cashAmount }]);
+      : (isMultiMonth ? autoAllocPreview : [{ month: row.month, year: row.year, amount: cashAmount - lateFeeFromPayment }].filter(x => x.amount > 0));
 
     const applied: SmsAppliedMonth[] = [];
     const appliedByYm: Record<number, number> = {};
@@ -340,8 +358,28 @@ export function RecordPaymentModal({ row, onClose, onRecorded }: Props) {
           allocs = manualAllocations
             .filter(a => Number(a.amount) > 0)
             .map(a => ({ month: a.month, year: a.year, amount: Number(a.amount) }));
-        } else if (isMultiMonth) {
+        } else if (isMultiMonth || lateFeeFromPayment > 0) {
           allocs = autoAllocPreview;
+        }
+        // The late fee is created first so this payment can mark it paid.
+        if (lateFeeFromPayment > 0) {
+          try {
+            await addLateFee({
+              leaseId: row.lease.id,
+              month: row.month,
+              year: row.year,
+              amount: Number(lateFeeAmount),
+              assessedDate: recordForm.receivedDate,
+              tenantId: recordForm.paidByTenantId || row.occupants[0]?.id,
+              notes: recordForm.notes.trim() || undefined,
+            });
+          } catch {
+            // Already assessed for this period (409): fine, the payment still applies to it.
+          }
+          allocs = [
+            ...(allocs ?? []),
+            { month: row.month, year: row.year, amount: lateFeeFromPayment, type: 'late_fee' as const },
+          ];
         }
 
         // A paper check or money order starts Pending (it has not cleared the
@@ -364,7 +402,7 @@ export function RecordPaymentModal({ row, onClose, onRecorded }: Props) {
         });
       }
 
-      if (includeLateFee && Number(lateFeeAmount) > 0) {
+      if (includeLateFee && Number(lateFeeAmount) > 0 && lateFeeFromPayment <= 0) {
         try {
           await addLateFee({
             leaseId: row.lease.id,
@@ -399,7 +437,10 @@ export function RecordPaymentModal({ row, onClose, onRecorded }: Props) {
           }
         }
       }
-      const lfNote = includeLateFee && Number(lateFeeAmount) > 0 ? ` Late fee of ${formatCurrency(Number(lateFeeAmount))} added.` : '';
+      if (lateFeeFromPayment > 0) await refreshData().catch(() => undefined);
+      const lfNote = lateFeeFromPayment > 0
+        ? ` Late fee of ${formatCurrency(lateFeeFromPayment)} recorded with this payment.`
+        : includeLateFee && Number(lateFeeAmount) > 0 ? ` Late fee of ${formatCurrency(Number(lateFeeAmount))} added.` : '';
       const pendingNote = Number(recordForm.amount) > 0 && isManuallySettled(recordForm.paymentMethod)
         ? ' Marked Pending until the bank clears it — set it to Succeeded from Payment History once it does.'
         : '';
@@ -714,6 +755,40 @@ export function RecordPaymentModal({ row, onClose, onRecorded }: Props) {
                     className="w-full pl-8 pr-3 py-1.5 border border-line rounded-lg bg-white dark:bg-ink/10 text-sm focus:outline-none focus:ring-2 focus:ring-primary/10"
                   />
                 </div>
+                {Number(lateFeeAmount) > 0 && (() => {
+                  const fee = Number(lateFeeAmount) || 0;
+                  const rentDue = Math.max(0, row?.settlement.balance ?? 0);
+                  const cash = Number(recordForm.amount) || 0;
+                  const totalDue = Math.round((rentDue + fee) * 100) / 100;
+                  const short = Math.round((totalDue - cash) * 100) / 100;
+                  return (
+                    <div className="space-y-2">
+                      <p className="text-xs text-amber-700 dark:text-amber-400">
+                        Rent due {formatCurrency(rentDue)} + late fee {formatCurrency(fee)} = <b>{formatCurrency(totalDue)}</b> total.
+                      </p>
+                      <label className="flex items-center gap-2 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={lateFeePaidNow}
+                          onChange={(e) => setLateFeePaidNow(e.target.checked)}
+                          className="h-4 w-4 rounded border-line text-primary focus:ring-primary/10"
+                        />
+                        <span className="text-xs text-ink">Tenant is paying the late fee with this payment</span>
+                      </label>
+                      {lateFeePaidNow && cash > 0 && allocMode !== 'manual' && (
+                        <p className="text-xs text-amber-700 dark:text-amber-400">
+                          {lateFeeFromPayment > 0
+                            ? `This payment records ${formatCurrency(cash - lateFeeFromPayment)} toward rent and ${formatCurrency(lateFeeFromPayment)} as the paid late fee.`
+                            : 'This payment does not reach the late fee yet, so it stays assessed and unpaid.'}
+                          {short > 0.005 && lateFeeFromPayment > 0 && lateFeeFromPayment < fee ? ` ${formatCurrency(short)} still owed in total.` : ''}
+                        </p>
+                      )}
+                      {allocMode === 'manual' && (
+                        <p className="text-xs text-amber-700 dark:text-amber-400">In manual allocation the fee is assessed unpaid. Use Mark paid on the fee afterwards.</p>
+                      )}
+                    </div>
+                  );
+                })()}
                 <p className="text-xs text-amber-700 dark:text-amber-400">Recorded as a separate late fee charge (Late Fee Income on reports).</p>
               </div>
             )}
