@@ -107,6 +107,32 @@
     .sop,.intro{break-inside:avoid; border-color:#ccc;}
     section.module{break-inside:avoid-page;}
   }
+/* Illustrative screen mockups used in the training pages. Pure HTML and CSS,
+   so they need no images and stay in step with the app's look. */
+.mock{position:relative; margin:18px 0 4px; max-width:470px; background:#fff; border:1px solid #d8d4ca; border-radius:12px; padding:16px 16px 12px; font-size:13px; line-height:1.45; color:#1b1a17;}
+.mock .tag{position:absolute; top:-10px; left:12px; background:#f2e8d2; color:#97671c; font-size:10.5px; font-weight:700; letter-spacing:.06em; padding:1px 9px; border-radius:999px;}
+.mock h4{margin:0 0 8px; font-size:14px; font-weight:700;}
+.mock .row{display:flex; justify-content:space-between; gap:12px; padding:5px 0; border-bottom:1px solid #e7e4dd;}
+.mock .row:last-child{border-bottom:0;}
+.mock .row .l{color:#6b685f;}
+.mock .tot{font-weight:700;}
+.mock .chk{display:flex; gap:8px; align-items:flex-start; margin-top:8px;}
+.mock .box{width:15px; height:15px; border-radius:4px; background:#24503f; color:#fff; font-size:10px; line-height:15px; text-align:center; flex:none; margin-top:2px;}
+.mock .hint{background:#eaf0ec; color:#204539; border-radius:8px; padding:7px 10px; margin-top:8px;}
+.mock .pill{display:inline-block; font-size:11.5px; font-weight:600; padding:1px 9px; border-radius:999px;}
+.mock .pill.ok{background:#e1efe7; color:#2c7a58;}
+.mock .pill.pend{background:#f5edda; color:#97671c;}
+.mock .gold{background:#f8f3ea; border:1px solid #e5d9c2; border-radius:10px; padding:8px 11px; margin-top:8px;}
+.mock .hero{background:#143c2e; color:#fff; border-radius:10px; padding:12px 14px;}
+.mock .hero .big{font-size:22px; font-weight:700;}
+.mock .hero .sub{color:#c9d8cf; font-size:12px;}
+.mock .hero .gold{background:rgba(201,169,110,.2); border-color:rgba(201,169,110,.45); color:#fff;}
+.mock .pen{display:inline-block; width:24px; height:24px; border:1px solid #d8d4ca; border-radius:6px; text-align:center; line-height:22px; color:#6b685f; font-size:12px;}
+.mock .ring{outline:2px solid #c9a96e; outline-offset:2px;}
+.mock .methods{display:flex; gap:6px; margin-top:6px; flex-wrap:wrap;}
+.mock .methods span{border:1px solid #d8d4ca; border-radius:8px; padding:3px 10px; font-size:12px;}
+.mock .methods span.on{border-color:#24503f; background:#eaf0ec; color:#24503f; font-weight:600;}
+.mock .cap{margin:8px 0 0; font-size:12px; color:#6b685f;}
 </style>
 </head>
 <body>
@@ -478,6 +504,13 @@
           <li>Only money with a settled status counts as collected in the reports and the pace chart.</li>
           <li><b>Recorded the wrong method?</b> Click the pencil on that month in <span class="path">Rent Management</span>, even while the payment is still Pending, and pick the right method. Changing a Pending check to Zelle, cash, card or bank transfer marks it Succeeded for you and creates the receipt.</li>
         </ol>
+        <div class="mock"><span class="tag">EXAMPLE SCREEN</span>
+          <h4>Rent Management, December 2026</h4>
+          <div class="row"><span>$1,550.00 paid, received Dec 26</span><span><span class="pill pend">Pending</span> <span class="pen ring">&#9998;</span></span></div>
+          <p class="cap">Click the pencil, then choose the right method.</p>
+          <div class="methods"><span>Check</span><span class="on">Zelle</span><span>Cash</span><span>Card</span></div>
+          <div class="hint">This payment is Pending. Changing it to Zelle, cash, card or bank transfer marks it Succeeded, since those need no bank clearing.</div>
+        </div>
         <div class="note warn"><span class="ic">Note</span><span>A check or money order locks to Succeeded five days after it is marked paid, so it cannot be changed by accident. If a check bounces after that, an <b>owner</b> can still reverse it: open the payment in the tenant's Payment History and use <b>Mark declined</b>. The month goes back to owed and the tenant is notified.</span></div>
       </div>
 
@@ -587,6 +620,12 @@
           <li>The tab defaults to <b>Unpaid Late Fees</b> so you can see at a glance who still owes one.</li>
           <li>To forgive a fee, open it and <b>Waive</b> it. The tenant no longer owes it, and a record of the waiver stays in your audit trail.</li>
         </ol>
+        <div class="mock"><span class="tag">WHAT THE TENANT SEES</span>
+          <div class="hero"><div class="sub">December 2026 rent</div><div class="big">$1,225.00</div>
+            <div class="gold"><b>Late fee due: $25.00</b><br><span class="sub">December 2026. This is separate from your rent balance.</span></div>
+          </div>
+          <p class="cap">On the portal home and the Payments page. The line disappears once the fee is paid or waived.</p>
+        </div>
       </div>
 
       <div class="sop">
@@ -612,6 +651,22 @@
           <li>The receipt (PDF, email and push) is titled <b>Rent and late fee receipt</b> and lists the rent and the late fee as separate lines. The confirmation text you send mentions the late fee too.</li>
           <li>If the payment only covers the rent, the fee stays assessed and unpaid. Untick the box if the tenant is not paying the fee yet and you want any extra to carry forward as rent instead.</li>
         </ol>
+        <div class="mock"><span class="tag">EXAMPLE SCREEN</span>
+          <h4>Record Payment</h4>
+          <div class="row"><span class="l">Amount received</span><span class="tot">$1,250.00</span></div>
+          <div class="row"><span class="l">December rent due</span><span>$1,225.00</span></div>
+          <div class="row"><span class="l">Late fee assessed</span><span>$25.00</span></div>
+          <div class="row"><span class="l">Rent due plus late fee</span><span class="tot">$1,250.00</span></div>
+          <div class="chk"><span class="box">&#10003;</span><span>Tenant is paying the late fee with this payment</span></div>
+          <div class="hint">$1,225.00 goes toward December rent and $25.00 is recorded as the paid late fee.</div>
+        </div>
+        <div class="mock"><span class="tag">EXAMPLE RECEIPT</span>
+          <h4>Rent and late fee receipt</h4>
+          <div class="row"><span class="l">Rent, December 2026</span><span>$1,225.00</span></div>
+          <div class="row"><span class="l">Late fee, December 2026</span><span>$25.00</span></div>
+          <div class="row"><span class="l tot">Total paid</span><span class="tot">$1,250.00</span></div>
+          <p class="cap">The PDF, the email and the push notification all say rent and late fee, and list the two amounts separately.</p>
+        </div>
         <div class="note tip"><span class="ic">Tip</span><span>A check or money order is saved as Pending, so the fee counts as collected only after you set the payment to Succeeded.</span></div>
       </div>
 
