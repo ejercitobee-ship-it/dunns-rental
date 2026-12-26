@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
-import { DollarSign, CheckCircle, Clock, AlertCircle, ArrowDownCircle, FileText, Download } from 'lucide-react';
+import { DollarSign, CheckCircle, Clock, AlertCircle, AlertTriangle, ArrowDownCircle, FileText, Download } from 'lucide-react';
 import { Card, CardContent } from '../../components/ui/Card';
 import { Badge } from '../../components/ui/Badge';
-import { portalApi, type PortalLease, type PortalMoveInFee } from '../../lib/api';
+import { portalApi, type PortalLease, type PortalMoveInFee, type PortalLateFeeDue } from '../../lib/api';
 import { useToast } from '../../context/ToastContext';
-import { formatCurrency, getMonthName, formatDate } from '../../lib/utils';
+import { formatCurrency, getMonthName, formatDate, formatMonthYear } from '../../lib/utils';
 import { settleMonthWithCredit, rentMonthsToShow } from '../../lib/rent';
 import { TenantPaymentPlans } from './TenantPaymentPlans';
 import type { Lease, RentPayment, PaymentAllocation, PortalPayment } from '../../types';
@@ -81,6 +81,7 @@ export function TenantPayments() {
   const [allLeases, setAllLeases] = useState<Lease[]>([]);
   const [moveInFee, setMoveInFee] = useState<PortalMoveInFee | null>(null);
   const [creditBalance, setCreditBalance] = useState(0);
+  const [lateFees, setLateFees] = useState<PortalLateFeeDue[]>([]);
   const [receiptOverrides, setReceiptOverrides] = useState<Record<string, string>>({});
   const [generating, setGenerating] = useState<string | null>(null);
   const [taxYears, setTaxYears] = useState<number[]>([]);
@@ -99,6 +100,7 @@ export function TenantPayments() {
         setAllocations(res.allocations ?? []);
         setMoveInFee(res.moveInFee ?? null);
         setCreditBalance(res.creditBalance ?? 0);
+        setLateFees(res.lateFees ?? []);
         if (meRes.siblingLeases?.length) {
           setAllLeases(meRes.siblingLeases.map(toLease));
         } else if (res.lease) {
@@ -341,6 +343,21 @@ export function TenantPayments() {
             </a>
           </CardContent>
         </Card>
+      )}
+
+      {/* Late fees still owed, shown apart from the rent balance */}
+      {lateFees.length > 0 && (
+        <div className="flex items-center gap-3 px-4 py-3 rounded-xl bg-[#fff8e6] border border-[#e8cf9a]">
+          <AlertTriangle className="h-5 w-5 text-[#8a6a1f] flex-shrink-0" />
+          <div>
+            <p className="text-sm font-semibold text-[#6b4f12]">
+              Late fee due: {formatCurrency(lateFees.reduce((n, f) => n + f.due, 0))}
+            </p>
+            <p className="text-xs text-[#8a6a1f]">
+              {lateFees.map(f => `${formatMonthYear(f.month, f.year)} (${formatCurrency(f.due)})`).join(', ')}. This is separate from your rent balance. Contact the office if you have questions.
+            </p>
+          </div>
+        </div>
       )}
 
       {/* Credit balance banner */}

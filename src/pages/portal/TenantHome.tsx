@@ -6,7 +6,7 @@ import { Button } from '../../components/ui/Button';
 import { Avatar } from '../../components/ui/Avatar';
 import { Skeleton } from '../../components/ui/Skeleton';
 import { useToast } from '../../context/ToastContext';
-import { portalApi, type PortalMeResponse, type PortalLease, type HouseholdMember, type RealtorContact } from '../../lib/api';
+import { portalApi, type PortalMeResponse, type PortalLease, type HouseholdMember, type RealtorContact, type PortalLateFeeDue } from '../../lib/api';
 import { formatCurrency, formatDate, formatMonthYear, formatPhone } from '../../lib/utils';
 import { settleMonthWithCredit, leasesOwingMonth, monthsBehind, unsettledMonths } from '../../lib/rent';
 import { NotificationsCard } from '../../components/NotificationsCard';
@@ -34,6 +34,7 @@ export function TenantHome() {
   const [me, setMe] = useState<PortalMeResponse | null>(null);
   const [payments, setPayments] = useState<RentPayment[]>([]);
   const [allocations, setAllocations] = useState<PaymentAllocation[]>([]);
+  const [lateFees, setLateFees] = useState<PortalLateFeeDue[]>([]);
   const [realtors, setRealtors] = useState<RealtorContact[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -55,6 +56,7 @@ export function TenantHome() {
             : []
         );
         setAllocations(paymentsRes.allocations ?? []);
+        setLateFees(paymentsRes.lateFees ?? []);
       })
       .catch((err) => {
         if (cancelled) return;
@@ -171,6 +173,7 @@ export function TenantHome() {
           initials={`${tenant.firstName?.[0] ?? ''}${tenant.lastName?.[0] ?? ''}`}
           photoUrl={tenant.photoUrl}
           pastDue={pastDue}
+          lateFees={lateFees}
         />
       ) : (
         <div className="flex items-center justify-between gap-3">
@@ -266,7 +269,7 @@ export function TenantHome() {
 }
 
 function RentHero({
-  monthLabel, amount, status, balance, creditApplied, creditRemaining, dueDay, daysToDue, greeting, firstName, initials, photoUrl, pastDue,
+  monthLabel, amount, status, balance, creditApplied, creditRemaining, dueDay, daysToDue, greeting, firstName, initials, photoUrl, pastDue, lateFees,
 }: {
   monthLabel: string;
   amount: number;
@@ -281,6 +284,7 @@ function RentHero({
   initials: string;
   photoUrl?: string | null;
   pastDue: { months: number; balance: number } | null;
+  lateFees: PortalLateFeeDue[];
 }) {
   const scrollToPay = () => {
     const target = import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY
@@ -368,6 +372,20 @@ function RentHero({
               </p>
               <p className="text-[12px] text-white/70 leading-snug mt-0.5">
                 Outstanding balance: {formatCurrency(pastDue.balance)}
+              </p>
+            </div>
+          </div>
+        )}
+
+        {lateFees.length > 0 && (
+          <div className="mt-4 rounded-xl bg-[#c9a96e]/20 border border-[#c9a96e]/40 px-4 py-3 flex items-start gap-2.5">
+            <ShieldAlert className="h-4 w-4 text-[#e8cf9a] flex-shrink-0 mt-0.5" />
+            <div className="min-w-0">
+              <p className="text-[13px] font-semibold text-white leading-snug">
+                Late fee due: {formatCurrency(lateFees.reduce((n, f) => n + f.due, 0))}
+              </p>
+              <p className="text-[12px] text-white/70 leading-snug mt-0.5">
+                {lateFees.map(f => formatMonthYear(f.month, f.year)).join(', ')}. This is separate from your rent balance.
               </p>
             </div>
           </div>
