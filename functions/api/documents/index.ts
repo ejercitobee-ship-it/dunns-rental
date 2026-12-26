@@ -23,7 +23,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     // from a regenerated receipt that are no longer the linked one).
     let query =
       `SELECT * FROM documents
-        WHERE name NOT LIKE 'Rent receipt -%' AND name NOT LIKE 'Late fee receipt -%'
+        WHERE name NOT LIKE 'Rent receipt -%' AND name NOT LIKE 'Late fee receipt -%' AND name NOT LIKE 'Rent and late fee receipt -%'
           AND id NOT IN (SELECT receipt_document_id FROM rent_payments WHERE receipt_document_id IS NOT NULL)`;
     const binds: unknown[] = [];
     if (tenantId) {

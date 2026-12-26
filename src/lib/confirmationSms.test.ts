@@ -69,4 +69,22 @@ describe('buildConfirmationSms', () => {
     expect(msg).toContain('Hi there,');
     expect(msg).toContain('via Check');
   });
+
+  it('mentions a late fee paid in the same payment', () => {
+    const text = buildConfirmationSms({
+      names: ['Griselda'], amount: 1250, method: 'zelle',
+      applied: [{ month: 12, year: 2026, amount: 1225, clearedMonth: true }],
+      remaining: [], lateFeePaid: 25,
+    });
+    expect(text).toContain('payment of $1,250.00 via Zelle');
+    expect(text).toContain('your December 2026 rent and your late fee of $25.00');
+  });
+
+  it('calls it a late fee payment when the whole payment was the fee', () => {
+    const text = buildConfirmationSms({
+      names: ['Griselda'], amount: 25, method: 'zelle', applied: [], remaining: [], lateFeePaid: 25,
+    });
+    expect(text).toContain('late fee payment of $25.00');
+    expect(text).toContain('recorded toward your late fee of $25.00');
+  });
 });

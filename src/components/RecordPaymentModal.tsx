@@ -279,7 +279,7 @@ export function RecordPaymentModal({ row, onClose, onRecorded }: Props) {
       .map(o => ({ month: o.month, year: o.year, balance: round2(o.amount - (appliedByYm[o.year * 12 + o.month] || 0)) }))
       .filter(r => r.balance > 0.005);
 
-    const text = buildConfirmationSms({ names, amount: cashAmount, method: recordForm.paymentMethod, applied, remaining });
+    const text = buildConfirmationSms({ names, amount: cashAmount, method: recordForm.paymentMethod, applied, remaining, lateFeePaid: lateFeeFromPayment });
     const payer = row.occupants.find(t => t.id === recordForm.paidByTenantId);
     const withPhone = payer?.phone ? payer : row.occupants.find(t => t.phone);
     return {
