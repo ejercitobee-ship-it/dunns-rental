@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { receiptNumber, periodLabel, buildReceiptPdf } from './receipts';
+import { receiptNumber, periodLabel, buildReceiptPdf, splitRentAndLateFee } from './receipts';
 
 describe('receiptNumber', () => {
   it('formats as R-YYYYMM-<short id>, uppercased, dashes stripped', () => {
@@ -137,5 +137,23 @@ describe('receipt email', () => {
     const text = receiptEmailText(multi);
     expect(text).toContain('Applied to:');
     expect(text).toContain('September 2026: $1,100.00');
+  });
+});
+
+describe('splitRentAndLateFee', () => {
+  it('splits a payment that paid rent and a late fee', () => {
+    expect(splitRentAndLateFee([
+      { amount: 1225, type: 'rent' }, { amount: 25, type: 'late_fee' },
+    ])).toEqual({ rent: 1225, lateFee: 25 });
+  });
+  it('is null for rent only or late fee only', () => {
+    expect(splitRentAndLateFee([{ amount: 1225, type: 'rent' }])).toBeNull();
+    expect(splitRentAndLateFee([{ amount: 25, type: 'late_fee' }])).toBeNull();
+    expect(splitRentAndLateFee([])).toBeNull();
+  });
+  it('adds several rent months together', () => {
+    expect(splitRentAndLateFee([
+      { amount: 1000, type: 'rent' }, { amount: 225, type: 'rent' }, { amount: 25, type: 'late_fee' },
+    ])).toEqual({ rent: 1225, lateFee: 25 });
   });
 });

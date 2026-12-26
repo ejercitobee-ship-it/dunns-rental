@@ -36,6 +36,8 @@ export interface ConfirmationInput {
   applied: SmsAppliedMonth[];
   /** Months still owed after this payment. Empty means fully caught up. */
   remaining: SmsRemainingMonth[];
+  /** Part of this payment that paid a late fee (0 or omitted for none). */
+  lateFeePaid?: number;
   /** Portal domain shown in the message. */
   portalDomain?: string;
 }
@@ -88,12 +90,16 @@ function remainingClause(remaining: SmsRemainingMonth[]): string {
 }
 
 export function buildConfirmationSms(input: ConfirmationInput): string {
-  const { names, amount, method, applied, remaining, portalDomain = 'mhdunnproperty.net' } = input;
+  const { names, amount, method, applied, remaining, lateFeePaid = 0, portalDomain = 'mhdunnproperty.net' } = input;
   const greeting = `Hi ${joinNames(names)},`;
   const methodLabel = METHOD_LABEL[method] || 'your payment method';
+  const feeBit = lateFeePaid > 0.005 ? `your late fee of ${formatCurrency(lateFeePaid)}` : '';
+  const target = applied.length === 0 && feeBit
+    ? feeBit
+    : feeBit ? `${appliedClause(applied)} and ${feeBit}` : appliedClause(applied);
   const confirm =
-    `This is to confirm that we received your rent payment of ${formatCurrency(amount)} via ${methodLabel}, ` +
-    `which has been recorded toward ${appliedClause(applied)}.`;
+    `This is to confirm that we received your ${feeBit && applied.length === 0 ? 'late fee' : 'rent'} payment of ${formatCurrency(amount)} via ${methodLabel}, ` +
+    `which has been recorded toward ${target}.`;
   const arrears = remainingClause(remaining);
   const portal =
     `Your payment receipt is now available in your Tenant Portal at ${portalDomain}, ` +
