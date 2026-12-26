@@ -144,9 +144,10 @@
   box-shadow: 0 1px 2px rgba(40, 30, 10, 0.05), 0 8px 20px -10px rgba(40, 30, 10, 0.22);
 }
 
-/* Staff working area sits on a slightly deeper warm paper than the global
-   canvas, so the solid cards lift off it. Staff shell only. */
-.staff-main { background-color: #ece8de; }
+/* Staff working area sits on a soft sage, a little deeper than the global
+   canvas, so the white cards lift off it and it sits with the evergreen
+   accent. Staff shell only. */
+.staff-main { background-color: #e8eeea; }
 
 /* Ambient warmth: faint evergreen + gold glows in the gutters between cards,
    so the deeper paper has some life instead of reading flat. */
@@ -178,6 +179,10 @@
   height: 480px;
   background: radial-gradient(circle, rgba(201, 169, 110, 0.09) 0%, transparent 72%);
 }
+
+/* The sage background carries its own tone, so the old gold and green glows
+   (made for the beige) are switched off. The markup stays for easy revisit. */
+.staff-ambient { display: none; }
 
 /* Reduced transparency: drop the ambient glows. */
 @media (prefers-reduced-transparency: reduce) {
