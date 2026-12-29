@@ -103,7 +103,7 @@ export function PayRent({ leaseId, amount, month, year, monthLabel, status, bala
         const result = await pr.canMakePayment();
         if (result?.applePay) setWalletAvailable('apple_pay');
         else if (result?.googlePay) setWalletAvailable('google_pay');
-      } catch {}
+      } catch { /* wallet check is optional; fall back to card */ }
     })();
   }, []);
 
@@ -710,7 +710,7 @@ function ZelleOption({ instructions, memo }: { instructions: string; memo?: stri
       await navigator.clipboard.writeText(memo);
       setCopied(true);
       setTimeout(() => setCopied(false), 1800);
-    } catch {}
+    } catch { /* clipboard blocked; nothing to do */ }
   };
 
   return (
@@ -839,7 +839,7 @@ async function createCardElement(stripe: any): Promise<any> {
 
 function cleanupCardElement() {
   if (_cardElement) {
-    try { _cardElement.unmount(); } catch {}
+    try { _cardElement.unmount(); } catch { /* already unmounted */ }
     _cardElement = null;
   }
   const container = document.getElementById('stripe-card-element');

@@ -37,6 +37,8 @@ function prettyDate(dateStr: string): string {
 const money2 = (n: number) => Math.round((n || 0) * 100) / 100;
 
 const UNSAFE_RE = new RegExp(
+  // Intentional: strip control and invisible characters from text.
+  // eslint-disable-next-line no-control-regex
   '[\u0000-\u001F\u007F-\u009F​-‏ - ﻿]', 'g',
 );
 const safeText = (s: string) => s.replace(UNSAFE_RE, '');

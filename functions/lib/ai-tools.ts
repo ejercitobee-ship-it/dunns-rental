@@ -796,7 +796,7 @@ export async function computeRentStatus(
 
   // Step 2: get pause intervals for all candidate leases
   const leaseIds = leases.map(l => l.lease_id);
-  let pausesByLease = new Map<string, PauseRow[]>();
+  const pausesByLease = new Map<string, PauseRow[]>();
   if (leaseIds.length > 0) {
     const ph = leaseIds.map(() => '?').join(',');
     const { results: pauseRows } = await db.prepare(

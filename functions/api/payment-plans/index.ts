@@ -36,7 +36,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     ).bind(...binds).all();
 
     const planIds = (plans || []).map((p: any) => p.id);
-    let installmentsByPlan: Record<string, any[]> = {};
+    const installmentsByPlan: Record<string, any[]> = {};
 
     if (planIds.length > 0) {
       const placeholders = planIds.map(() => '?').join(',');
