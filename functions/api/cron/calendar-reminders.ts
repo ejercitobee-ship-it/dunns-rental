@@ -43,7 +43,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     ).bind(todayStr).all();
 
     const admins = await env.DB.prepare(
-      `SELECT email FROM user WHERE role IN ('super_admin', 'admin') AND email IS NOT NULL`
+      `SELECT DISTINCT u.email FROM user u JOIN user_roles r ON r.user_id = u.id WHERE r.role IN ('super_admin', 'admin') AND u.email IS NOT NULL`
     ).all();
     const adminEmails = (admins.results || []).map(r => r.email as string).filter(Boolean);
 

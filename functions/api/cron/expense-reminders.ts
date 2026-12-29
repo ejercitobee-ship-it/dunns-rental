@@ -187,7 +187,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     // Admins who should receive the reminder.
     const { results: adminRows } = await env.DB.prepare(
-      `SELECT id, email FROM user WHERE role IN ('super_admin', 'admin') AND email IS NOT NULL`
+      `SELECT DISTINCT u.id, u.email FROM user u JOIN user_roles r ON r.user_id = u.id WHERE r.role IN ('super_admin', 'admin') AND u.email IS NOT NULL`
     ).all<{ id: string; email: string }>();
     const admins = (adminRows || []).filter(a => a.email);
 

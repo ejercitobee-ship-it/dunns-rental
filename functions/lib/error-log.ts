@@ -98,7 +98,7 @@ export async function logError(env: Env, e: ErrorEntry): Promise<void> {
     ).run();
 
     if (firstInWindow) {
-      const owners = await env.DB.prepare(`SELECT id FROM user WHERE role = 'super_admin'`)
+      const owners = await env.DB.prepare(`SELECT DISTINCT u.id FROM user u JOIN user_roles r ON r.user_id = u.id WHERE r.role = 'super_admin'`)
         .all<{ id: string }>();
       for (const o of owners.results || []) {
         await env.DB.prepare(

@@ -50,7 +50,7 @@ async function syncEventProperties(env: Env, eventId: string, propertyIds: strin
 
 async function notifyAdmins(env: Env, type: 'created' | 'updated' | 'cancelled', eventRow: Record<string, unknown>, propertyIds?: string[]) {
   const admins = await env.DB.prepare(
-    `SELECT email FROM user WHERE role IN ('super_admin', 'admin') AND email IS NOT NULL`
+    `SELECT DISTINCT u.email FROM user u JOIN user_roles r ON r.user_id = u.id WHERE r.role IN ('super_admin', 'admin') AND u.email IS NOT NULL`
   ).all();
   const emails = (admins.results || []).map(r => r.email as string).filter(Boolean);
   if (emails.length === 0) return;

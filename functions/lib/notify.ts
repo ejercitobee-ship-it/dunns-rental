@@ -77,7 +77,7 @@ export async function notifyMultiple(
 
 export async function getManagementUserIds(env: Env, excludeUserId?: string): Promise<string[]> {
   const rows = await env.DB.prepare(
-    `SELECT id FROM user WHERE role IN ('super_admin','admin','manager','accountant','viewer') AND id != ?`
+    `SELECT DISTINCT u.id FROM user u JOIN user_roles r ON r.user_id = u.id WHERE r.role IN ('super_admin','admin','manager','accountant','viewer') AND u.id != ?`
   ).bind(excludeUserId || '').all<{ id: string }>();
   return (rows.results || []).map(r => r.id);
 }
