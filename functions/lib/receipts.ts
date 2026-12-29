@@ -185,6 +185,8 @@ export interface ReceiptData {
 
 /** Strip characters that WinAnsi (Helvetica) cannot encode. */
 const UNSAFE_RE = new RegExp(
+  // Intentional: strip control and invisible characters from text.
+  // eslint-disable-next-line no-control-regex
   '[\u0000-\u001F\u007F-\u009F\u200B-\u200F\u2028-\u202F\uFEFF]', 'g',
 );
 function safeText(s: string): string {
@@ -204,7 +206,7 @@ function wrapText(s: string, font: PDFFont, size: number, maxWidth: number): str
   for (const word of words) {
     const candidate = line ? `${line} ${word}` : word;
     if (font.widthOfTextAtSize(candidate, size) <= maxWidth) { line = candidate; continue; }
-    if (line) { out.push(line); line = ''; }
+    if (line) out.push(line);
     if (font.widthOfTextAtSize(word, size) <= maxWidth) { line = word; continue; }
     let chunk = '';
     for (const ch of word) {

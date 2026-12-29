@@ -25,7 +25,7 @@ const COLUMN_ALIASES: Record<string, string[]> = {
 /** Build a map from CSV header → our field name. */
 export function mapColumns(headers: string[]): Record<number, string> {
   const map: Record<number, string> = {};
-  const lower = headers.map(h => h.trim().toLowerCase().replace(/[_\-]/g, ' '));
+  const lower = headers.map(h => h.trim().toLowerCase().replace(/[_-]/g, ' '));
 
   for (const [field, aliases] of Object.entries(COLUMN_ALIASES)) {
     for (let i = 0; i < lower.length; i++) {
@@ -152,14 +152,14 @@ export function parseDate(raw: string | undefined): string | undefined {
   if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
 
   // US: 03/15/2024 or 3/15/2024
-  const usMatch = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+  const usMatch = s.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
   if (usMatch) {
     const [, mm, dd, yyyy] = usMatch;
     return `${yyyy}-${mm.padStart(2, '0')}-${dd.padStart(2, '0')}`;
   }
 
   // US short: 03/15/24
-  const usShort = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2})$/);
+  const usShort = s.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{2})$/);
   if (usShort) {
     const [, mm, dd, yy] = usShort;
     const century = Number(yy) > 50 ? '19' : '20';

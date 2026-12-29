@@ -122,7 +122,7 @@ export function TransactionDrillDown({
   }, [activeTab, filteredExpenses, filteredIncomes, filteredPayments]);
 
   const exportCSV = () => {
-    let csv = '';
+    let csv: string;
     if (activeTab === 'expenses') {
       csv = 'Date,Property,Unit,Category,Description,Vendor,Amount\n';
       csv += filteredExpenses.map(e =>

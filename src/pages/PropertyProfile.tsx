@@ -231,7 +231,8 @@ export function PropertyProfile() {
   const toggleLease = (leaseId: string) => {
     setExpandedLeases(prev => {
       const next = new Set(prev);
-      next.has(leaseId) ? next.delete(leaseId) : next.add(leaseId);
+      if (next.has(leaseId)) next.delete(leaseId);
+      else next.add(leaseId);
       return next;
     });
   };

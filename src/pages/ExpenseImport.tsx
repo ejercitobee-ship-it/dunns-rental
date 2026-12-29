@@ -57,7 +57,7 @@ const COLUMN_ALIASES: Record<string, string[]> = {
 
 /** Auto-detect system field from a CSV header string. */
 function autoDetectField(header: string): string {
-  const lower = header.trim().toLowerCase().replace(/[_\-]/g, ' ');
+  const lower = header.trim().toLowerCase().replace(/[_-]/g, ' ');
   for (const [field, aliases] of Object.entries(COLUMN_ALIASES)) {
     if (aliases.includes(lower)) return field;
   }
