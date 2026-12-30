@@ -1,7 +1,8 @@
-// Scheduled trigger for the monthly rent reminder, calendar event reminders,
-// and recurring expense reminders. Runs daily (see the cron in wrangler.toml)
-// and asks the app to send today's reminders. All the real logic lives in the
-// app's /api/cron/* endpoints; this worker only wakes them up.
+// Scheduled trigger for the monthly rent reminder, autopay, payment plan
+// installment reminders, calendar event reminders, and recurring expense
+// reminders. Runs daily (see the cron in wrangler.toml) and asks the app to
+// send today's reminders. All the real logic lives in the app's /api/cron/*
+// endpoints; this worker only wakes them up.
 export default {
   async scheduled(_event, env, ctx) {
     ctx.waitUntil(
@@ -23,6 +24,14 @@ export default {
           console.log(`autopay: HTTP ${res.status} ${body}`);
         } catch (err) {
           console.error(`autopay: request failed: ${err && err.message ? err.message : err}`);
+        }
+
+        try {
+          const res = await fetch(`${base}/installment-reminders`, { method: 'POST', headers });
+          const body = await res.text();
+          console.log(`installment-reminders: HTTP ${res.status} ${body}`);
+        } catch (err) {
+          console.error(`installment-reminders: request failed: ${err && err.message ? err.message : err}`);
         }
 
         try {

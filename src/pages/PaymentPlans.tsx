@@ -13,7 +13,8 @@ import { TextInput } from '../components/ui/FormField';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { formatCurrency, formatDate, todayLocalDate } from '../lib/utils';
 import { paymentPlansApi, type PaymentPlan, type PaymentPlanInstallment } from '../lib/api';
-import { buildInstallments, frequencyPeriod, inferFrequency, installmentBalance, isPartialInstallment, type PlanFrequency } from '../lib/paymentPlan';
+import { buildInstallments, inferFrequency, installmentBalance, isPartialInstallment, type PlanFrequency } from '../lib/paymentPlan';
+import { InstallmentScheduleEditor, type ScheduleRow } from '../components/InstallmentScheduleEditor';
 import { useApp } from '../context/AppContext';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -54,6 +55,9 @@ export function PaymentPlans() {
   const [createInstCount, setCreateInstCount] = useState('3');
   const [createFrequency, setCreateFrequency] = useState<PlanFrequency>('monthly');
   const [createStartDate, setCreateStartDate] = useState(todayLocalDate());
+  // The live schedule from the editor (generated dates, any edited by hand).
+  const [schedule, setSchedule] = useState<ScheduleRow[]>([]);
+  const [editInitial, setEditInitial] = useState<ScheduleRow[] | undefined>(undefined);
   const [creating, setCreating] = useState(false);
 
   // Installment action
@@ -135,7 +139,16 @@ export function PaymentPlans() {
     setCreateInstCount('3');
     setCreateFrequency('monthly');
     setCreateStartDate(todayLocalDate());
+    setSchedule([]);
+    setEditInitial(undefined);
   }
+
+  // Prefer the edited schedule when it matches the chosen count and every date
+  // is filled; otherwise fall back to a freshly generated schedule.
+  const pickSchedule = (total: number, count: number): ScheduleRow[] =>
+    schedule.length === count && schedule.every(r => r.dueDate)
+      ? schedule
+      : buildInstallments(total, count, createStartDate, createFrequency);
 
   function openEdit(plan: PaymentPlan) {
     const insts = plan.installments || [];
@@ -148,6 +161,9 @@ export function PaymentPlans() {
     setCreateInstCount(String(plan.num_installments));
     setCreateFrequency(inferFrequency(insts));
     setCreateStartDate(plan.start_date);
+    const seed: ScheduleRow[] = insts.map(i => ({ dueDate: i.due_date, amount: i.amount }));
+    setSchedule(seed);
+    setEditInitial(seed.length ? seed : undefined);
     setShowCreate(true);
   }
 
@@ -172,7 +188,7 @@ export function PaymentPlans() {
           reason: createReason || '',
           notes: createNotes || '',
           totalAmount: total,
-          installments: buildInstallments(total, count, createStartDate, createFrequency),
+          installments: pickSchedule(total, count),
         });
       }
       showToast('Payment plan updated', 'success');
@@ -205,7 +221,7 @@ export function PaymentPlans() {
     const tenantId = tenants[0]?.id;
     if (!tenantId) { showToast('No tenant found on this lease', 'error'); return; }
 
-    const installments = buildInstallments(total, count, createStartDate, createFrequency);
+    const installments = pickSchedule(total, count);
 
     setCreating(true);
     try {
@@ -647,11 +663,17 @@ export function PaymentPlans() {
             placeholder="Internal notes (not shown on PDF)"
           />
 
-          {!editingLocked && createAmount && createInstCount && parseInt(createInstCount, 10) > 0 && (
-            <div className="bg-muted/30 rounded-lg p-3 text-sm">
-              <p className="font-medium mb-1">Preview: {createInstCount} installments of approximately {formatCurrency(parseFloat(createAmount) / parseInt(createInstCount, 10))} each</p>
-              <p className="text-muted-foreground">Starting {createStartDate}, one payment per {frequencyPeriod(createFrequency)}</p>
-            </div>
+          {createAmount && createInstCount && parseInt(createInstCount, 10) > 0 && (
+            <InstallmentScheduleEditor
+              key={editingId ?? 'new'}
+              totalAmount={parseFloat(createAmount || '0')}
+              count={parseInt(createInstCount, 10)}
+              startDate={createStartDate}
+              frequency={createFrequency}
+              initial={editInitial}
+              disabled={editingLocked}
+              onChange={setSchedule}
+            />
           )}
         </div>
 
