@@ -1071,6 +1071,8 @@ export function installmentReminderEmail(opts: {
     `Amount due: ${formatUSD(opts.amount)}`,
     `Remaining balance after this payment: ${formatUSD(opts.totalRemaining)}`,
     '',
+    'This installment is in addition to your regular monthly rent, not a replacement for it.',
+    '',
     'You can view your payment plan in your portal:',
     opts.portalUrl,
     '',
@@ -1092,6 +1094,9 @@ export function installmentReminderEmail(opts: {
           <tr><td style="padding:4px 0;color:#75726a;">Remaining after this</td><td style="padding:4px 0;text-align:right;color:#75726a;">${formatUSD(opts.totalRemaining)}</td></tr>
         </table>
       </div>
+      <p style="margin:0 0 20px;font-size:14px;color:#1b1a17;line-height:1.55;">
+        This installment is <strong>in addition to your regular monthly rent</strong>, not a replacement for it.
+      </p>
       <p style="margin:0 0 24px;text-align:center;">
         <a href="${opts.portalUrl}"
            style="display:inline-block;background:#24503f;color:#ffffff;text-decoration:none;padding:11px 22px;border-radius:8px;font-size:15px;font-weight:500;">

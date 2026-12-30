@@ -83,7 +83,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       if (row.user_id) {
         await sendPushToUser(env, row.user_id, {
           title: 'Payment Plan Reminder',
-          body: `Installment #${row.installment_number} of $${amountDue.toFixed(2)} is due on ${row.due_date}.`,
+          body: `Installment #${row.installment_number} of $${amountDue.toFixed(2)} is due on ${row.due_date}. This is in addition to your regular monthly rent.`,
           url: `${SITE_URL}/portal/payments`,
         }).catch(() => {});
       }
